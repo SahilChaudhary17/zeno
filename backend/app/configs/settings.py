@@ -1,10 +1,18 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Resolved from this file so `start-dev` (cwd = backend/) still loads the repo .env.
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_ENV_FILES = (_REPO_ROOT / ".env", _REPO_ROOT / "backend" / ".env")
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=("../../.env", ".env"), extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=tuple(str(path) for path in _ENV_FILES),
+        extra="ignore",
+    )
 
     sarvam_api_key: str | None = None
     sarvam_mock: bool = True
