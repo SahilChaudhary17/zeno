@@ -36,7 +36,7 @@ MySQL listens on `localhost:3306` (database `zeno`, user `root`, password `root`
 ### 3. Start the backend (http://localhost:8000)
 
 ```bash
-cd zeno/backend
+cd backend
 uv sync
 uv run alembic upgrade head
 uv run uvicorn app.main:app --reload --port 8000
@@ -49,7 +49,7 @@ Check it: <http://localhost:8000/api/v1/health>
 In a second terminal:
 
 ```bash
-cd zeno/frontend
+cd frontend
 npm install
 npm run dev
 ```
@@ -60,21 +60,21 @@ Open the URL Vite prints. Requests to `/api` are proxied to the backend on port 
 
 ```bash
 # demo data (once implemented)
-cd zeno/backend && uv run python -m app.seed
+cd backend && uv run python -m app.seed
 
 # background worker (once implemented)
-cd zeno/backend && uv run python -m app.worker
+cd backend && uv run python -m app.worker
 ```
 
 ## Checks
 
 ```bash
 # backend
-cd zeno/backend
+cd backend
 uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest
 
 # frontend
-cd zeno/frontend
+cd frontend
 npm run lint && npm run typecheck && npm run test
 ```
 
@@ -83,5 +83,5 @@ npm run lint && npm run typecheck && npm run test
 - **`docker` not found:** install Docker Desktop, then restart your terminal.
 - **Backend can't connect to the DB:** wait until `docker compose ps` shows mysql as healthy, and make sure `DATABASE_URL` in `.env` matches the MySQL credentials.
 - **`uv` not found:** run `python -m uv ...` instead.
-- **Port in use:** change `--port` for uvicorn (and the proxy target in `zeno/frontend/vite.config.ts`), or Vite will pick the next free port automatically.
+- **Port in use:** change `--port` for uvicorn (and the proxy target in `frontend/vite.config.ts`), or Vite will pick the next free port automatically.
 

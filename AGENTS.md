@@ -24,7 +24,7 @@
    - https://docs.sarvam.ai · index: https://docs.sarvam.ai/llms.txt · docs MCP server: `https://docs.sarvam.ai/_mcp/server`
    If you can't confirm something, write `TODO(verify): <what>` and stop. Don't guess.
 3. **Follow the Golden Rule.** To add a capability, add a tool to the registry *and* to the table in §8.3.4 in the same change. Never let model output reach the DB, a template or the user without passing through the executor (§8.3.3).
-4. **Secrets live only in the backend** (`zeno/backend`). The frontend never calls Sarvam and never sees keys.
+4. **Secrets live only in the backend** (`backend`). The frontend never calls Sarvam and never sees keys.
 5. **Admins never see user content.** Enforced in the database, not just the UI (§9). Never add an admin query that touches content tables.
 6. **Telemetry never contains content** (§12). Only events and properties from the allow-list. No free text, no amounts, no transcripts, no titles, no IPs.
 7. **Schema changes only through Alembic migrations.** DBeaver is for *viewing* data; never alter tables by hand.
@@ -32,8 +32,8 @@
 9. **Original UI only.** Don't copy code, illustrations, icons, copy text or assets from any third-party product, including the planner that inspired this design (§4).
 10. **Small, scoped changes.** One feature or fix per change. No drive-by refactors or renames.
 11. **Definition of done:**
-    - `zeno/frontend`: `npm run lint && npm run typecheck && npm run test` pass
-    - `zeno/backend`: `uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest` pass
+    - `frontend`: `npm run lint && npm run typecheck && npm run test` pass
+    - `backend`: `uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest` pass
     - Works with `SARVAM_MOCK=1` **and** a real key
     - New telemetry events added to §12.3; §15 Status updated; decisions appended to §16
     - `CHANGELOG.md` → `[Unreleased]` entry added; `HANDOFF.md` updated
@@ -127,7 +127,7 @@ Demo seed (original): user **Alex**, book *Pride and Prejudice* (public domain),
 
 ## 5. Tech stack (fixed)
 
-### 5.1 Frontend: `zeno/frontend`
+### 5.1 Frontend: `frontend`
 - React + TypeScript (`strict`) + Vite (`react-ts`), alias `@/` → `src/`
 - **shadcn/ui** for all UI primitives (brings Tailwind CSS, Radix, `lucide-react`, `sonner`; charts via shadcn chart, which uses Recharts)
 - `react-router` for routing
@@ -137,7 +137,7 @@ Demo seed (original): user **Alex**, book *Pride and Prejudice* (public domain),
 - PWA: hand-written `public/manifest.webmanifest` + `public/sw.js`
 - Audio: `MediaRecorder` + Web Audio API · Real time: `EventSource` · Telemetry: `navigator.sendBeacon`
 
-### 5.2 Backend: `zeno/backend`
+### 5.2 Backend: `backend`
 - Python 3.12, **uv**
 - **FastAPI** + **Uvicorn**, pydantic v2, `pydantic-settings`, `python-multipart` (uploads)
 - **SQLAlchemy 2.x (async)** + **`aiomysql`** driver + **Alembic** (async env template), **MySQL 8**, `utf8mb4`
@@ -226,8 +226,8 @@ Every companion call returns `CompanionResponse` (§13.2). The UI always shows: 
 ├─ .env.example
 ├─ .github/workflows/ci.yml    # lint + typecheck + tests (web + api) on every push
 ├─ scripts/backup-mysql.sh
-├─ zeno/frontend/                   # §14
-└─ zeno/backend/
+├─ frontend/                   # §14
+└─ backend/
    ├─ alembic.ini
    ├─ pyproject.toml
    ├─ tests/
@@ -238,7 +238,7 @@ Every companion call returns `CompanionResponse` (§13.2). The UI always shows: 
       ├─ routes/  services/  orm/  custom_types/  errors/  middlewares/  configs/  migrations/  prompts/
 ```
 
-### 8.2 Backend packages (`zeno/backend/app`)
+### 8.2 Backend packages (`backend/app`)
 | Package | Purpose |
 |---|---|
 | `routes/` | FastAPI `APIRouter`s / HTTP handlers (thin; delegate to services) |
@@ -518,7 +518,7 @@ Admin `analytics` screen: activation funnel (signup → onboarding → first voi
 | DELETE | `/privacy/account` | requires password re-entry |
 | GET | `/admin/overview` · `/admin/users` · `/admin/usage` · `/admin/analytics` · `/admin/stream` | admin role, views-only DB user |
 
-### 13.2 Core shapes (pydantic in `custom_types/`, mirrored in `zeno/frontend/src/shared/types/api.ts`)
+### 13.2 Core shapes (pydantic in `custom_types/`, mirrored in `frontend/src/shared/types/api.ts`)
 ```ts
 type Outcome = "executed" | "clarify" | "answer" | "unsupported" | "failed" | "quota_exceeded";
 type CompanionResponse = {
@@ -537,7 +537,7 @@ type ApiError = { error: { code: string; message: string } };
 
 ---
 
-## 14. Frontend (`zeno/frontend/src`)
+## 14. Frontend (`frontend/src`)
 
 ### 14.1 Structure & naming
 - Routes: `src/pages/<page>/page.tsx`; nested: `src/pages/<page>/sub-pages/<sub>/page.tsx`
@@ -589,7 +589,7 @@ pages/not-found
 cp .env.example .env
 docker compose up -d mysql                       # localhost:3306, connect DBeaver here
 
-# backend (zeno/backend)
+# backend (backend)
 uv sync
 uv run alembic upgrade head
 uv run python -m app.seed
@@ -599,7 +599,7 @@ uv run alembic revision --autogenerate -m "describe change"
 uv run ruff check . && uv run ruff format . && uv run mypy app && uv run pytest
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2   # production
 
-# frontend (zeno/frontend); Vite proxies /api → http://localhost:8000
+# frontend (frontend); Vite proxies /api → http://localhost:8000
 npm install
 npm run dev | lint | typecheck | test | build
 npx shadcn@latest add <component>                # only way to add UI primitives
