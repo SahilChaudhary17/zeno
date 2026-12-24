@@ -1,5 +1,5 @@
 # HANDOFF
-Last updated: 2026-12-25 01:00 IST · Tool: Antigravity · Branch: main · Last commit: see git log
+Last updated: 2026-12-25 01:00 IST ï¿½ Tool: Antigravity ï¿½ Branch: main ï¿½ Last commit: see git log
 
 ## Now
 - Active feature: F0 (scaffold, auth, onboarding, original UI, Home wired to API, seed)
@@ -8,8 +8,8 @@ Last updated: 2026-12-25 01:00 IST · Tool: Antigravity · Branch: main · Last com
 
 ## Done this session
 - [x] Docs renamed to AGENTS.md, HANDOFF.md, PITCH.md; CHANGELOG.md, README.md, .env.example, .gitignore, CI workflow, backup script added
-- [x] apps/api: uv project, FastAPI app factory + /api/v1/health, async SQLAlchemy session, Alembic async env, settings, worker/seed stubs, section 8.2 package layout, health test
-- [x] apps/web: Vite react-ts, `@/` alias, Tailwind v4, ESLint flat config, Prettier, Vitest + RTL, react-router, shadcn config + button/sonner, Home and not-found pages
+- [x] zeno/backend: uv project, FastAPI app factory + /api/v1/health, async SQLAlchemy session, Alembic async env, settings, worker/seed stubs, section 8.2 package layout, health test
+- [x] zeno/frontend: Vite react-ts, `@/` alias, Tailwind v4, ESLint flat config, Prettier, Vitest + RTL, react-router, shadcn config + button/sonner, Home and not-found pages
 - [x] docker-compose.yml with MySQL 8 (not started: Docker is not installed on this machine)
 
 ## Next steps (in order)
@@ -29,5 +29,5 @@ Last updated: 2026-12-25 01:00 IST · Tool: Antigravity · Branch: main · Last com
 - Vite template now ships oxlint and TypeScript 7; replaced with ESLint and TypeScript 5.9 per section 5.1.
 
 ## Session log (last 10)
-- 2026-12-24 · planning (chat) · Spec, Golden Rule tool architecture, pitch, name locked
-- 2026-12-25 · Antigravity · Scaffolded apps/web and apps/api, compose, CI
+- 2026-12-24 ï¿½ planning (chat) ï¿½ Spec, Golden Rule tool architecture, pitch, name locked
+- 2026-12-25 ï¿½ Antigravity ï¿½ Scaffolded zeno/frontend and zeno/backend, compose, CI

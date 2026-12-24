@@ -11,8 +11,8 @@ cp .env.example .env
 docker compose up -d mysql
 
 # backend
-cd apps/api && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload --port 8000
+cd zeno/backend && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload --port 8000
 
 # frontend
-cd apps/web && npm install && npm run dev
+cd zeno/frontend && npm install && npm run dev
 ```
