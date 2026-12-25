@@ -76,7 +76,7 @@ The spec is split by topic into `.cursor/rules/`. Those files and this one toget
 
 | ID | State | Notes |
 |---|---|---|
-| F0 | in-progress | Signup, login, sessions, login/signup UI done. Left: onboarding, Home UI, seed, security headers |
+| F0 | done | Auth, onboarding, Home (read-only until F2), seed, API security headers. Static host must send the headers too once chosen (D3) |
 | F1–F10 | todo | MVP |
 | F11–F12 | todo | MVP stretch |
 | F13–F16 | todo | v1 |

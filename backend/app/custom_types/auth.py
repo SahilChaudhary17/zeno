@@ -28,7 +28,7 @@ def _supported_country(value: str) -> str:
     return value
 
 
-def _known_timezone(value: str) -> str:
+def known_timezone(value: str) -> str:
     if value not in _timezones():
         raise ValueError("unknown timezone")
     return value
@@ -51,7 +51,7 @@ class SignupRequest(BaseModel):
         max_length=80
     )
     country: Annotated[str, AfterValidator(_supported_country)]
-    timezone: Annotated[str, AfterValidator(_known_timezone)]
+    timezone: Annotated[str, AfterValidator(known_timezone)]
     accept_terms: Literal[True]
     age_confirmed: Literal[True]
 
@@ -75,6 +75,7 @@ class UserOut(BaseModel):
     locale: str
     currency: str
     telemetry_consent: bool
+    onboarded: bool
 
 
 class SettingsOut(BaseModel):
