@@ -12,7 +12,7 @@ See [AGENTS.md](AGENTS.md) for the spec, [PITCH.md](PITCH.md) for pitch material
 |---|---|---|
 | Python | 3.12 | |
 | [uv](https://docs.astral.sh/uv/) | latest | `pip install uv` (then use `python -m uv` if it isn't on PATH) |
-| Node.js | 20+ | with npm |
+| Node.js | 22.22.2+ | with npm |
 | Docker Desktop | latest | runs MySQL 8 |
 
 ## Run locally
