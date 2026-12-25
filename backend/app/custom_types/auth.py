@@ -1,0 +1,105 @@
+"""Auth API contracts. Mirrored in frontend/src/shared/types/api.ts."""
+
+from datetime import time
+from functools import lru_cache
+from typing import Annotated, Any, Literal
+from zoneinfo import available_timezones
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_serializer,
+)
+
+from app.configs.countries import COUNTRIES
+
+
+@lru_cache
+def _timezones() -> frozenset[str]:
+    return frozenset(available_timezones())
+
+
+def _supported_country(value: str) -> str:
+    if value not in COUNTRIES:
+        raise ValueError("country is not supported")
+    return value
+
+
+def _known_timezone(value: str) -> str:
+    if value not in _timezones():
+        raise ValueError("unknown timezone")
+    return value
+
+
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+    ),
+]
+
+
+class SignupRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Email
+    password: str = Field(min_length=8, max_length=128)
+    display_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        max_length=80
+    )
+    country: Annotated[str, AfterValidator(_supported_country)]
+    timezone: Annotated[str, AfterValidator(_known_timezone)]
+    accept_terms: Literal[True]
+    age_confirmed: Literal[True]
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Email
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    email: str
+    role: Literal["user", "admin"]
+    display_name: str
+    country: str
+    timezone: str
+    locale: str
+    currency: str
+    telemetry_consent: bool
+
+
+class SettingsOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    wake_word_enabled: bool
+    spoken_replies: bool
+    voice: str | None
+    reply_language: str
+    close_day_time: time
+    quiet_start: time
+    quiet_end: time
+    notification_prefs_json: dict[str, Any]
+    targets_json: dict[str, Any]
+
+    @field_serializer("close_day_time", "quiet_start", "quiet_end")
+    def _hh_mm(self, value: time) -> str:
+        return value.strftime("%H:%M")
+
+
+class MeResponse(BaseModel):
+    user: UserOut
+    settings: SettingsOut
+
+
+class CountryOut(BaseModel):
+    code: str
+    currency: str

@@ -1,0 +1,47 @@
+import os
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
+
+from app.main import app
+from app.orm.base import Base
+from app.orm.session import get_session
+
+Sessions = async_sessionmaker[AsyncSession]
+
+
+@pytest.fixture
+async def db(tmp_path: Path) -> AsyncIterator[Sessions]:
+    """A fresh schema per test. SQLite by default; set TEST_DATABASE_URL to use MySQL."""
+    url = os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
+    if url.startswith("mysql") and not str(make_url(url).database).endswith("_test"):
+        raise RuntimeError("TEST_DATABASE_URL is wiped by tests: its name must end with _test")
+    engine = create_async_engine(url, poolclass=NullPool)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+    yield async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
+
+
+@pytest.fixture
+async def client(db: Sessions) -> AsyncIterator[AsyncClient]:
+    async def override() -> AsyncIterator[AsyncSession]:
+        async with db() as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="https://test",  # the session cookie is Secure
+        headers={"X-Zeno-CSRF": "1"},
+    ) as test_client:
+        yield test_client
+    app.dependency_overrides.clear()

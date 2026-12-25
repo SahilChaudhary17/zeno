@@ -16,9 +16,7 @@ async def ensure_database() -> None:
     server_url = url.rsplit("/", 1)[0] + "/"
     engine = create_async_engine(server_url)
     async with engine.connect() as conn:
-        await conn.execute(
-            text(f"CREATE DATABASE IF NOT EXISTS `{name}` CHARACTER SET utf8mb4")
-        )
+        await conn.execute(text(f"CREATE DATABASE IF NOT EXISTS `{name}` CHARACTER SET utf8mb4"))
         await conn.commit()
     await engine.dispose()
     print(f"Database '{name}' ready")
