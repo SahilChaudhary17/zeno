@@ -59,8 +59,9 @@ Open the URL Vite prints. Requests to `/api` are proxied to the backend on port 
 ### Shortcut`n`nWith the venv activated (``.\.venv\Scripts\Activate.ps1``), run ``start-dev`` to init the DB, migrate and start the API.`n`n### Optional
 
 ```bash
-# demo data (once implemented)
-cd backend && uv run python -m app.seed
+# demo data
+cd backend && uv run python -m app.seed   # demo user alex@example.com; asks for a password (or set SEED_PASSWORD)
+cd backend && uv run python -m app.seed you@example.com   # fill your own account (replaces its day data)
 
 # background worker (once implemented)
 cd backend && uv run python -m app.worker

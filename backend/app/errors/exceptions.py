@@ -38,3 +38,9 @@ class CsrfError(AppError):
     status_code = 403
     code = "csrf_failed"
     message = "The request was blocked. Reload the page and try again."
+
+
+class AlreadyOnboardedError(AppError):
+    status_code = 409
+    code = "already_onboarded"
+    message = "Onboarding is already complete."
