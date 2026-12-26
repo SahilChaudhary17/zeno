@@ -9,6 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "aiomysql>=0.3.2",
     "alembic>=1.20.1",
+    "cryptography>=51.0.1",
     "fastapi>=0.168.4",
     "httpx>=0.29.0",
     "pydantic>=2.14.4",
@@ -16,6 +17,7 @@ dependencies = [
     "python-multipart>=0.0.37",
     "sarvamai>=0.1.52",
     "sqlalchemy[asyncio]>=2.1.10",
+    "tzdata>=2026.6",
     "uvicorn[standard]>=0.58.0",
 ]
 
@@ -31,6 +33,7 @@ packages = ["app"]
 
 [dependency-groups]
 dev = [
+    "aiosqlite>=0.22.1",
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
@@ -51,6 +54,7 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
 testpaths = ["tests"]
 

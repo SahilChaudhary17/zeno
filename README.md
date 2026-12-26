@@ -12,7 +12,7 @@ See [AGENTS.md](AGENTS.md) for the spec, [PITCH.md](PITCH.md) for pitch material
 |---|---|---|
 | Python | 3.12 | |
 | [uv](https://docs.astral.sh/uv/) | latest | `pip install uv` (then use `python -m uv` if it isn't on PATH) |
-| Node.js | 20+ | with npm |
+| Node.js | 22.22.2+ | with npm |
 | Docker Desktop | latest | runs MySQL 8 |
 
 ## Run locally
@@ -59,8 +59,9 @@ Open the URL Vite prints. Requests to `/api` are proxied to the backend on port 
 ### Shortcut`n`nWith the venv activated (``.\.venv\Scripts\Activate.ps1``), run ``start-dev`` to init the DB, migrate and start the API.`n`n### Optional
 
 ```bash
-# demo data (once implemented)
-cd backend && uv run python -m app.seed
+# demo data
+cd backend && uv run python -m app.seed   # demo user alex@example.com; asks for a password (or set SEED_PASSWORD)
+cd backend && uv run python -m app.seed you@example.com   # fill your own account (replaces its day data)
 
 # background worker (once implemented)
 cd backend && uv run python -m app.worker
