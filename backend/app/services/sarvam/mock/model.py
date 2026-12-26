@@ -1,0 +1,246 @@
+"""Offline stand-in for Sarvam (`SARVAM_MOCK=1`): a small rule parser, not a language model.
+
+It returns the same JSON contract as the real model, so the validation path is identical.
+It understands only the common phrasings below.
+"""
+
+import json
+import re
+from datetime import date, timedelta
+from typing import Any
+
+TRANSCRIPT = "I drank two glasses of water and remind me to buy milk tomorrow"
+
+_NUMBERS = {w: i + 1 for i, w in enumerate("one two three four five six seven eight".split())}
+_NUMBERS |= {"a": 1, "an": 1}
+_NUM = r"(\d+|" + "|".join(_NUMBERS) + r")"
+_EXPENSE_WORDS = {
+    "food": r"coffee|lunch|dinner|breakfast|snack|food|groceries|tea|pizza",
+    "transport": r"taxi|uber|bus|train|metro|fuel|petrol|cab",
+    "health": r"pharmacy|doctor|medicine|gym",
+    "entertainment": r"movie|cinema|concert|game",
+    "bills": r"rent|electricity|internet|phone bill",
+}
+
+
+def _num(word: str) -> int:
+    return _NUMBERS.get(word.lower(), 0) or int(word)
+
+
+def triage(text: str) -> dict[str, float]:
+    t = text.lower().strip()
+    scores = dict.fromkeys(("plan", "log", "note", "question", "chitchat", "unsupported"), 0.02)
+    if re.fullmatch(r"(hi|hello|hey|thanks|thank you|good (morning|night|evening))[ .!]*", t):
+        scores["chitchat"] = 0.97
+        return scores
+    if re.search(r"\?$|^(what|when|how|am i|do i)\b", t):
+        scores["question"] = 0.95
+        return scores
+    if re.search(
+        r"\b(move|moved|push|add|remind|schedule|buy|delete|remove|cancel|late|plan)\b", t
+    ):
+        scores["plan"] = 0.92
+    if re.search(
+        r"\b(drank|water|read|walked|steps|spent|paid|bucks|dollars|rupees|feel\w*|"
+        r"done|finished|did|called|watered|slept|saved|ate)\b|[$€£₹]",
+        t,
+    ):
+        scores["log"] = 0.92
+    if re.search(r"\b(note|grateful|thankful)\b", t):
+        scores["note"] = 0.92
+    if re.search(r"\bat \d|\bmeeting\b", t):
+        scores["plan"] = 0.9
+    if max(scores.values()) < 0.5:
+        scores["unsupported"] = 0.8
+    return scores
+
+
+def _clock(hour: str, minute: str | None, ampm: str | None) -> str:
+    h = int(hour) % 24
+    if ampm == "pm" and h < 12:
+        h += 12
+    elif ampm == "am" and h == 12:
+        h = 0
+    elif not ampm and 1 <= h <= 7:
+        h += 12
+    return f"{h:02d}:{int(minute or 0):02d}"
+
+
+def _find(rows: list[dict[str, Any]], words: str) -> dict[str, Any] | None:
+    wanted = {w for w in re.findall(r"[a-z]+", words.lower()) if len(w) > 2}
+    wanted -= {"the", "task", "block", "with", "for"}
+    best, score = None, 0
+    for row in rows:
+        title = str(row.get("title") or row.get("name", "")).lower()
+        hits = sum(1 for w in wanted if w in title)
+        if hits > score:
+            best, score = row, hits
+    return best
+
+
+def _clauses(text: str) -> list[str]:
+    parts = re.split(
+        r"[,;]|(?<!\d)\.|\bthen\b|\band\b(?=\s+(?:i\b|remind|add|read|drank|spent|paid|walked|"
+        r"note|move|buy|finished|done|delete|feeling))",
+        text,
+        flags=re.I,
+    )
+    return [p.strip(" .!") for p in parts if p.strip(" .!")]
+
+
+def _call(tool: str, **args: Any) -> dict[str, Any]:
+    return {"tool": tool, "args": args}
+
+
+def _planner(c: str, snap: dict[str, Any], iso: str) -> dict[str, Any] | str | None:
+    """Phrasings for the planner pages."""
+    if re.match(r"plan my day", c):
+        return _call("day.plan", date=iso)
+    if m := re.match(r"add (.+?) to (?:the |my )?(groceries|grocery list|chores)", c):
+        name = "chores" if m[2] == "chores" else "groceries"
+        return _call("list.add", list=name, text=m[1].capitalize())
+    if m := re.match(r"(?:watered|water) the (.+)", c):
+        plant = _find(snap["plants"], m[1])
+        return _call("plant.water", plant_ref=plant["ref"]) if plant else f"Which plant is {m[1]}?"
+    if m := re.match(r"(?:called|spoke to|spoke with) (\w+)", c):
+        person = _find(snap["people"], m[1])
+        return _call("person.called", person_ref=person["ref"]) if person else None
+    if m := re.match(r"(?:saved|put) (\d+(?:\.\d+)?) (?:in|into) (?:the |my )?(.+?)(?: jar)?$", c):
+        if jar := _find(snap["jars"], m[2]):
+            return _call("jar.deposit", jar_ref=jar["ref"], amount_minor=round(float(m[1]) * 100))
+        return f"I can't find a jar called {m[2]}. Which one?"
+    if m := re.match(r"(?:add |new )?goal:? (.+)", c):
+        return _call("goal.create", name=m[1].capitalize())
+    clock = r"(\d{1,2})(?:[:.](\d\d))?"
+    if m := re.match(rf"slept (?:from )?{clock} (?:to|till|until) {clock}", c):
+        bed = int(m[1])
+        bed += 12 if 7 <= bed <= 11 else 0
+        return _call(
+            "sleep.log",
+            date=snap["today"],
+            bed=f"{bed % 24:02d}:{int(m[2] or 0):02d}",
+            wake=f"{int(m[3]):02d}:{int(m[4] or 0):02d}",
+        )
+    return None
+
+
+def _parse(clause: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
+    """A call, a clarifying question, or None when the clause isn't understood."""
+    c = clause.lower()
+    c = re.sub(r"^(hey zeno|and|also|i)\b[ ,]*", "", c).strip()
+    today = date.fromisoformat(snap["today"])
+    day = today + timedelta(days=1) if "tomorrow" in c else today
+    iso = day.isoformat()
+    if found := _planner(c, snap, iso):
+        return found
+
+    if m := re.search(rf"{_NUM}\s+(?:glass|glasses|cup|cups)\s+(?:of\s+)?water", c):
+        return _call("water.add", glasses=_num(m[1]))
+    if re.search(r"\bdrank\b.*\bwater\b", c):
+        return _call("water.add", glasses=1)
+    if m := re.search(r"(\d[\d ]*)\s*steps", c):
+        return _call("steps.set", count=int(m[1].replace(" ", "")), date=today.isoformat())
+    if m := re.search(rf"read\s+{_NUM}\s+pages", c):
+        if not snap["book"]:
+            return "Which book are you reading, and how many pages is it?"
+        return _call(
+            "reading.log_pages",
+            book_ref=snap["book"]["ref"],
+            pages=_num(m[1]),
+            date=today.isoformat(),
+        )
+    money = re.search(
+        r"(?:[$€£₹]\s*(\d+(?:\.\d+)?))|(\d+(?:\.\d+)?)\s*(?:bucks|dollars|rupees|rs\b|pounds|euros)",
+        c,
+    ) or re.search(r"(?:spent|paid)\s+(\d+(?:\.\d+)?)", c)
+    if money:
+        amount = float(next(g for g in money.groups() if g))
+        label = c.replace(money[0], " ")
+        label = re.sub(r"\b(spent|paid|on|for|was|is|cost|just)\b", " ", label)
+        label = " ".join(label.split()) or "spend"
+        category = next((k for k, p in _EXPENSE_WORDS.items() if re.search(p, c)), "other")
+        return _call(
+            "expense.add",
+            amount_minor=round(amount * 100),
+            label=label.capitalize()[:60],
+            category=category,
+            date=today.isoformat(),
+        )
+    if m := re.search(r"feel(?:ing)?\s+(good|okay|ok|low|rough)", c):
+        value = "okay" if m[1] == "ok" else m[1]
+        return _call("mood.set", value=value, date=today.isoformat())
+    if m := re.match(r"(?:note|make a note)\s*(?:that|:)?\s+(.+)", c):
+        return _call("note.add", text=m[1].capitalize())
+    if m := re.search(r"(?:grateful|thankful) for\s+(.+)", c):
+        return _call("gratitude.add", text=m[1].capitalize(), date=today.isoformat())
+    if m := re.search(r"(?:running|i'm|am)?\s*(\d+)\s*(?:min\w*)?\s*late", c):
+        return _call(
+            "block.shift", date=today.isoformat(), minutes=int(m[1]), from_time=snap["now"]
+        )
+    if m := re.search(
+        r"(?:move\s+)?(.+?)\s+(?:moved\s+)?to\s+(\d{1,2})(?:[:.](\d\d))?\s*(am|pm)?\s*"
+        r"(?:today|tomorrow)?$",
+        c,
+    ):
+        if "move" in c:
+            block = _find(snap["blocks"], m[1])
+            if not block:
+                return f"I can't find “{m[1].replace('move', '').strip()}” on your day. Which one?"
+            return _call("block.update", block_ref=block["ref"], start=_clock(m[2], m[3], m[4]))
+    if m := re.match(r"(?:delete|remove|cancel)\s+(.+)", c):
+        if block := _find(snap["blocks"], m[1]):
+            return _call("block.delete", block_ref=block["ref"])
+        if task := _find(snap["tasks"], m[1]):
+            return _call("task.delete", task_ref=task["ref"])
+        return f"I can't find “{m[1]}”. Which one did you mean?"
+    if m := re.match(r"(?:done with|finished|completed|did|done)\s+(.+)", c):
+        if habit := _find(snap["habits"], m[1]):
+            return _call("habit.log", habit_ref=habit["ref"], date=today.isoformat())
+        if task := _find([t for t in snap["tasks"] if not t["done"]], m[1]):
+            return _call("task.complete", task_ref=task["ref"])
+        return f"I can't find “{m[1]}”. Which one did you finish?"
+    if m := re.match(
+        r"(?:add |schedule |put )?(.+?)\s+at\s+(\d{1,2})(?:[:.](\d\d))?\s*(am|pm)?\s*"
+        r"(?:today|tomorrow)?$",
+        c,
+    ):
+        start = _clock(m[2], m[3], m[4])
+        end = f"{min(int(start[:2]) + 1, 23):02d}:{start[3:]}"
+        title = m[1].replace("tomorrow", "").strip().capitalize()
+        return _call("block.create", title=title, date=iso, start=start, end=end, kind="event")
+    if m := re.match(
+        r"(?:remind me to|add task|add a task to|todo|i need to)\s+(.+)", c
+    ) or re.match(r"((?:buy|call|email|send|pay|book)\s+.+)", c):
+        title = re.sub(r"\s*\b(tomorrow|today)\b", "", m[1]).strip()
+        return _call("task.create", title=title.capitalize(), date=iso)
+    return None
+
+
+def _answer(snap: dict[str, Any]) -> str:
+    open_tasks = [t["title"] for t in snap["tasks"] if not t["done"] and t["date"] == snap["today"]]
+    ahead = [b for b in snap["blocks"] if b["date"] == snap["today"] and b["end"] > snap["now"]]
+    parts = []
+    if ahead:
+        parts.append(f"Next is {ahead[0]['title']} at {ahead[0]['start']}.")
+    if open_tasks:
+        parts.append(f"{len(open_tasks)} task(s) left: {', '.join(open_tasks[:3])}.")
+    return " ".join(parts) or "Nothing left on your list today."
+
+
+def complete(user_json: str) -> str:
+    data = json.loads(user_json)
+    snap, text = data["snapshot"], data["utterance"]
+    if triage(text)["question"] > 0.5:
+        return json.dumps({"type": "answer", "answer": _answer(snap)[:400]})
+    calls, questions = [], []
+    for clause in _clauses(text):
+        result = _parse(clause, snap)
+        if isinstance(result, str):
+            questions.append(result)
+        elif result:
+            calls.append(result)
+    if calls:
+        return json.dumps({"type": "tool_calls", "tool_calls": calls[:8]})
+    if questions:
+        return json.dumps({"type": "clarify", "question": questions[0][:200]})
+    return json.dumps({"type": "unsupported"})

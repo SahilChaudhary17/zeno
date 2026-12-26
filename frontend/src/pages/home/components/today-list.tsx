@@ -1,6 +1,6 @@
 import { ListTodo, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { SectionCard } from '@/pages/home/components/section-card'
+import { SectionCard } from '@/shared/components/section-card'
 import { TaskRow } from '@/pages/home/components/task-row'
 import type { HomeData } from '@/pages/home/types/home'
 import { ToolFormDialog } from '@/shared/components/tool-form-dialog'
@@ -107,7 +107,12 @@ export function TodayList({ day }: Pick<HomeData, 'day'>) {
           disabled={pending}
           aria-label="Quick add task"
         />
-        <Button type="submit" size="sm" variant="secondary" disabled={pending || !quickTitle.trim()}>
+        <Button
+          type="submit"
+          size="sm"
+          variant="secondary"
+          disabled={pending || !quickTitle.trim()}
+        >
           {strings.home.add}
         </Button>
       </form>

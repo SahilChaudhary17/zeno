@@ -20,7 +20,9 @@ interface RequestOptions {
 async function apiFetch<T>(path: string, { method = 'GET', body }: RequestOptions = {}) {
   const headers: Record<string, string> = {}
   if (method !== 'GET') headers['X-Zeno-CSRF'] = '1'
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // The browser sets the multipart boundary itself for FormData.
+  const form = body instanceof FormData
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
 
   let response: Response
   try {
@@ -28,7 +30,7 @@ async function apiFetch<T>(path: string, { method = 'GET', body }: RequestOption
       method,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: form ? body : body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
     throw new ApiRequestError('network_error', 'Network error', 0)

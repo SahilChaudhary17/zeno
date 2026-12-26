@@ -57,7 +57,11 @@ export function StatCard({
         <span className="text-xs text-muted-foreground">{detail}</span>
       </p>
       <p className="h-4 truncate text-xs text-muted-foreground">{hint}</p>
-      <Progress value={Math.min(Math.max(share, 0), 1) * 100} aria-label={label} className="h-1.5" />
+      <Progress
+        value={Math.min(Math.max(share, 0), 1) * 100}
+        aria-label={label}
+        className="h-1.5"
+      />
     </Card>
   )
 }

@@ -14,11 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.custom_types.tools import (
     CompanionResponse,
     ExecutedItem,
+    Outcome,
     RejectedItem,
     Rejection,
     Source,
     ToolInfo,
     ToolSpec,
+    TurnMeta,
 )
 from app.orm.models import CompanionTurn, ToolExecution, User
 from app.services.companion.reply_composer import compose_reply
@@ -36,7 +38,9 @@ class UndoRejectedError(Exception):
         super().__init__(message)
 
 
-async def _stored(db: AsyncSession, user_id: int, request_id: str) -> CompanionResponse | None:
+async def stored_response(
+    db: AsyncSession, user_id: int, request_id: str
+) -> CompanionResponse | None:
     turn = await db.scalar(
         select(CompanionTurn).where(
             CompanionTurn.user_id == user_id, CompanionTurn.request_id == request_id
@@ -67,11 +71,13 @@ async def execute(
     source: Source,
     allowed: frozenset[str] | None = None,
     refs: dict[str, int] | None = None,
+    meta: TurnMeta | None = None,
 ) -> CompanionResponse:
     """Run a batch. Rejections are reported per call; any crash rolls the whole batch back."""
-    if (stored := await _stored(db, user.id, request_id)) is not None:
+    if (stored := await stored_response(db, user.id, request_id)) is not None:
         return stored
 
+    meta = meta or TurnMeta()
     ctx = ToolContext(db=db, user=user, source=source, refs=refs)
     executed: list[tuple[ToolSpec, dict[str, Any], str, list[undo.Op]]] = []
     rejected: list[RejectedItem] = []
@@ -147,6 +153,7 @@ async def execute(
         source=source,
         outcome=outcome,
         response_json={},
+        **meta.columns(),
     )
     db.add(turn)
     await db.flush()
@@ -185,6 +192,8 @@ async def execute(
     response = CompanionResponse(
         request_id=request_id,
         outcome=outcome,
+        transcript=meta.transcript,
+        intent=meta.intent_out(),
         reply_text=reply,
         executed=items,
         rejected=rejected,
@@ -197,7 +206,44 @@ async def execute(
         await db.commit()
     except IntegrityError:  # the same request_id raced us: return the winner's response
         await db.rollback()
-        if (stored := await _stored(db, user.id, request_id)) is not None:
+        if (stored := await stored_response(db, user.id, request_id)) is not None:
+            return stored
+        raise
+    return response
+
+
+async def record_reply(
+    db: AsyncSession,
+    user: User,
+    *,
+    request_id: str,
+    outcome: Outcome,
+    reply_text: str,
+    meta: TurnMeta,
+) -> CompanionResponse:
+    """Store a turn that changed nothing (clarify, answer, unsupported)."""
+    response = CompanionResponse(
+        request_id=request_id,
+        outcome=outcome,
+        transcript=meta.transcript,
+        intent=meta.intent_out(),
+        reply_text=reply_text,
+    )
+    db.add(
+        CompanionTurn(
+            user_id=user.id,
+            request_id=request_id,
+            source="llm",
+            outcome=outcome,
+            response_json=response.model_dump(mode="json"),
+            **meta.columns(),
+        )
+    )
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        if (stored := await stored_response(db, user.id, request_id)) is not None:
             return stored
         raise
     return response
@@ -212,7 +258,7 @@ async def undo_executions(
     execution_ids: list[str] | None = None,
 ) -> CompanionResponse:
     """Revert a whole batch or single items. Blocked if the rows changed since."""
-    if (stored := await _stored(db, user.id, request_id)) is not None:
+    if (stored := await stored_response(db, user.id, request_id)) is not None:
         return stored
     query = select(ToolExecution).where(
         ToolExecution.user_id == user.id, ToolExecution.status == "executed"

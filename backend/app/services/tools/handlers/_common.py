@@ -42,6 +42,17 @@ async def create(ctx: ToolContext, row: Base, table: str, summary: dict[str, Any
     return HandlerResult(summary, [undo.delete_op(table, row.id)])  # type: ignore[attr-defined]
 
 
+async def update(
+    ctx: ToolContext, row: Any, table: str, summary: dict[str, Any], **changes: Any
+) -> HandlerResult:
+    """Set columns; undo puts them back unless they changed since."""
+    before = {name: getattr(row, name) for name in changes}
+    for name, value in changes.items():
+        setattr(row, name, value)
+    await ctx.db.flush()
+    return HandlerResult(summary, [undo.update_op(table, row.id, before, changes)])
+
+
 def week_start(day: date) -> date:
     return day - timedelta(days=day.weekday())
 

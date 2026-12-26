@@ -1,6 +1,6 @@
 import { ChartColumn } from 'lucide-react'
 import { Bar, BarChart, XAxis } from 'recharts'
-import { SectionCard } from '@/pages/home/components/section-card'
+import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/shared/components/ui/chart'
 import { addDays, formatDate, mondayOf } from '@/shared/lib/format'

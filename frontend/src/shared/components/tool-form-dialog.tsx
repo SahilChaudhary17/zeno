@@ -44,7 +44,9 @@ interface ToolFormDialogProps {
 }
 
 function initialValues(fields: FormField[]): FormValues {
-  return Object.fromEntries(fields.map((f) => [f.name, f.initial ?? (f.type === 'checkbox' ? false : '')]))
+  return Object.fromEntries(
+    fields.map((f) => [f.name, f.initial ?? (f.type === 'checkbox' ? false : '')]),
+  )
 }
 
 /** A small form that ends in one executor call. The backend does all validation. */

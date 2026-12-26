@@ -1,11 +1,15 @@
 from datetime import date as Date
+from datetime import datetime
 from datetime import time as Time
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import model_validator
 from sqlalchemy import select
 
 from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
+from app.orm import auth_queries
+from app.orm import day_queries as queries
 from app.orm.models import Block
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
@@ -139,3 +143,72 @@ async def block_shift(ctx: ToolContext, args: BlockShiftArgs) -> HandlerResult:
         inverse.append(undo.update_op("blocks", row.id, before, {"start": start, "end": end}))
     await ctx.db.flush()
     return HandlerResult({"count": len(rows), "minutes": args.minutes}, inverse)
+
+
+class DayPlanArgs(ToolArgs):
+    date: Date
+
+
+def _round_up(minutes: int) -> int:
+    return max(30, -(-minutes // 15) * 15)
+
+
+async def day_plan(ctx: ToolContext, args: DayPlanArgs) -> HandlerResult:
+    """Put the day's open tasks into free time: top three first, then the longest."""
+    day = ctx.check_date(args.date)
+    if day < ctx.today:
+        raise Rejection("rule_violation:in_the_past", "That day is over")
+    targets = (await auth_queries.get_settings_row(ctx.db, ctx.uid)).targets_json
+    first = minutes_of(Time.fromisoformat(targets.get("day_start") or "08:00"))
+    last = minutes_of(Time.fromisoformat(targets.get("day_end") or "21:00"))
+    if day == ctx.today:
+        now = datetime.now(ZoneInfo(ctx.user.timezone))
+        first = max(first, -(-(now.hour * 60 + now.minute) // 15) * 15)
+
+    blocks = list(await queries.blocks(ctx.db, ctx.uid, day))
+    busy = [(minutes_of(b.start), minutes_of(b.end)) for b in blocks]
+    events = await queries.events_between(ctx.db, ctx.uid, day, day)
+    for event in events:
+        if event.start:
+            start = minutes_of(event.start)
+            busy.append((start, minutes_of(event.end) if event.end else start + 60))
+    placed_titles = {b.title for b in blocks}
+    open_tasks = [
+        t
+        for t in await queries.tasks(ctx.db, ctx.uid, day)
+        if t.completed_at is None and t.title[:80] not in placed_titles
+    ]
+    short = [t for t in open_tasks if (t.estimate_minutes or 30) <= 15 and not t.top_three]
+    jobs: list[tuple[bool, int, str]] = []
+    if "Quick jobs" in placed_titles:
+        open_tasks = [t for t in open_tasks if t not in short]
+    elif len(short) >= 2:
+        jobs.append((False, sum(t.estimate_minutes or 0 for t in short), "Quick jobs"))
+        open_tasks = [t for t in open_tasks if t not in short]
+    jobs += [(t.top_three, t.estimate_minutes or 30, t.title[:80]) for t in open_tasks]
+    jobs.sort(key=lambda j: (not j[0], -j[1]))
+
+    inverse: list[undo.Op] = []
+    placed = 0
+    for _, estimate, title in jobs:
+        length, start = _round_up(estimate), first
+        for taken_from, taken_to in sorted(busy):
+            if start + length <= taken_from:
+                break
+            start = max(start, taken_to)
+        if start + length > last:
+            continue
+        busy.append((start, start + length))
+        row = Block(
+            user_id=ctx.uid,
+            date=day,
+            start=Time(start // 60, start % 60),
+            end=Time((start + length) // 60, (start + length) % 60),
+            title=title,
+            kind="focus",
+        )
+        inverse += (await create(ctx, row, "blocks", {})).inverse
+        placed += 1
+    if not placed:
+        raise Rejection("rule_violation:nothing_to_plan", "Nothing left to place in your free time")
+    return HandlerResult({"count": placed, "left": len(jobs) - placed}, inverse)

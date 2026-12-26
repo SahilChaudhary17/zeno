@@ -44,7 +44,7 @@ async def test_onboarding_saves_answers_once(client: AsyncClient) -> None:
 
     day = (await client.get(f"/api/v1/day/{TODAY}")).json()
     assert day["water"] == {"value": 0, "target": 6}
-    assert day["book"] == book
+    assert {k: v for k, v in day["book"].items() if k != "id"} == book
 
     again = await complete(client)
     assert again.status_code == 409

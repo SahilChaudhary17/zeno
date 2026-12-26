@@ -50,3 +50,21 @@ class UndoBlockedError(AppError):
     status_code = 409
     code = "undo_blocked"
     message = "Can't undo; that item changed since."
+
+
+class BadAudioError(AppError):
+    status_code = 422
+    code = "bad_audio"
+    message = "That recording couldn't be used. Try a shorter one."
+
+
+class WrongPasswordError(AppError):
+    status_code = 403
+    code = "wrong_password"
+    message = "That password isn't right."
+
+
+class BadRangeError(AppError):
+    status_code = 422
+    code = "bad_range"
+    message = "The day has to end after it starts."
