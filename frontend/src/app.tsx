@@ -20,6 +20,7 @@ import { AppShell } from '@/shared/components/app-shell'
 import { RequireAuth } from '@/shared/components/require-auth'
 import { RequireGuest } from '@/shared/components/require-guest'
 import { RequireOnboarded } from '@/shared/components/require-onboarded'
+import { Toaster } from '@/shared/components/ui/sonner'
 import { TooltipProvider } from '@/shared/components/ui/tooltip'
 import { AuthProvider } from '@/shared/contexts/auth-context'
 
@@ -63,6 +64,7 @@ export default function App() {
             </Routes>
           </AuthProvider>
         </BrowserRouter>
+        <Toaster />
       </TooltipProvider>
     </ThemeProvider>
   )

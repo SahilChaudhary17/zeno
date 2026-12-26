@@ -22,7 +22,17 @@ function emptyDay(date: string): DaySnapshot {
     date,
     blocks: [],
     tomorrow: [],
-    tasks: [{ id: 1, date, title: 'Book flights', top_three: true, done: false }],
+    tasks: [
+      {
+        id: 1,
+        date,
+        title: 'Book flights',
+        top_three: true,
+        done: false,
+        estimate_minutes: null,
+        category: null,
+      },
+    ],
     overdue_tasks: [],
     habits: [],
     water: { value: 3, target: 8 },
@@ -34,13 +44,17 @@ function emptyDay(date: string): DaySnapshot {
     events: [],
     notes: [],
     mood: null,
+    gratitude: [],
+    closed: false,
+    score: 0,
+    streak: { current: 0, longest: 0 },
     history: [],
   }
 }
 
 afterEach(() => vi.unstubAllGlobals())
 
-test('Home shows the day from the API and offers no writes yet', async () => {
+test('Home shows the day from the API with live controls', async () => {
   vi.stubGlobal('fetch', async (path: string) =>
     Response.json(path.endsWith('/me') ? me : emptyDay(path.split('/').pop()!)),
   )
@@ -49,6 +63,6 @@ test('Home shows the day from the API and offers no writes yet', async () => {
 
   expect(await screen.findByRole('heading', { name: /Alex\./ })).toBeInTheDocument()
   expect(screen.getByText('$42.00')).toBeInTheDocument()
-  expect(screen.getByRole('checkbox', { name: 'Book flights' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Close the day' })).toBeDisabled()
+  expect(screen.getByRole('checkbox', { name: 'Book flights' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Close the day' })).toBeEnabled()
 })

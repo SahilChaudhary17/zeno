@@ -20,11 +20,10 @@ import {
   SheetTrigger,
 } from '@/shared/components/ui/sheet'
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import { DayProvider } from '@/shared/contexts/day-context'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { useDay } from '@/shared/hooks/use-day'
 import { useNow } from '@/shared/hooks/use-now'
-import { minutesIn, todayIn } from '@/shared/lib/format'
+import { minutesIn } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 import type { User } from '@/shared/types/api'
 
@@ -62,7 +61,6 @@ function HomeContent({ user, now }: HomeContentProps) {
     <div className="flex items-start gap-4 p-3">
       <main className="flex min-w-0 flex-1 flex-col gap-4">
         <Hero day={day} user={user} now={now} />
-        <p className="text-sm text-muted-foreground">{strings.home.readOnly}</p>
         <StatCards day={day} user={user} />
         <div className="grid gap-4 lg:grid-cols-2">
           <MoodCard day={day} user={user} />
@@ -108,9 +106,5 @@ export default function HomePage() {
   const now = useNow(15_000)
   if (!user) return null // RequireAuth renders this page only when signed in
 
-  return (
-    <DayProvider date={todayIn(user.timezone, now)}>
-      <HomeContent user={user} now={minutesIn(user.timezone, now)} />
-    </DayProvider>
-  )
+  return <HomeContent user={user} now={minutesIn(user.timezone, now)} />
 }

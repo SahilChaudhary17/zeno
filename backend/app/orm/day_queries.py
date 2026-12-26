@@ -11,14 +11,17 @@ from app.orm.models import (
     Block,
     Book,
     Day,
+    DayClose,
     Event,
     Expense,
     FocusSession,
+    Gratitude,
     Habit,
     HabitLog,
     Note,
     StepsEntry,
     Task,
+    UserStreak,
     WaterLog,
 )
 
@@ -146,3 +149,21 @@ async def recent_notes(db: AsyncSession, user_id: int) -> Sequence[Note]:
         .limit(10)
     )
     return (await db.scalars(query)).all()
+
+
+async def gratitude(db: AsyncSession, user_id: int, day: date) -> Sequence[Gratitude]:
+    query = (
+        select(Gratitude)
+        .where(Gratitude.user_id == user_id, Gratitude.date == day)
+        .order_by(Gratitude.id)
+    )
+    return (await db.scalars(query)).all()
+
+
+async def day_closed(db: AsyncSession, user_id: int, day: date) -> bool:
+    query = select(DayClose.id).where(DayClose.user_id == user_id, DayClose.date == day)
+    return await db.scalar(query) is not None
+
+
+async def streak_row(db: AsyncSession, user_id: int) -> UserStreak | None:
+    return await db.get(UserStreak, user_id)

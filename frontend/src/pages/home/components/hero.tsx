@@ -1,9 +1,9 @@
-import { MoonStar, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react'
+import { Flame, MoonStar, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
+import { CloseDayDialog } from '@/pages/home/components/close-day-dialog'
 import { DayDial } from '@/pages/home/components/day-dial'
 import { Landscape } from '@/pages/home/components/landscape'
 import type { HomeData, Phase } from '@/pages/home/types/home'
-import { Button } from '@/shared/components/ui/button'
 import { Progress } from '@/shared/components/ui/progress'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
 import { formatDate } from '@/shared/lib/format'
@@ -92,11 +92,10 @@ export function Hero({ day, user, now }: HomeData) {
           ))}
         </dl>
         <div className="flex flex-wrap items-center gap-2">
-          <span title={strings.home.soon}>
-            <Button variant="secondary" className="rounded-full" disabled>
-              <MoonStar />
-              {strings.home.closeDay}
-            </Button>
+          <CloseDayDialog day={day} locale={user.locale} />
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium">
+            <Flame className="size-3.5 text-amber-300" />
+            {day.streak.current}d streak · Score {day.score}
           </span>
           <ToggleGroup
             type="single"

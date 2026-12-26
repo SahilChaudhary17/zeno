@@ -3,5 +3,5 @@ import App from '@/app'
 
 test('renders the Home page', () => {
   render(<App />)
-  expect(screen.getByRole('heading', { name: 'Zeno' })).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent(/Loading/)
 })

@@ -24,16 +24,22 @@ from app.orm.models import (
     Bill,
     Block,
     Book,
+    DailyActivity,
     Day,
+    DayClose,
     Event,
     Expense,
     FocusSession,
+    Gratitude,
     Habit,
     HabitLog,
+    JournalEntry,
     Note,
     ReadingLog,
+    Reminder,
     StepsEntry,
     Task,
+    UserStreak,
     WaterLog,
     utcnow,
 )
@@ -60,6 +66,12 @@ _CONTENT = (
     Bill,
     Event,
     Note,
+    Gratitude,
+    JournalEntry,
+    DayClose,
+    Reminder,
+    DailyActivity,
+    UserStreak,
 )
 
 
@@ -121,16 +133,26 @@ async def seed(db: AsyncSession, password: str, today: date, email: str = EMAIL)
         db.add(Block(user_id=uid, date=ahead(1), start=start, end=end, title=title, kind=kind))
 
     done = utcnow()
-    for title, top, completed, day in [
-        ("Book flights to Lisbon", True, done, today),
-        ("Choose Ana's birthday gift", True, None, today),
-        ("Send the May invoice", True, None, today),
-        ("Water the plants", False, done, today),
-        ("Reply to Leo about the trip", False, None, today),
-        ("Order printer ink", False, None, today),
-        ("Call the dentist", False, None, ago(1)),
+    for title, top, completed, day, est, cat in [
+        ("Book flights to Lisbon", True, done, today, 30, "life"),
+        ("Choose Ana's birthday gift", True, None, today, 20, "life"),
+        ("Send the May invoice", True, None, today, 15, "money"),
+        ("Water the plants", False, done, today, 10, "home"),
+        ("Reply to Leo about the trip", False, None, today, 10, "life"),
+        ("Order printer ink", False, None, today, 5, "home"),
+        ("Call the dentist", False, None, ago(1), 10, "health"),
     ]:
-        db.add(Task(user_id=uid, date=day, title=title, top_three=top, completed_at=completed))
+        db.add(
+            Task(
+                user_id=uid,
+                date=day,
+                title=title,
+                top_three=top,
+                completed_at=completed,
+                estimate_minutes=est,
+                category=cat,
+            )
+        )
 
     monday = ago(today.weekday())
     for name, per_week, days in [("Move", 4, 3), ("Read", 7, 5), ("Stretch", 5, 2)]:
@@ -184,6 +206,28 @@ async def seed(db: AsyncSession, password: str, today: date, email: str = EMAIL)
         (1, "Ask Leo which museum he meant."),
     ]:
         db.add(Note(user_id=uid, text=text, created_at=utcnow() - timedelta(hours=hours)))
+    db.add(Gratitude(user_id=uid, date=today, text="Coffee in the sun this morning"))
+    db.add(Gratitude(user_id=uid, date=ago(1), text="Finished reading a whole chapter"))
+    db.add(
+        JournalEntry(
+            user_id=uid,
+            date=ago(1),
+            text="Good steady day. Got through the morning block without checking messages.",
+            updated_at=utcnow() - timedelta(days=1),
+        )
+    )
+    db.add(DayClose(user_id=uid, date=ago(1), closed_at=utcnow() - timedelta(days=1)))
+    db.add(
+        Reminder(
+            user_id=uid,
+            text="Check tram pass before Lisbon",
+            at=utcnow() + timedelta(days=1),
+        )
+    )
+    for offset in range(1, 5):
+        db.add(DailyActivity(user_id=uid, date=ago(offset), kept=True, actions_count=4))
+    db.add(DailyActivity(user_id=uid, date=today, kept=False, actions_count=2))
+    db.add(UserStreak(user_id=uid, current=4, longest=7, level="3–6", updated_at=utcnow()))
     await db.commit()
 
 

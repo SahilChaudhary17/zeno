@@ -44,3 +44,9 @@ class AlreadyOnboardedError(AppError):
     status_code = 409
     code = "already_onboarded"
     message = "Onboarding is already complete."
+
+
+class UndoBlockedError(AppError):
+    status_code = 409
+    code = "undo_blocked"
+    message = "Can't undo; that item changed since."

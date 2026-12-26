@@ -83,13 +83,16 @@ export interface Task {
   title: string
   top_three: boolean
   done: boolean
+  estimate_minutes: number | null
+  category: 'work' | 'money' | 'health' | 'life' | 'home' | null
 }
 
-interface Habit {
+export interface Habit {
   id: number
   name: string
   target_per_week: number
   done_dates: string[]
+  streak: number
 }
 
 interface Progress {
@@ -107,11 +110,47 @@ export interface DaySnapshot {
   water: Progress
   steps: Progress
   focus: { minutes: number; sessions: number }
-  book: { title: string; total_pages: number; current_page: number } | null
+  book: { id: number; title: string; total_pages: number; current_page: number } | null
   money: { currency: string; budget_minor: number | null; spent_minor: number }
   bills: { id: number; name: string; amount_minor: number; currency: string; due_date: string }[]
   events: { id: number; date: string; title: string; kind: 'trip' | 'birthday' | 'other' }[]
   notes: { id: number; text: string; created_at: string }[]
   mood: Mood | null
+  gratitude: { id: number; text: string }[]
+  closed: boolean
+  score: number
+  streak: { current: number; longest: number }
   history: { date: string; focus_minutes: number; mood: Mood | null }[]
+}
+
+export interface ExecutedItem {
+  execution_id: string
+  tool: string
+  summary: string
+}
+
+export interface RejectedItem {
+  tool: string
+  code: string
+  reason: string
+}
+
+export interface CompanionResponse {
+  request_id: string
+  outcome: 'executed' | 'clarify' | 'answer' | 'unsupported' | 'failed' | 'quota_exceeded'
+  transcript: string | null
+  reply_text: string
+  executed: ExecutedItem[]
+  rejected: RejectedItem[]
+  batch_id: string | null
+}
+
+export interface ActivityItem {
+  execution_id: string
+  batch_id: string
+  tool: string
+  summary: string
+  status: 'executed' | 'undone'
+  source: 'llm' | 'ui'
+  created_at: string
 }

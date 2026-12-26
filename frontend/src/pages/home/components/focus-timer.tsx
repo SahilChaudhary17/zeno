@@ -1,21 +1,32 @@
-import { Pause, Play, RotateCcw, Timer } from 'lucide-react'
+import { Check, Pause, Play, RotateCcw, Timer } from 'lucide-react'
 import { Ring } from '@/pages/home/components/ring'
 import { SectionCard } from '@/pages/home/components/section-card'
 import { useCountdown } from '@/pages/home/hooks/use-countdown'
 import type { HomeData } from '@/pages/home/types/home'
 import { Button } from '@/shared/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
+import { useTool } from '@/shared/hooks/use-tool'
 import { strings } from '@/shared/lib/strings'
 
 export function FocusTimer({ day }: Pick<HomeData, 'day'>) {
+  const { run, pending } = useTool()
   const { minutes, left, running, start, pause, reset } = useCountdown(25)
   const total = minutes * 60
+  const elapsedMinutes = Math.floor((total - left) / 60)
+  const canSave = !running && elapsedMinutes >= 5
   const status = running
     ? strings.home.running
     : left === 0
       ? strings.home.finished
       : strings.home.ready
   const pad = (n: number) => String(n).padStart(2, '0')
+
+  const saveSession = async () => {
+    const mins = Math.min(Math.max(elapsedMinutes, 5), 240)
+    if (await run('focus.log', { minutes: mins, date: day.date })) {
+      reset(minutes)
+    }
+  }
 
   return (
     <SectionCard
@@ -49,15 +60,21 @@ export function FocusTimer({ day }: Pick<HomeData, 'day'>) {
           </span>
         </div>
       </div>
-      <div className="flex justify-center gap-2">
-        <Button onClick={running ? pause : start}>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button onClick={running ? pause : start} disabled={pending}>
           {running ? <Pause /> : <Play />}
           {running ? strings.home.pause : strings.home.start}
         </Button>
-        <Button variant="outline" onClick={() => reset()}>
+        <Button variant="outline" onClick={() => reset()} disabled={pending}>
           <RotateCcw />
           {strings.home.reset}
         </Button>
+        {canSave && (
+          <Button variant="secondary" onClick={() => void saveSession()} disabled={pending}>
+            <Check />
+            {strings.home.saveSession}
+          </Button>
+        )}
       </div>
       <p className="text-center text-xs text-muted-foreground">{strings.home.timerNote}</p>
     </SectionCard>
