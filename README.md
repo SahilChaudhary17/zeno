@@ -35,20 +35,25 @@ MySQL listens on `localhost:3306` (database `zeno`, user `root`, password `root`
 
 ### 3. Start the backend (http://localhost:8000)
 
-```bash
+If `uv --version` fails ("not recognized"), use `python -m uv` instead of `uv`. That only works with your **global** Python, where uv is installed. If your prompt shows `(zeno-api)` (venv active), run `deactivate` first, or you get `No module named uv`. Inside the venv you can skip uv and run `alembic ...`, `uvicorn ...`, `pytest` etc. directly, or just `start-dev`.
+
+```powershell
 cd backend
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port 8000
+python -m uv sync
+python -m uv run python -m app.init_db
+python -m uv run alembic upgrade head
+python -m uv run uvicorn app.main:app --reload --port 8000
 ```
 
 Check it: <http://localhost:8000/api/v1/health>
+
+**Shortcut:** from `backend`, run `.\start-dev.ps1` (or `start-dev.cmd`). It runs sync, DB init, migrations and the API in one go.
 
 ### 4. Start the frontend (http://localhost:5173)
 
 In a second terminal:
 
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
@@ -56,33 +61,36 @@ npm run dev
 
 Open the URL Vite prints. Requests to `/api` are proxied to the backend on port 8000.
 
-### Shortcut`n`nWith the venv activated (``.\.venv\Scripts\Activate.ps1``), run ``start-dev`` to init the DB, migrate and start the API.`n`n### Optional
+### Optional
 
-```bash
-# demo data
-cd backend && uv run python -m app.seed   # demo user alex@example.com; asks for a password (or set SEED_PASSWORD)
-cd backend && uv run python -m app.seed you@example.com   # fill your own account (replaces its day data)
+```powershell
+# demo data (once implemented)
+cd backend; python -m uv run python -m app.seed
 
 # background worker (once implemented)
-cd backend && uv run python -m app.worker
+cd backend; python -m uv run python -m app.worker
 ```
 
 ## Checks
 
-```bash
+Run each line from the folder shown. In Windows PowerShell 5.1 use `;` instead of `&&`.
+
+```powershell
 # backend
 cd backend
-uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest
+python -m uv run ruff check .
+python -m uv run ruff format --check .
+python -m uv run mypy app
+python -m uv run pytest
 
 # frontend
 cd frontend
-npm run lint && npm run typecheck && npm run test
+npm run lint; npm run typecheck; npm run test
 ```
-
 ## Troubleshooting
 
 - **`docker` not found:** install Docker Desktop, then restart your terminal.
 - **Backend can't connect to the DB:** wait until `docker compose ps` shows mysql as healthy, and make sure `DATABASE_URL` in `.env` matches the MySQL credentials.
-- **`uv` not found:** run `python -m uv ...` instead.
+- **`uv` not found:** run `python -m uv ...` instead, with the venv deactivated (`pip install uv` puts it in a Scripts folder that may not be on PATH).
 - **Port in use:** change `--port` for uvicorn (and the proxy target in `frontend/vite.config.ts`), or Vite will pick the next free port automatically.
 
