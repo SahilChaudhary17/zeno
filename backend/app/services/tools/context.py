@@ -1,5 +1,6 @@
 """Per-call context handed to tool handlers, plus helpers shared by all of them."""
 
+import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, TypeVar
@@ -11,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.custom_types.tools import Ref, Rejection, Source
 from app.orm.base import Base
 from app.orm.models import User
+from app.services.tools.refs import PREFIXES
 
 M = TypeVar("M", bound=Base)
 
@@ -73,6 +75,9 @@ class ToolContext:
 
     async def owned(self, model: type[M], ref: Ref, *, soft_delete: bool = True) -> M:
         """The caller's own row, or a rejection. Foreign and deleted rows look the same."""
+        # A handle only resolves for its own kind: a task handle must never reach a block.
+        if self.refs is not None and not re.fullmatch(rf"{PREFIXES[model]}\d+", str(ref)):
+            raise Rejection("unknown_ref", "That item isn't in today's snapshot")
         row_id = self.ref_id(ref)
         query = select(model).where(model.id == row_id, model.user_id == self.uid)  # type: ignore[attr-defined]
         row = await self.db.scalar(query)

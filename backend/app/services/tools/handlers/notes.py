@@ -25,6 +25,10 @@ class JournalWriteArgs(ToolArgs):
     date: Date
 
 
+class GratitudeRefArgs(ToolArgs):
+    gratitude_id: int
+
+
 class DayCloseArgs(ToolArgs):
     date: Date
 
@@ -42,6 +46,14 @@ async def gratitude_add(ctx: ToolContext, args: GratitudeAddArgs) -> HandlerResu
         raise Rejection("rule_violation:gratitude_full", "Three is the limit for one day")
     row = Gratitude(user_id=ctx.uid, date=args.date, text=args.text)
     return await create(ctx, row, "gratitude", {})
+
+
+async def gratitude_delete(ctx: ToolContext, args: GratitudeRefArgs) -> HandlerResult:
+    row = await ctx.owned(Gratitude, args.gratitude_id, soft_delete=False)
+    inverse = [undo.insert_op("gratitude", {"date": row.date, "text": row.text})]
+    await ctx.db.delete(row)
+    await ctx.db.flush()
+    return HandlerResult({}, inverse)
 
 
 async def journal_write(ctx: ToolContext, args: JournalWriteArgs) -> HandlerResult:

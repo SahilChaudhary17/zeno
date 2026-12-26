@@ -8,7 +8,7 @@ interface DayProviderProps {
 }
 
 export function DayProvider({ date, children }: DayProviderProps) {
-  const { day, error, refresh } = useDaySnapshot(date)
-  const value = useMemo(() => ({ day, error, refresh }), [day, error, refresh])
+  const { day, error, refresh, version } = useDaySnapshot(date)
+  const value = useMemo(() => ({ day, error, refresh, version }), [day, error, refresh, version])
   return <DayContext value={value}>{children}</DayContext>
 }

@@ -1,5 +1,5 @@
 import { BellRing } from 'lucide-react'
-import { SectionCard } from '@/pages/home/components/section-card'
+import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'

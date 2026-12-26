@@ -77,7 +77,11 @@ The spec is split by topic into `.cursor/rules/`. Those files and this one toget
 | ID | State | Notes |
 |---|---|---|
 | F0 | done | Auth, onboarding, Home (read-only until F2), seed, API security headers. Static host must send the headers too once chosen (D3) |
-| F1–F10 | todo | MVP |
+| F1–F3 | in-progress | Text and voice turn (triage → model → executor) and companion dock. Tested with the offline mock only; needs a real `SARVAM_API_KEY`. No spoken replies or voice quota yet |
+| F4–F7, F9 | todo | MVP |
+| F8 | done | Streaks and day score (with the executor) |
+| Planner pages | done | All pages built with tools and read models; checked with the offline mock only |
+| F10 | in-progress | Settings, password change, export and delete account done; restore from a backup not built |
 | F11–F12 | todo | MVP stretch |
 | F13–F16 | todo | v1 |
 

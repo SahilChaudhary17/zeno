@@ -1,5 +1,5 @@
 import { Smile } from 'lucide-react'
-import { SectionCard } from '@/pages/home/components/section-card'
+import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
 import { useTool } from '@/shared/hooks/use-tool'

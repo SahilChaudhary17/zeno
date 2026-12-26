@@ -67,6 +67,33 @@ class ToolRequest(BaseModel):
     args: dict[str, Any] = {}
 
 
+@dataclass
+class TurnMeta:
+    """What a companion turn knew, stored on `companion_turns` for audit and follow-ups."""
+
+    transcript: str | None = None
+    intent: str | None = None
+    confidence: float | None = None
+    prompt_version: str | None = None
+    model_output: dict[str, Any] | None = None
+    ref_map: dict[str, Any] | None = None
+
+    def columns(self) -> dict[str, Any]:
+        return {
+            "transcript": self.transcript,
+            "intent": self.intent,
+            "confidence": self.confidence,
+            "prompt_version": self.prompt_version,
+            "model_output_json": self.model_output,
+            "ref_map_json": self.ref_map,
+        }
+
+    def intent_out(self) -> dict[str, Any] | None:
+        if self.intent is None:
+            return None
+        return {"label": self.intent, "confidence": self.confidence}
+
+
 class ExecutedItem(BaseModel):
     execution_id: str
     tool: str

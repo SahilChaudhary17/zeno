@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
   Sun,
   UserRound,
   Users,
@@ -26,6 +27,7 @@ import {
   CommandPaletteDialog,
   QuickAddDialog,
 } from '@/shared/components/shell-dialogs'
+import { CompanionDock } from '@/shared/components/companion-dock'
 import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu,
@@ -54,6 +56,7 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/reading', label: strings.nav.reading, icon: BookOpen },
   { to: '/journal', label: strings.nav.journal, icon: NotebookPen },
   { to: '/review', label: strings.nav.review, icon: ClipboardCheck },
+  { to: '/lifestyle', label: strings.nav.lifestyle, icon: Sparkles },
   { to: '/settings', label: strings.nav.settings, icon: Settings },
 ]
 const TABS = 4 // the rest go under "More" on small screens
@@ -306,6 +309,7 @@ function ShellInner() {
         onOpenActivity={() => setActivityOpen(true)}
       />
       <ActivityDrawer open={activityOpen} onOpenChange={setActivityOpen} />
+      <CompanionDock />
     </div>
   )
 }
