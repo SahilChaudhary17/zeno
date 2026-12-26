@@ -3,6 +3,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   HeartPulse,
+  History,
   House,
   Menu,
   Moon,
@@ -18,8 +19,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
+import {
+  ActivityDrawer,
+  CommandPaletteDialog,
+  QuickAddDialog,
+} from '@/shared/components/shell-dialogs'
 import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu,
@@ -29,8 +35,12 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
+import { DayProvider } from '@/shared/contexts/day-context'
 import { useAuth } from '@/shared/hooks/use-auth'
+import { useDay } from '@/shared/hooks/use-day'
+import { useNow } from '@/shared/hooks/use-now'
 import { errorMessage } from '@/shared/lib/error-message'
+import { todayIn } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 import { cn } from '@/shared/lib/utils'
 
@@ -60,6 +70,54 @@ function ThemeToggle() {
     >
       {dark ? <Sun /> : <Moon />}
     </Button>
+  )
+}
+
+function DayScoreRing() {
+  const { day } = useDay()
+  const score = day?.score ?? null
+  const radius = 15
+  const circumference = 2 * Math.PI * radius
+  const dash = score === null ? 0 : (Math.min(Math.max(score, 0), 100) / 100) * circumference
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          aria-label={score === null ? strings.nav.dayScore : `${strings.nav.dayScore}: ${score}`}
+          className="relative flex size-9 items-center justify-center"
+        >
+          <svg viewBox="0 0 36 36" className="size-9 -rotate-90" aria-hidden="true">
+            <circle
+              cx="18"
+              cy="18"
+              r={radius}
+              fill="none"
+              strokeWidth="3"
+              className="stroke-muted"
+            />
+            {score !== null && (
+              <circle
+                cx="18"
+                cy="18"
+                r={radius}
+                fill="none"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={`${dash} ${circumference}`}
+                className="stroke-primary transition-all duration-300"
+              />
+            )}
+          </svg>
+          <span className="absolute text-[10px] font-semibold tabular-nums">
+            {score === null ? '–' : score}
+          </span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        {score === null ? strings.nav.dayScore : `${strings.nav.dayScore}: ${score}/100`}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -97,25 +155,54 @@ function AccountMenu() {
   )
 }
 
-export function AppShell() {
+function ShellInner() {
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [activityOpen, setActivityOpen] = useState(false)
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
   return (
     <div className="min-h-svh bg-muted/40 md:pl-20">
       <nav
         aria-label={strings.nav.main}
         className="fixed inset-y-3 left-3 z-20 hidden w-14 flex-col items-center gap-1 overflow-y-auto rounded-2xl border bg-card py-3 md:flex"
       >
-        {/* Quick add and search are not built yet. */}
-        <Button
-          size="icon"
-          className="shrink-0 rounded-full"
-          aria-label={strings.nav.quickAdd}
-          disabled
-        >
-          <Plus />
-        </Button>
-        <Button variant="ghost" size="icon" aria-label={strings.nav.search} disabled>
-          <Search />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              className="shrink-0 rounded-full"
+              aria-label={strings.nav.quickAdd}
+              onClick={() => setQuickAddOpen(true)}
+            >
+              <Plus />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{strings.nav.quickAdd}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={strings.nav.search}
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{strings.nav.search} (Ctrl+K)</TooltipContent>
+        </Tooltip>
         {NAV.map(({ to, label, icon: Icon }) => (
           <Tooltip key={to}>
             <TooltipTrigger asChild>
@@ -132,15 +219,22 @@ export function AppShell() {
           </Tooltip>
         ))}
         <div className="mt-auto flex flex-col items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Activity"
+                onClick={() => setActivityOpen(true)}
+              >
+                <History />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Activity &amp; Undo</TooltipContent>
+          </Tooltip>
           <ThemeToggle />
           <AccountMenu />
-          <span
-            title={strings.nav.dayScore}
-            aria-label={strings.nav.dayScore}
-            className="flex size-9 items-center justify-center rounded-full border-2 text-xs text-muted-foreground"
-          >
-            –
-          </span>
+          <DayScoreRing />
         </div>
       </nav>
 
@@ -163,6 +257,14 @@ export function AppShell() {
             {label}
           </NavLink>
         ))}
+        <Button
+          size="icon"
+          className="rounded-full"
+          aria-label={strings.nav.quickAdd}
+          onClick={() => setQuickAddOpen(true)}
+        >
+          <Plus />
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
             className={cn(
@@ -173,6 +275,14 @@ export function AppShell() {
             {strings.nav.more}
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end">
+            <DropdownMenuItem onSelect={() => setSearchOpen(true)}>
+              <Search />
+              {strings.nav.search}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActivityOpen(true)}>
+              <History />
+              Activity &amp; Undo
+            </DropdownMenuItem>
             {NAV.slice(TABS).map(({ to, label, icon: Icon }) => (
               <DropdownMenuItem key={to} asChild>
                 <NavLink to={to}>
@@ -186,6 +296,28 @@ export function AppShell() {
         <ThemeToggle />
         <AccountMenu />
       </nav>
+
+      <QuickAddDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} />
+      <CommandPaletteDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        navItems={NAV.map(({ to, label }) => ({ to, label }))}
+        onQuickAdd={() => setQuickAddOpen(true)}
+        onOpenActivity={() => setActivityOpen(true)}
+      />
+      <ActivityDrawer open={activityOpen} onOpenChange={setActivityOpen} />
     </div>
+  )
+}
+
+export function AppShell() {
+  const { user } = useAuth()
+  const now = useNow(15_000)
+
+  if (!user) return null
+  return (
+    <DayProvider date={todayIn(user.timezone, now)}>
+      <ShellInner />
+    </DayProvider>
   )
 }

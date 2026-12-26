@@ -3,6 +3,7 @@ import { SectionCard } from '@/pages/home/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
+import { useTool } from '@/shared/hooks/use-tool'
 import { daysBetween, formatMoney, relativeDay } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 
@@ -10,6 +11,7 @@ const SOON_DAYS = 7
 
 /** Late tasks, and bills and events in the next week. */
 export function NeedsAttention({ day, user }: Omit<HomeData, 'now'>) {
+  const { run, pending } = useTool()
   const soon = (date: string) => daysBetween(day.date, date) <= SOON_DAYS
   const when = (date: string) => relativeDay(day.date, date, user.locale)
   const items = [
@@ -18,6 +20,7 @@ export function NeedsAttention({ day, user }: Omit<HomeData, 'now'>) {
       title: t.title,
       date: t.date,
       action: strings.home.done,
+      onAction: () => void run('task.complete', { task_ref: t.id }),
     })),
     ...day.bills
       .filter((b) => soon(b.due_date))
@@ -26,6 +29,7 @@ export function NeedsAttention({ day, user }: Omit<HomeData, 'now'>) {
         title: `${b.name} · ${formatMoney(b.amount_minor, b.currency, user.locale)}`,
         date: b.due_date,
         action: strings.home.markPaid,
+        onAction: () => void run('bill.mark_paid', { bill_ref: b.id }),
       })),
     ...day.events
       .filter((e) => soon(e.date))
@@ -34,6 +38,7 @@ export function NeedsAttention({ day, user }: Omit<HomeData, 'now'>) {
         title: e.title,
         date: e.date,
         action: null,
+        onAction: null,
       })),
   ].sort((a, b) => a.date.localeCompare(b.date))
 
@@ -52,12 +57,10 @@ export function NeedsAttention({ day, user }: Omit<HomeData, 'now'>) {
             <Badge variant={item.date < day.date ? 'destructive' : 'secondary'}>
               {when(item.date)}
             </Badge>
-            {item.action && (
-              <span title={strings.home.soon}>
-                <Button size="sm" variant="outline" disabled>
-                  {item.action}
-                </Button>
-              </span>
+            {item.action && item.onAction && (
+              <Button size="sm" variant="outline" disabled={pending} onClick={item.onAction}>
+                {item.action}
+              </Button>
             )}
           </li>
         ))}

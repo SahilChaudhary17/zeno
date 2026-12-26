@@ -1,0 +1,50 @@
+"""Shared handler helpers."""
+
+from datetime import date, datetime, time, timedelta
+from typing import Any
+
+from app.custom_types.tools import HandlerResult
+from app.orm.base import Base
+from app.services.tools import undo
+from app.services.tools.context import ToolContext
+
+
+def add_minutes(value: time, minutes: int) -> time | None:
+    """`value` plus minutes, or None if that crosses midnight."""
+    total = value.hour * 60 + value.minute + minutes
+    if not 0 <= total < 24 * 60:
+        return None
+    return time(total // 60, total % 60)
+
+
+def minutes_of(value: time) -> int:
+    return value.hour * 60 + value.minute
+
+
+def hhmm(value: time) -> str:
+    return value.strftime("%H:%M")
+
+
+async def soft_delete(
+    ctx: ToolContext, row: Any, table: str, summary: dict[str, Any]
+) -> HandlerResult:
+    """Tier 2: hide the row; undo shows it again, unless it changed since."""
+    stamp = ctx.now
+    row.deleted_at = stamp
+    await ctx.db.flush()
+    inverse = [undo.update_op(table, row.id, {"deleted_at": None}, {"deleted_at": stamp})]
+    return HandlerResult(summary, inverse)
+
+
+async def create(ctx: ToolContext, row: Base, table: str, summary: dict[str, Any]) -> HandlerResult:
+    ctx.db.add(row)
+    await ctx.db.flush()
+    return HandlerResult(summary, [undo.delete_op(table, row.id)])  # type: ignore[attr-defined]
+
+
+def week_start(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def stamp(value: datetime) -> str:
+    return value.isoformat()

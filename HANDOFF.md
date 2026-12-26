@@ -1,40 +1,39 @@
 # HANDOFF
-Last updated: 2026-12-25 21:35 IST · Tool: Claude Code (Cursor) · Branch: feature/login · Last commit: 2d86fe9 feat(auth): implement user authentication, signup, and login UI (work below is uncommitted, at the owner's request)
+Last updated: 2026-12-26 16:58 IST · Tool: Antigravity · Branch: feature/login · Last commit: f2b4333 Refactor code structure for improved readability and maintainability
 
 ## Now
-- Active feature: F0 finished; next is F2's tool executor
-- Goal of current step: onboarding, security headers, day data, seed and Home UI
-- State: working on this machine (MySQL at 0002), checked in Chrome at 1440, 820 and 390 px, light and dark.
+- Active feature: Phase 1 Home writes & tool executor (F2/F5/F8 foundation)
+- Goal of current step: Make Home fully interactive via the Golden Rule tool executor (`source = "ui"`) before starting the brain layer.
+- State: working (backend tool executor, 30 tools, migration 0003, Home controls wired with Undo toasts).
 
 ## Done this session
-- [x] Onboarding: `POST /onboarding/complete`, `require-onboarded`, 4-step UI (backend/app/services/onboarding, frontend/src/pages/onboarding)
-- [x] Security headers and request-ID JSON log (backend/app/middlewares)
-- [x] Day tables (migration 0002), `GET /day/{date}`, `python -m app.seed`
-- [x] App shell, theme toggle, Home with all reference sections, stub pages (frontend/src)
-- [x] Fixed the stale frontend app test; 31 backend tests (SQLite), 3 frontend tests, lint, types, build pass
+- [x] Tool registry, executor, undo with conflict check, idempotency, reply composer, streaks & day score (`backend/app/services/tools/`, `backend/app/services/streaks/`, `backend/app/services/companion/reply_composer.py`, `backend/app/services/day/score.py`)
+- [x] Migration `0003_tool_executor_and_day_extras.py` and ORM models (`gratitude`, `journal_entries`, `day_closes`, `reminders`, `companion_turns`, `tool_executions`, `user_streaks`, `daily_activity`, task `estimate_minutes`/`category`)
+- [x] Routes: `POST /tools/execute`, `GET /tools`, `POST /companion/undo`, `GET /activity` (`backend/app/routes/tools.py`)
+- [x] Updated `.cursor/rules/tool-calling.mdc` §8.3.4 table to match all 30 registered tools; updated `decisions-log.mdc` and `CHANGELOG.md`
+- [x] Backend tests: `backend/tests/test_tools.py` (20 tests covering registry parity, rules, undo, conflicts, rollback, adversarial batches)
+- [x] Frontend write layer: `useTool()` hook with Undo toast, `ToolFormDialog`, `Dialog` UI primitive, `<Toaster />` in `app.tsx`
+- [x] Wired Home controls to `POST /tools/execute`: Water `+1`, Steps edit, Reading `+10` & Set book, Left today expense add, Coming up event add, Task quick-add/dialog/complete/uncomplete/top-three/delete, Mood, Habits tick/untick/create + streak, Focus timer save session, Needs attention Done & Mark paid, Timeline add block/delete/running late (`block.shift`), Day panel quick note, Hero Close-the-day dialog (postcard + gratitude + journal + tomorrow task + streak/score badge)
+- [x] Updated `frontend/src/pages/home/page.test.tsx` (passing) and `frontend/src/app.test.tsx`
 
 ## Next steps (in order)
-1. Tool registry and executor (§8.3) in backend/app/services/tools, then enable Home's disabled buttons via `POST /tools/execute`.
-2. Day 1 verification of every `TODO(verify)` in §10, then F1 brain dump.
-3. When hosting is chosen (D3), send the §3 G6 headers and a CSP from the static host.
-4. Code-split the frontend: the bundle is ~860 kB (Recharts loads even on login).
+1. Run `alembic upgrade head` against MySQL and extend `backend/app/seed.py` for new tables (`gratitude`, `journal_entries`, `day_closes`, `daily_activity`, `user_streaks`).
+2. Add Quick Add (`+`), Command Palette (`Ctrl+K`), Day Score ring in `app-shell.tsx`, and Activity drawer (`GET /activity` with per-item Undo).
+3. Phase 2 stub pages (Calendar, Goals, Health, Wallet, People, Reading, Journal, Review, Settings) — see artifact `task_list.md`.
+4. Phase 3 platform bits (F6 notifications SSE/worker, F7 admin views, F9 telemetry, F10 privacy export/delete, bundle code-split).
+5. Brain layer (F1–F5): wire Prism triage, prompt builder, ref maps, STT/TTS into the same executor with `source = "llm"`.
 
 ## Blockers / questions for the human
-- Create a `zeno_test` MySQL database if the test suite should also run on MySQL (not present on this machine).
-- `docker-compose.yml` was deleted in commit 68cccc1; restore with `git show 68cccc1~1:docker-compose.yml > docker-compose.yml` unless intended.
-- Frontend tests don't start on this machine's Node 22.12.0; upgrade, or use `npx -p node@22.22.2 -- node node_modules/vitest/vitest.mjs run`.
+- Confirm whether `frontend/src/app.test.tsx` should stay as a loading-state check or mock `/me`.
 
 ## Gotchas learned
-- The running Vite server can keep a stale `index.css` after scripted edits; `touch` the file.
-- Vite proxy must target 127.0.0.1: Node resolves `localhost` to ::1 and Uvicorn listens on IPv4.
-- From a lowercase `d:\` path Vitest loads twice and matchers vanish; use `D:\`.
-- MySQL `DATETIME` rounds to whole seconds; don't compare against "now" in tests.
-- Autogenerated downgrades drop FK indexes before the table, which MySQL rejects. Delete those lines.
-- The session cookie is always `Secure`: fine on http://localhost in Chrome/Edge/Firefox, not over a LAN IP.
-- Settings load `.env` from the repo root via the settings file path.
-- `uv` was installed via `pip install uv`; run it as `python -m uv` if not on PATH.
+- `backend/app/services/tools/handlers/*.py` use `date as Date` / `time as Time` aliases inside Pydantic models that have a field named `date` or `time`, avoiding name shadowing at class body evaluation time.
+- Reminder `time` strings passed to Pydantic must be zero-padded (`"09:00"`, not `"9:00"`).
+- `test_adversarial_batches` expects `unknown_ref` (not `tool_not_allowed`) when `allowed` is not passed and `task_ref` isn't in `refs`.
+- Use `python -m uv` on this machine if `uv` isn't on PATH.
 
 ## Session log (last 10)
+- 2026-12-26 · Antigravity · Built tool executor (30 tools), migration 0003, streaks/score, and wired all Home UI writes with Undo
 - 2026-12-25 · Claude Code · Onboarding, headers, day data, seed and Home UI (F0)
 - 2026-12-25 · VS Code · Added the Chrome/CDP UI testing rule (AGENTS.md §20)
 - 2026-12-25 · Cursor · Split spec into Cursor rules and audited implementation

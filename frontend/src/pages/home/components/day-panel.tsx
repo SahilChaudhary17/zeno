@@ -1,9 +1,10 @@
 import { ArrowUp } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Ring } from '@/pages/home/components/ring'
 import type { HomeData } from '@/pages/home/types/home'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
+import { useTool } from '@/shared/hooks/use-tool'
 import { toMinutes } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 
@@ -22,6 +23,8 @@ function Section({ title, children }: SectionProps) {
 }
 
 export function DayPanel({ day, user, now }: HomeData) {
+  const { run, pending } = useTool()
+  const [noteText, setNoteText] = useState('')
   const next = day.blocks.find((b) => toMinutes(b.end) > now)
   const noteTime = new Intl.DateTimeFormat(user.locale, {
     timeZone: user.timezone,
@@ -44,8 +47,12 @@ export function DayPanel({ day, user, now }: HomeData) {
       max: steps.target,
       text: compact.format(steps.value),
     },
-    // No focus target is defined, so its ring stays empty.
-    { label: strings.home.focus, value: 0, max: 0, text: String(focus.sessions) },
+    {
+      label: strings.home.focus,
+      value: focus.sessions,
+      max: 3,
+      text: String(focus.sessions),
+    },
     {
       label: strings.home.habits,
       value: habitsDone,
@@ -54,6 +61,15 @@ export function DayPanel({ day, user, now }: HomeData) {
     },
   ]
   const muted = 'text-sm text-muted-foreground'
+
+  const submitNote = async (event: FormEvent) => {
+    event.preventDefault()
+    const text = noteText.trim()
+    if (!text) return
+    if (await run('note.add', { text })) {
+      setNoteText('')
+    }
+  }
 
   return (
     <div className="flex h-full flex-col gap-6">
@@ -106,9 +122,21 @@ export function DayPanel({ day, user, now }: HomeData) {
           </ul>
         </Section>
       </div>
-      <form className="flex gap-2" title={strings.home.soon}>
-        <Input placeholder={strings.home.jot} aria-label={strings.home.jot} disabled />
-        <Button size="icon" aria-label={strings.home.add} disabled>
+      <form onSubmit={submitNote} className="flex gap-2">
+        <Input
+          placeholder={strings.home.jot}
+          aria-label={strings.home.jot}
+          value={noteText}
+          onChange={(e) => setNoteText(e.target.value)}
+          maxLength={500}
+          disabled={pending}
+        />
+        <Button
+          type="submit"
+          size="icon"
+          aria-label={strings.home.add}
+          disabled={pending || !noteText.trim()}
+        >
           <ArrowUp />
         </Button>
       </form>
