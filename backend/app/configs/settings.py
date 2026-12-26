@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     database_url: str = "mysql+aiomysql://app:app@localhost:3306/zeno"
     admin_database_url: str | None = None
     session_ttl_days: int = 30
+    login_max_attempts: int = 5
     telemetry_salt: str | None = None
     intent_min_confidence: float = 0.6
     wake_phrase: str = "Hey Zeno"

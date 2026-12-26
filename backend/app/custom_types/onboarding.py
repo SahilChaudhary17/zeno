@@ -1,0 +1,53 @@
+"""Onboarding contract (AGENTS.md §7.2). Mirrored in frontend/src/shared/types/api.ts."""
+
+from datetime import time
+from typing import Annotated, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
+
+from app.custom_types.auth import known_timezone
+
+DEFAULT_WATER_GLASSES = 8
+DEFAULT_STEPS = 8000
+
+_Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+_Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
+class BookIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: _Title
+    total_pages: int = Field(ge=1, le=5000)
+    current_page: int = Field(default=0, ge=0)
+
+    @model_validator(mode="after")
+    def _page_within_book(self) -> Self:
+        if self.current_page > self.total_pages:
+            raise ValueError("current_page is past the end of the book")
+        return self
+
+
+class OnboardingRequest(BaseModel):
+    """Step 1 (name, timezone) is required; a skipped step omits its fields."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: _Name
+    timezone: Annotated[str, AfterValidator(known_timezone)]
+    water_glasses: int = Field(default=DEFAULT_WATER_GLASSES, ge=1, le=30)
+    steps: int = Field(default=DEFAULT_STEPS, ge=0, le=100_000)
+    daily_budget_minor: int | None = Field(default=None, ge=1, le=10_000_000)
+    book: BookIn | None = None
+    close_day_time: time = time(21, 0)
+    quiet_start: time = time(22, 0)
+    quiet_end: time = time(7, 0)
+    wake_word_enabled: bool = False
+    telemetry_consent: bool = False

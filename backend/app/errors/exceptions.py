@@ -1,0 +1,46 @@
+class AppError(Exception):
+    """Base for errors returned to clients as {"error": {"code", "message"}}."""
+
+    status_code = 400
+    code = "bad_request"
+    message = "That request couldn't be completed."
+
+    def __init__(self, message: str | None = None) -> None:
+        self.message = message or type(self).message
+        super().__init__(self.message)
+
+
+class EmailTakenError(AppError):
+    status_code = 409
+    code = "email_taken"
+    message = "An account with that email already exists."
+
+
+class InvalidCredentialsError(AppError):
+    status_code = 401
+    code = "invalid_credentials"
+    message = "Wrong email or password."
+
+
+class NotAuthenticatedError(AppError):
+    status_code = 401
+    code = "not_authenticated"
+    message = "Please log in."
+
+
+class TooManyAttemptsError(AppError):
+    status_code = 429
+    code = "too_many_attempts"
+    message = "Too many failed logins. Try again in a few minutes."
+
+
+class CsrfError(AppError):
+    status_code = 403
+    code = "csrf_failed"
+    message = "The request was blocked. Reload the page and try again."
+
+
+class AlreadyOnboardedError(AppError):
+    status_code = 409
+    code = "already_onboarded"
+    message = "Onboarding is already complete."
