@@ -77,9 +77,11 @@ class TurnMeta:
     prompt_version: str | None = None
     model_output: dict[str, Any] | None = None
     ref_map: dict[str, Any] | None = None
+    session_id: int | None = None
 
     def columns(self) -> dict[str, Any]:
         return {
+            "session_id": self.session_id,
             "transcript": self.transcript,
             "intent": self.intent,
             "confidence": self.confidence,

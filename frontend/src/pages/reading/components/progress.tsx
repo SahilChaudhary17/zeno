@@ -47,7 +47,7 @@ export function Progress({ data, locale }: ProgressProps) {
             style={
               d.pages
                 ? {
-                    background: `color-mix(in oklab, var(--primary) ${Math.min(25 + d.pages * 2, 100)}%, transparent)`,
+                    background: `color-mix(in oklab, var(--primary-ink) ${Math.min(25 + d.pages * 2, 100)}%, transparent)`,
                   }
                 : undefined
             }

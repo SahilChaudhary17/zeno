@@ -30,6 +30,7 @@ from app.services.tools.context import ToolContext
 from app.services.tools.registry import TOOLS
 
 Call = tuple[str, dict[str, Any]]
+MAX_CALLS = 20
 
 
 class UndoRejectedError(Exception):
@@ -87,8 +88,17 @@ async def execute(
 
     try:
         async with db.begin_nested():
-            for name, raw in calls:
+            for index, (name, raw) in enumerate(calls):
                 spec = TOOLS.get(name)
+                if index >= MAX_CALLS:
+                    rejected.append(
+                        RejectedItem(
+                            tool=name,
+                            code="too_many_calls",
+                            reason=f"{name} was past {MAX_CALLS} at once, so it was left out",
+                        )
+                    )
+                    continue
                 if spec is None:
                     rejected.append(
                         RejectedItem(tool=name, code="unknown_tool", reason="Unknown action")
@@ -256,6 +266,7 @@ async def undo_executions(
     request_id: str,
     batch_id: str | None = None,
     execution_ids: list[str] | None = None,
+    meta: TurnMeta | None = None,
 ) -> CompanionResponse:
     """Revert a whole batch or single items. Blocked if the rows changed since."""
     if (stored := await stored_response(db, user.id, request_id)) is not None:
@@ -285,12 +296,16 @@ async def undo_executions(
     turn = CompanionTurn(
         user_id=user.id,
         request_id=request_id,
-        source="ui",
+        source="llm" if meta else "ui",  # "llm": said to the companion
         outcome="executed",
         response_json={},
+        **(meta.columns() if meta else {}),
     )
     response = CompanionResponse(
-        request_id=request_id, outcome="executed", reply_text=summaries[0], batch_id=None
+        request_id=request_id,
+        outcome="executed",
+        transcript=meta.transcript if meta else None,
+        reply_text=summaries[0],
     )
     turn.response_json = response.model_dump(mode="json")
     db.add(turn)

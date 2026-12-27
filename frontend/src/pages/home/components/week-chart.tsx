@@ -25,11 +25,16 @@ export function WeekChart({ day, user }: Omit<HomeData, 'now'>) {
       icon={ChartColumn}
     >
       <ChartContainer
-        config={{ minutes: { label: strings.home.focusMinutes, color: 'var(--primary)' } }}
+        config={{ minutes: { label: strings.home.focusMinutes, color: 'var(--primary-ink)' } }}
         className="h-44 w-full"
       >
         <BarChart data={data} accessibilityLayer>
-          <XAxis dataKey="label" tickLine={false} axisLine={false} />
+          <XAxis
+            dataKey="label"
+            tickLine={false}
+            axisLine={false}
+            tick={{ fill: 'var(--muted-foreground)' }}
+          />
           <ChartTooltip content={<ChartTooltipContent />} />
           <Bar dataKey="minutes" fill="var(--color-minutes)" radius={6} />
         </BarChart>

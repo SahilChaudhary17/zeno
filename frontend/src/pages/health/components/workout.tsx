@@ -105,7 +105,7 @@ export function Workout({ data }: WorkoutProps) {
                 className="rounded-lg border p-2 text-center text-xs"
                 style={{
                   background: count
-                    ? `color-mix(in oklab, var(--primary) ${Math.min(8 + count * 6, 40)}%, transparent)`
+                    ? `color-mix(in oklab, var(--primary-ink) ${Math.min(8 + count * 6, 40)}%, transparent)`
                     : undefined,
                 }}
               >

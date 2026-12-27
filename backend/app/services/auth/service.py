@@ -13,6 +13,7 @@ from app.errors.exceptions import EmailTakenError, InvalidCredentialsError, TooM
 from app.orm import auth_queries as queries
 from app.orm.models import LoginAttempt, User, UserSession, UserSettings, utcnow
 from app.services.auth.passwords import hash_password, verify_password
+from app.services.companion import sessions as companion_sessions
 
 LOGIN_WINDOW = timedelta(minutes=15)
 
@@ -105,10 +106,12 @@ async def get_user_settings(db: AsyncSession, user: User) -> UserSettings:
 
 
 async def logout(db: AsyncSession, token: str) -> None:
+    await companion_sessions.end_for_token(db, _token_hash(token))
     await queries.revoke_session(db, _token_hash(token), utcnow())
     await db.commit()
 
 
 async def logout_all(db: AsyncSession, user: User) -> None:
+    await companion_sessions.end_all(db, user.id)
     await queries.revoke_user_sessions(db, user.id, utcnow())
     await db.commit()

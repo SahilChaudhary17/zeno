@@ -18,7 +18,7 @@ class ProposedCall(_Strict):
 
 class ToolCallsTurn(_Strict):
     type: Literal["tool_calls"]
-    tool_calls: Annotated[list[ProposedCall], Field(min_length=1, max_length=8)]
+    tool_calls: Annotated[list[ProposedCall], Field(min_length=1, max_length=40)]
 
 
 class ClarifyTurn(_Strict):
@@ -43,4 +43,5 @@ model_turn: TypeAdapter[ModelTurn] = TypeAdapter(ModelTurn)
 
 class CompanionTextRequest(_Strict):
     request_id: RequestId
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+    session_id: RequestId | None = None
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]

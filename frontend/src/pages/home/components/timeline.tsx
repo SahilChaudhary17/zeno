@@ -213,7 +213,10 @@ export function Timeline({ day, user, now }: HomeData) {
             </div>
           ))}
           {isToday && now >= first * 60 && (
-            <div className="absolute right-0 left-12 h-0.5 bg-destructive" style={{ top: y(now) }} />
+            <div
+              className="absolute right-0 left-12 h-0.5 bg-destructive"
+              style={{ top: y(now) }}
+            />
           )}
         </div>
       </div>
@@ -228,7 +231,7 @@ export function Timeline({ day, user, now }: HomeData) {
               <span
                 key={hour}
                 title={`${String(hour).padStart(2, '0')}:00 · ${formatDuration(busy)}`}
-                className={cn('flex-1 rounded-sm', busy ? 'bg-primary' : 'bg-muted')}
+                className={cn('flex-1 rounded-sm', busy ? 'bg-primary-ink' : 'bg-muted')}
                 style={{ height: `${Math.max((Math.min(busy, 60) / 60) * 100, 8)}%` }}
               />
             )

@@ -19,7 +19,7 @@ export function Ring({ value, max, className }: RingProps) {
         pathLength={100}
         strokeDasharray={`${share * 100} 100`}
         transform="rotate(-90 18 18)"
-        className="stroke-primary"
+        className="stroke-primary-ink"
         opacity={share ? 1 : 0}
       />
     </svg>

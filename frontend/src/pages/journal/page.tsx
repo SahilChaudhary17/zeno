@@ -16,7 +16,14 @@ export default function JournalPageView() {
   const locale = user?.locale ?? 'en-US'
 
   return (
-    <PageShell title={t.title} subtitle={t.subtitle} ready={!!data} error={error} onRetry={refresh}>
+    <PageShell
+      scene="journal"
+      title={t.title}
+      subtitle={t.subtitle}
+      ready={!!data}
+      error={error}
+      onRetry={refresh}
+    >
       {() =>
         data && (
           <div className="grid items-start gap-4 lg:grid-cols-2">

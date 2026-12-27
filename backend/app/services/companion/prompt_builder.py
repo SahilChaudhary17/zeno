@@ -7,7 +7,7 @@ from typing import Any
 from app.services.sarvam.client import NAME_DOT
 from app.services.tools.registry import TOOLS
 
-PROMPT_VERSION = "companion-2"
+PROMPT_VERSION = "companion-3"
 _SYSTEM = (Path(__file__).parents[2] / "prompts" / "companion_system.md").read_text("utf-8")
 
 
@@ -51,9 +51,9 @@ def system_prompt() -> str:
 
 
 def user_prompt(
-    snapshot: dict[str, Any], utterance: str, previous: dict[str, str] | None = None
+    snapshot: dict[str, Any], utterance: str, history: list[dict[str, Any]] | None = None
 ) -> str:
     data: dict[str, Any] = {"snapshot": snapshot, "utterance": utterance}
-    if previous:
-        data["previous_turn"] = previous
+    if history:
+        data["history"] = history
     return json.dumps(data, ensure_ascii=False, default=str)

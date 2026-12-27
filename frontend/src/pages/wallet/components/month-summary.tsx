@@ -21,7 +21,7 @@ export function MonthSummary({ data, locale }: MonthSummaryProps) {
   const whole = Math.max(budget ?? 0, total, 1)
   const circumference = 2 * Math.PI * 40
   const starts = parts.map((_, i) => parts.slice(0, i).reduce((sum, p) => sum + p[1], 0))
-  const shade = (i: number) => `color-mix(in oklab, var(--primary) ${100 - i * 12}%, var(--card))`
+  const shade = (i: number) => `var(--chart-${(i % 5) + 1})`
 
   return (
     <SectionCard

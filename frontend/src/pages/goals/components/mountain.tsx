@@ -24,7 +24,7 @@ export function Mountain({ goals }: MountainProps) {
       <path
         d={`M${BASE.x} ${BASE.y} L${PEAK.x} ${PEAK.y}`}
         strokeDasharray="4 6"
-        className="stroke-primary/50"
+        className="stroke-primary-ink/50"
         fill="none"
       />
       {goals.map((goal, i) => {
@@ -33,7 +33,7 @@ export function Mountain({ goals }: MountainProps) {
         return (
           <g key={goal.id} transform={`translate(${x} ${y})`}>
             <path d="M0 0 V-18" className="stroke-foreground" strokeWidth="1.5" />
-            <path d="M0 -18 L12 -14 L0 -10 Z" className="fill-primary" />
+            <path d="M0 -18 L12 -14 L0 -10 Z" className="fill-primary-ink" />
             <text
               x={i % 2 ? -4 : 14}
               y={i % 2 ? -22 : -6}

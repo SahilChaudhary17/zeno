@@ -25,7 +25,14 @@ export default function HealthPageView() {
   const weekday = (date: string) => formatDate(date, locale, { weekday: 'short' })
 
   return (
-    <PageShell title={t.title} subtitle={t.subtitle} ready={!!data} error={error} onRetry={refresh}>
+    <PageShell
+      scene="health"
+      title={t.title}
+      subtitle={t.subtitle}
+      ready={!!data}
+      error={error}
+      onRetry={refresh}
+    >
       {() =>
         data && (
           <div className="grid gap-4 lg:grid-cols-2">

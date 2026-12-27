@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     wake_phrase: str = "Hey Zeno"
     wake_phrase_variants: str = "hey zeno,hey xeno,hey zino,hey zenno,hey jeno"
     voice_seconds_per_day: int = 600
+    companion_idle_minutes: int = 10
     cors_origins: str = ""
 
 

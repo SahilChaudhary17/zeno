@@ -4,6 +4,17 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 
 ## [Unreleased]
 
+### Added
+- Follow-up messages are understood ("make it 8"), and saying "undo that" takes back the last change (F2, web+api+db)
+- Long brain dumps by voice: pause to think, up to 3 minutes, and up to 20 changes at once (F1, web+api)
+- "Applied N changes · Undo" pop-up, and hold the mic or Space to talk (F1, web)
+- 10 minutes of voice a day, with Sarvam usage counted (F1, api+db)
+- Every page opens on an animated scene that follows the time of day, with a choice of clear, cloudy, rain or snow (F0, web)
+
+### Changed
+- New light (blush) and dark (navy and sand) colours with soft glass cards (F0, web)
+- The sidebar no longer scrolls; extra pages go under "More", and the day score rings the account button (F0, web)
+
 ### Changed
 - One colour palette across the app, in light and dark, with a matching icon (F0, web)
 

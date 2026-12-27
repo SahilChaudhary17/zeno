@@ -22,6 +22,7 @@ export default function ReviewPageView() {
 
   return (
     <PageShell
+      scene="review"
       title={t.title}
       subtitle={t.subtitle}
       ready={!!data}

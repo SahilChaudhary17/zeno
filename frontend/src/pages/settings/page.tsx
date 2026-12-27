@@ -10,7 +10,14 @@ const t = strings.settings
 export default function SettingsPage() {
   const { data, error, refresh } = usePage<MeResponse>('/me')
   return (
-    <PageShell title={t.title} subtitle={t.subtitle} ready={!!data} error={error} onRetry={refresh}>
+    <PageShell
+      scene="settings"
+      title={t.title}
+      subtitle={t.subtitle}
+      ready={!!data}
+      error={error}
+      onRetry={refresh}
+    >
       {() =>
         data && (
           <div className="grid items-start gap-4 lg:grid-cols-2">

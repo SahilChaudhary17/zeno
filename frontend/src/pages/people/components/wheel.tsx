@@ -27,7 +27,10 @@ export function Wheel({ data }: WheelProps) {
     setPicked(names[winner])
   }
   const stops = names
-    .map((_, i) => `color-mix(in oklab, var(--chart-${(i % 5) + 1}) 40%, var(--card)) ${i * slice}deg ${(i + 1) * slice}deg`)
+    .map(
+      (_, i) =>
+        `color-mix(in oklab, var(--chart-${(i % 5) + 1}) 40%, var(--card)) ${i * slice}deg ${(i + 1) * slice}deg`,
+    )
     .join(', ')
 
   return (

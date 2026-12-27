@@ -3,107 +3,108 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Zeno design system: "dawn to dusk". Indigo acts, amber celebrates, neutrals carry a violet tint.
- * Every colour in the app is a token from this file; the default Tailwind palette is switched off,
- * and `shared/lib/design-system.test.ts` rejects raw colours. See AGENTS.md §4.1.
+ * Zeno design system (AGENTS.md §4.1). Light: blush pinks on off-white. Dark: navy,
+ * steel blue and sand. Every colour in the app is a token from this file; the default Tailwind
+ * palette is switched off, and `shared/lib/design-system.test.ts` rejects raw colours.
  * next-themes sets `.dark` (from the OS unless toggled).
  */
 :root {
   --radius: 0.75rem;
   color-scheme: light;
-  --background: oklch(0.972 0.01 290);
-  --foreground: oklch(0.23 0.045 285);
-  --card: oklch(0.995 0.004 290);
-  --card-foreground: oklch(0.23 0.045 285);
-  --primary: oklch(0.5 0.2 283);
-  --primary-foreground: oklch(0.985 0.008 290);
-  --secondary: oklch(0.945 0.025 290);
-  --secondary-foreground: oklch(0.33 0.11 283);
-  --muted: oklch(0.948 0.018 290);
-  --muted-foreground: oklch(0.49 0.045 285);
-  --accent: oklch(0.932 0.035 290);
-  --accent-foreground: oklch(0.33 0.11 283);
-  --border: oklch(0.905 0.022 290);
-  --input: oklch(0.875 0.03 290);
-  --ring: oklch(0.62 0.17 283);
-  --destructive: oklch(0.54 0.2 18);
-  --destructive-foreground: oklch(0.985 0.008 290);
-  --success: oklch(0.52 0.11 165);
-  --warning: oklch(0.55 0.12 65);
-  --info: oklch(0.52 0.13 245);
-  --highlight: oklch(0.77 0.15 70);
-  --highlight-foreground: oklch(0.27 0.06 60);
-  --overlay: oklch(0.18 0.05 285 / 55%);
-  --chart-1: oklch(0.55 0.19 283);
-  --chart-2: oklch(0.77 0.14 70);
-  --chart-3: oklch(0.66 0.12 175);
-  --chart-4: oklch(0.64 0.18 15);
-  --chart-5: oklch(0.64 0.12 240);
-  --popover: var(--card);
-  --popover-foreground: var(--card-foreground);
+  --background: #f9f5f6;
+  --foreground: #43222f;
+  --card: #ffffffa6;
+  --card-foreground: #43222f;
+  --primary: #f2bed1;
+  --primary-foreground: #43222f;
+  --primary-ink: #9c3d63;
+  --secondary: #f8e8ee;
+  --secondary-foreground: #43222f;
+  --muted: #f8e8ee;
+  --muted-foreground: #765563;
+  --accent: #fdcedf;
+  --accent-foreground: #43222f;
+  --border: #f0dde4;
+  --input: #e6c9d5;
+  --ring: #b4577a;
+  --destructive: #b3263e;
+  --destructive-foreground: #fff7f9;
+  --success: #2f7358;
+  --warning: #855712;
+  --info: #46679a;
+  --highlight: #d9698f;
+  --highlight-foreground: #2c141e;
+  --overlay: #43222f59;
+  --chart-1: #b4577a;
+  --chart-2: #dd8fab;
+  --chart-3: #5e8c7e;
+  --chart-4: #8f3458;
+  --chart-5: #7e74a8;
+  --popover: #fffcfd;
+  --popover-foreground: #43222f;
 
-  /* Sky scenes: the same in both themes */
-  --on-scene: oklch(0.985 0.008 290);
-  --scene-ink: oklch(0.23 0.045 285);
-  --scene-shade: oklch(0.14 0.05 285);
-  --sun: oklch(0.9 0.11 85);
-  --moon: oklch(0.93 0.015 290);
-  --dawn-from: oklch(0.36 0.14 283);
-  --dawn-via: oklch(0.52 0.17 345);
-  --dawn-to: oklch(0.55 0.13 50);
-  --day-from: oklch(0.4 0.14 270);
-  --day-via: oklch(0.5 0.15 262);
-  --day-to: oklch(0.53 0.11 238);
-  --dusk-from: oklch(0.24 0.09 283);
-  --dusk-via: oklch(0.42 0.17 300);
-  --dusk-to: oklch(0.55 0.15 42);
-  --night-from: oklch(0.15 0.04 280);
-  --night-via: oklch(0.22 0.08 283);
-  --night-to: oklch(0.34 0.12 285);
+  /* Text and marks on the banner sky (art colours: scenery/scenery.css) */
+  --on-scene: #ffffff;
+  --scene-ink: #2e1a33;
+  --scene-shade: #1a0f2e;
+  --edge: #ffffffd9;
+  --shadow-soft: 0 8px 30px #9c3d6314;
+  --page-glow-a: #fdcedf73;
+  --page-glow-b: #f8e8ee;
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.17 0.028 285);
-  --foreground: oklch(0.95 0.012 290);
-  --card: oklch(0.215 0.035 285);
-  --card-foreground: oklch(0.95 0.012 290);
-  --primary: oklch(0.74 0.14 287);
-  --primary-foreground: oklch(0.19 0.05 285);
-  --secondary: oklch(0.28 0.045 285);
-  --secondary-foreground: oklch(0.93 0.025 290);
-  --muted: oklch(0.265 0.035 285);
-  --muted-foreground: oklch(0.73 0.035 290);
-  --accent: oklch(0.3 0.06 285);
-  --accent-foreground: oklch(0.95 0.02 290);
-  --border: oklch(0.32 0.042 285);
-  --input: oklch(0.37 0.048 285);
-  --ring: oklch(0.68 0.15 287);
-  --destructive: oklch(0.72 0.16 18);
-  --destructive-foreground: oklch(0.985 0.008 290);
-  --success: oklch(0.76 0.12 165);
-  --warning: oklch(0.8 0.13 75);
-  --info: oklch(0.75 0.11 245);
-  --highlight: oklch(0.82 0.14 75);
-  --highlight-foreground: oklch(0.27 0.06 60);
-  --overlay: oklch(0.1 0.03 285 / 70%);
-  --chart-1: oklch(0.72 0.15 287);
-  --chart-2: oklch(0.82 0.13 75);
-  --chart-3: oklch(0.74 0.11 175);
-  --chart-4: oklch(0.72 0.15 15);
-  --chart-5: oklch(0.74 0.1 240);
+  --background: #1b3c53;
+  --foreground: #f4efea;
+  --card: #234c6a;
+  --card-foreground: #f4efea;
+  --primary: #d2c1b6;
+  --primary-foreground: #1b3c53;
+  --primary-ink: #d2c1b6;
+  --secondary: #456882;
+  --secondary-foreground: #ffffff;
+  --muted: #2e5674;
+  --muted-foreground: #c6d3de;
+  --accent: #456882;
+  --accent-foreground: #ffffff;
+  --border: #3c6281;
+  --input: #456882;
+  --ring: #d2c1b6;
+  --destructive: #ffb4b4;
+  --destructive-foreground: #1b3c53;
+  --success: #93dbbf;
+  --warning: #f2c879;
+  --info: #abd6f7;
+  --highlight: #e8b98f;
+  --highlight-foreground: #1b3c53;
+  --overlay: #0a1924b3;
+  --chart-1: #d2c1b6;
+  --chart-2: #f2c879;
+  --chart-3: #93dbbf;
+  --chart-4: #f2a7a7;
+  --chart-5: #abd6f7;
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
+  --on-scene: #ffffff;
+  --scene-ink: #2e1a33;
+  --scene-shade: #1a0f2e;
+  --edge: #ffffff12;
+  --shadow-soft: 0 8px 30px #0a192440;
+  --page-glow-a: #45688240;
+  --page-glow-b: #234c6a80;
 }
 
 @theme inline {
   --color-*: initial;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -131,20 +132,6 @@
   --color-on-scene: var(--on-scene);
   --color-scene-ink: var(--scene-ink);
   --color-scene-shade: var(--scene-shade);
-  --color-sun: var(--sun);
-  --color-moon: var(--moon);
-  --color-dawn-from: var(--dawn-from);
-  --color-dawn-via: var(--dawn-via);
-  --color-dawn-to: var(--dawn-to);
-  --color-day-from: var(--day-from);
-  --color-day-via: var(--day-via);
-  --color-day-to: var(--day-to);
-  --color-dusk-from: var(--dusk-from);
-  --color-dusk-via: var(--dusk-via);
-  --color-dusk-to: var(--dusk-to);
-  --color-night-from: var(--night-from);
-  --color-night-via: var(--night-via);
-  --color-night-to: var(--night-to);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -157,5 +144,17 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(60rem 40rem at 85% -5%, var(--page-glow-a), transparent 70%),
+      radial-gradient(50rem 40rem at -10% 100%, var(--page-glow-b), transparent 70%);
+    background-attachment: fixed;
   }
+}
+
+/* Soft glass: surfaces are told apart by blur and shadow, not by an outline. Unlayered, so it
+   wins over the `border` and `shadow-*` utilities the components already carry. */
+.bg-card {
+  border-color: var(--edge);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(18px) saturate(1.3);
 }

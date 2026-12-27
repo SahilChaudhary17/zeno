@@ -34,7 +34,7 @@ def _add(
     tier: int = 1,
     intents: tuple[Intent, ...] = (),
     sources: frozenset[Source] = _BOTH,
-    max_per_turn: int = 8,
+    max_per_turn: int = 20,
     version: int = 1,
 ) -> None:
     assert name not in TOOLS, name

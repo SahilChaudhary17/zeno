@@ -17,7 +17,7 @@ export function Bars({ label, items }: BarsProps) {
           <span className="sr-only">{`${item.label}: ${item.text}`}</span>
           <span
             aria-hidden="true"
-            className="rounded-t-sm bg-primary/70"
+            className="rounded-t-sm bg-primary-ink/85"
             style={{ height: `${Math.max(2, (item.value / top) * 80)}%` }}
           />
           <span aria-hidden="true" className="truncate text-[10px] text-muted-foreground">
