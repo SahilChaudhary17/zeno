@@ -19,7 +19,7 @@ export interface LegalText {
 export const privacy: LegalText = {
   updated: '28 December 2026',
   intro:
-    'Zeno is an early version of a voice planner. This page says what it keeps, what leaves it and how to remove your data.',
+    'Zeno is an early version of a smart companion for staying organised. This page says what it keeps, what leaves it and how to remove your data.',
   sections: [
     {
       heading: 'What Zeno keeps',
