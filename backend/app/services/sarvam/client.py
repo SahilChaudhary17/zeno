@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from time import perf_counter
+from types import SimpleNamespace
 from typing import Any
 
 from sarvamai import AsyncSarvamAI
@@ -31,10 +32,18 @@ _ANYTHING_ELSE = (
     "Done. Compare with `utterance` only, never `history`: if another request in it has no "
     "call yet, call that function now. If all are covered, reply without a call."
 )
+# The model sometimes asks about one request while doing the others, and nobody can answer yet.
+_NO_ANSWER = (
+    "Nobody can answer yet. If that request can be saved without the detail, as a to-do can, "
+    "call the function now. Otherwise reply without a call."
+)
+MAY_HAVE_MISSED = "I may not have got through all of that. Tell me anything that's missing."
 # What can join two requests in one message.
 _JOINERS = re.compile(r"[,;&]|[.!?]\s+\S|\b(and|also|then|plus|aur)\b", re.IGNORECASE)
 ONE_REQUEST_WORDS = 12
 _OPTIONS = {"max_retries": 2, "timeout_in_seconds": 30}
+# A long message takes the chat model far longer to think through.
+_CHAT_OPTIONS = {"max_retries": 1, "timeout_in_seconds": 60}
 
 INTENT_QUESTIONS = {
     "plan": "Does the message ask to schedule, move, change or remove something still to be done "
@@ -142,8 +151,9 @@ async def triage(text: str) -> dict[str, float]:
         raise SarvamError("intent triage failed") from error
 
 
-def turn_json(calls: list[tuple[str, str]]) -> str:
-    """The model's function calls as one `ModelTurn` object. Actions win over replies.
+def turn_json(calls: list[tuple[str, str]], follow_up: str | None = None) -> str:
+    """The model's function calls as one `ModelTurn` object. Actions win over replies, and
+    `follow_up` says what is still open beside them.
 
     Anything unreadable comes back as text that fails validation, so it is never run.
     """
@@ -157,11 +167,60 @@ def turn_json(calls: list[tuple[str, str]]) -> str:
         if name not in REPLIES
     ]
     if actions:
-        return json.dumps({"type": "tool_calls", "tool_calls": actions})
+        more = {"follow_up": follow_up[:200]} if follow_up else {}
+        return json.dumps({"type": "tool_calls", "tool_calls": actions, **more})
     if not parsed or not isinstance(parsed[0][1], dict):
         return "no function was called"
     name, args = parsed[0]
     return json.dumps({**args, "type": name})
+
+
+# How sarvam-105b writes calls out as text instead of making them, mostly for long messages.
+_OPENING = re.compile(r"functions\.(\w+)\(|<function=(\w+)>|[\[{]")
+
+
+def _as_call(item: Any) -> tuple[str, Any] | None:
+    """`(name, arguments)` from any of the JSON shapes a call gets written in."""
+    if not isinstance(item, dict):
+        return None
+    inner = item.get("function")
+    if isinstance(inner, dict):
+        item = inner
+    name = inner if isinstance(inner, str) else item.get("name")
+    return (name, item.get("arguments")) if isinstance(name, str) else None
+
+
+def written_calls(content: str, offered: set[str]) -> list[Any]:
+    """Calls the model typed out. Only offered functions count, and each is still validated
+    by the executor like any other suggestion."""
+    found: list[tuple[str, Any]] = []
+    decoder = json.JSONDecoder()
+    at = 0
+    while match := _OPENING.search(content, at):
+        name = match[1] or match[2]
+        start = match.end() if name else match.start()
+        while start < len(content) and content[start].isspace():
+            start += 1
+        try:
+            value, at = decoder.raw_decode(content, start)
+        except json.JSONDecodeError:
+            at = match.end()
+            continue
+        if name:
+            found.append((name, value))
+        else:
+            items = value if isinstance(value, list) else [value]
+            found += filter(None, map(_as_call, items))
+    return [
+        SimpleNamespace(
+            id=f"written-{i}",
+            function=SimpleNamespace(
+                name=name, arguments=args if isinstance(args, str) else json.dumps(args)
+            ),
+        )
+        for i, (name, args) in enumerate(found)
+        if name in offered
+    ]
 
 
 async def _calls(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> list[Any]:
@@ -177,7 +236,7 @@ async def _calls(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) ->
             # Never "required": on sarvam-105b that turns reasoning off and it guesses.
             tool_choice="auto",
             parallel_tool_calls=True,
-            request_options=_OPTIONS,
+            request_options=_CHAT_OPTIONS,
         )
     except SarvamError:
         raise
@@ -188,7 +247,9 @@ async def _calls(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) ->
     spent = result.usage
     tokens = (spent.prompt_tokens or 0) + (spent.completion_tokens or 0) if spent else 0
     usage.record("chat", CHAT_MODEL, "turn", tokens, "tokens", since=since)
-    return result.choices[0].message.tool_calls or []
+    message = result.choices[0].message
+    offered = {t["function"]["name"] for t in tools}
+    return message.tool_calls or written_calls(message.content or "", offered)
 
 
 def _key(name: str, arguments: str) -> tuple[str, str]:
@@ -202,6 +263,17 @@ def _key(name: str, arguments: str) -> tuple[str, str]:
         return name, str(about).casefold() if about else json.dumps(args, sort_keys=True)
     except (json.JSONDecodeError, AttributeError):
         return name, arguments
+
+
+def _question(calls: list[Any]) -> str | None:
+    """What the model asked, if it asked."""
+    for call in calls:
+        if call.function.name == "clarify":
+            try:
+                return str(json.loads(call.function.arguments)["question"]).strip() or None
+            except (json.JSONDecodeError, KeyError, TypeError):
+                return None
+    return None
 
 
 def is_one_request(text: str) -> bool:
@@ -234,6 +306,8 @@ async def complete(
     calls = await _calls(messages, tools)
     found = [(c.function.name, c.function.arguments) for c in calls]
     seen = {_key(*call) for call in found}
+    question = _question(calls)
+    lost = False
     for _ in range(passes - 1):
         if all(c.function.name in REPLIES for c in calls):  # nothing was done, so nothing is left
             break
@@ -252,12 +326,19 @@ async def complete(
             }
         )
         messages += [
-            {"role": "tool", "tool_call_id": c.id, "content": _ANYTHING_ELSE} for c in calls
+            {
+                "role": "tool",
+                "tool_call_id": c.id,
+                "content": _NO_ANSWER if c.function.name == "clarify" else _ANYTHING_ELSE,
+            }
+            for c in calls
         ]
+        asked = _question(calls)
         try:
             more = await _calls(messages, tools)
         except SarvamError:
-            break  # keep what was understood; the reply lists exactly what was done
+            lost = True  # keep what was understood, and say there may be more
+            break
         calls = [
             c
             for c in more
@@ -266,4 +347,6 @@ async def complete(
         ]
         seen |= {_key(c.function.name, c.function.arguments) for c in calls}
         found += [(c.function.name, c.function.arguments) for c in calls]
-    return turn_json(found)
+        if asked and calls:
+            question = None  # it went ahead without the answer
+    return turn_json(found, question or (MAY_HAVE_MISSED if lost else None))

@@ -443,3 +443,51 @@ async def test_a_meeting_lasts_half_an_hour_and_keeps_its_length_when_moved(
     event = (await day(client))["events"][0]
     moved = await run(client, "event.update", event_ref=event["id"], start="18:15")
     assert moved["executed"][0]["summary"].endswith("18:15–18:45)"), moved
+
+
+def _call(name: str, **args: Any) -> SimpleNamespace:
+    function = SimpleNamespace(name=name, arguments=json.dumps(args))
+    return SimpleNamespace(id=name, function=function)
+
+
+@pytest.mark.parametrize(
+    ("second", "follow_up"),
+    [
+        ([_call("task__create", title="call the bank")], None),  # done without the answer
+        ([], "What time?"),  # still open: ask the person
+        (sarvam.SarvamError("down"), "What time?"),
+    ],
+)
+async def test_a_question_beside_actions_is_never_dropped(
+    monkeypatch: pytest.MonkeyPatch, second: Any, follow_up: str | None
+) -> None:
+    monkeypatch.setattr(get_settings(), "sarvam_mock", False)
+    first = [_call("water__add", glasses=1), _call("clarify", question="What time?")]
+    replies = [first, second, []]
+
+    async def fake(messages: list, tools: list) -> list:
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(sarvam, "_calls", fake)
+    turn = json.loads(await sarvam.complete("s", "u", [], passes=3))
+    assert turn.get("follow_up") == follow_up, turn
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        'functions.water__add({"glasses": 1})\nfunctions.drop__db({})',
+        '<function=water__add>\n{"glasses": 1}\n</function>',
+        '```json\n[{"type": "function", "function": "water__add", "arguments": {"glasses": 1}}]```',
+        '[{"name": "water__add", "arguments": {"glasses": 1}}]',
+        '[{"function": {"name": "water__add", "arguments": "{\\"glasses\\": 1}"}}]',
+    ],
+)
+def test_calls_written_as_text_are_read_for_offered_tools_only(content: str) -> None:
+    (call,) = sarvam.written_calls(content, {"water__add"})
+    assert call.function.name == "water__add"
+    assert json.loads(call.function.arguments) == {"glasses": 1}
+    assert sarvam.written_calls("All done. I logged [1] glass {of water}.", {"water__add"}) == []

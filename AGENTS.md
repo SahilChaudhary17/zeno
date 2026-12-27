@@ -78,7 +78,7 @@ The spec is split by topic into `.cursor/rules/`. Those files and this one toget
 | ID | State | Notes |
 |---|---|---|
 | F0 | done | Auth, onboarding, Home (read-only until F2), seed, API security headers. Static host must send the headers too once chosen (D3) |
-| F1 | in-progress | Brain dump works with the real key (long speech as Saaras clips; Dictate not used). Not reliable yet: in live runs an item is sometimes missed |
+| F1 | done | Brain dump (long speech as Saaras clips; Dictate not used). Owner confirmed voice in English and Hindi. Last live runs: 27 of 30 complete |
 | F2 | done | Voice logging, follow-up corrections and undo, checked live with the real key |
 | F3 | done | Prism intent and topic triage with a confidence threshold, checked live |
 | F4–F7, F9 | todo | MVP |

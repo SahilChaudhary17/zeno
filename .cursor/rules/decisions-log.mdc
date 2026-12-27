@@ -54,3 +54,4 @@ alwaysApply: false
 - 2026-12-27: Profile page owns name, nickname, password, export, delete and log out; Settings keeps theme, timezone and targets (owner).
 - 2026-12-27: Account deletion is a soft delete (owner). Data is kept and there is no restore screen yet.
 | 2026-12-27 | The model is offered tools by topic (Prism questions + what the session just changed), not by intent; `expense.update` and `water.remove` for corrections | 74 tools cost ~13k tokens a request and made the model ask instead of act |
+| 2026-12-27 | Calls `sarvam-105b` writes out as text are read, for offered tools only, and validated like native calls | About 4 in 10 long messages came back that way and were lost. `tool_choice="required"` is not an option: it turns reasoning off |

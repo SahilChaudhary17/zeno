@@ -4,6 +4,10 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 
 ## [Unreleased]
 
+### Fixed
+- Long messages: actions the AI wrote out as text are no longer thrown away, a question about one item is no longer dropped, and passing remarks can still become notes or tasks (F1, api)
+- "Call the bank" is saved as a to-do without asking for a time (F1, api)
+
 ### Added
 - Your spoken words appear as soon as they are transcribed, before Zeno acts on them; `/companion/voice` is replaced by `/companion/transcribe` followed by `/companion/text` (F1, web+api)
 - A meeting with no length lasts 30 minutes and keeps its length when moved; event replies show the time (F1, api)

@@ -21,6 +21,7 @@ class ProposedCall(_Strict):
 class ToolCallsTurn(_Strict):
     type: Literal["tool_calls"]
     tool_calls: Annotated[list[ProposedCall], Field(min_length=1, max_length=40)]
+    follow_up: str | None = Field(default=None, max_length=200)  # still open beside the actions
 
 
 class ClarifyTurn(_Strict):

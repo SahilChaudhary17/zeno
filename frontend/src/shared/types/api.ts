@@ -144,6 +144,7 @@ export interface CompanionResponse {
   executed: ExecutedItem[]
   rejected: RejectedItem[]
   batch_id: string | null
+  follow_up: string | null
 }
 
 export interface ActivityItem {

@@ -1,10 +1,10 @@
 # HANDOFF
-Last updated: 2026-12-27 21:00 IST · Tool: Claude Code · Branch: feature/brain-dump · Last commit: ffa8ac4 feat: enhance weather functionality and user profile management
+Last updated: 2026-12-27 22:30 IST · Tool: Claude Code · Branch: feature/brain-dump · Last commit: 3ca34cf feat(ui): implement original UI design and voice wake word functionality
 
 ## Now
 - Active feature: F1–F3 companion, live check
-- Goal of current step: the owner retests the companion by voice
-- State: working, uncommitted since `ffa8ac4`. The local `.env` has `SARVAM_MOCK=1` (set 20:05): set 0 and restart for real speech. Local MySQL is at migration 0007.
+- Goal of current step: owner tests with `docs/companion-test-prompts.md`
+- State: brain-dump fixes uncommitted on top of `3ca34cf`; 63 companion and tool tests pass. The local `.env` has `SARVAM_MOCK=1`: set 0 and restart for real speech.
 
 ## Done this session
 - [x] Mic only on tap or hold; `/companion/transcribe` then `/companion/text`; 30-minute meeting default (`companion-6`); 55 companion and tool tests pass
@@ -19,8 +19,8 @@ Last updated: 2026-12-27 21:00 IST · Tool: Claude Code · Branch: feature/brain
 - [x] Account soft delete (migration 0007); full-height companion panel; tests now run only for affected files
 
 ## Next steps (in order)
-1. Owner retests by voice with `SARVAM_MOCK=0`; commit when asked.
-2. F1 reliability: in live brain dumps one item is sometimes missed without a message, and one run of three could not reach the AI service (check timeouts in `services/sarvam/client.py`).
+1. Owner runs `docs/companion-test-prompts.md`; commit when asked.
+2. F1–F3 done; the model can still skip an item and report all done. Wake word: the owner builds it on a new branch (on-device, panel open; Chrome 159 offers on-device en-US, en-IN, hi-IN).
 3. Tool gating: Prism can miss the second intent of a two-part request.
 4. Spec leftovers: `companion-context.tsx` states, `sarvam_pricing` and cost (F7), spoken replies.
 

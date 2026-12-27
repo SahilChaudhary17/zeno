@@ -119,6 +119,7 @@ class CompanionResponse(BaseModel):
     executed: list[ExecutedItem] = []
     rejected: list[RejectedItem] = []
     batch_id: str | None = None
+    follow_up: str | None = None  # a question or caveat beside what was done; also in reply_text
 
 
 class UndoRequest(BaseModel):

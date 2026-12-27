@@ -74,6 +74,8 @@ async def build(db: AsyncSession, past: list[CompanionTurn], refs: RefMap) -> li
             entry["done"] = done
         elif turn.outcome == "clarify":
             entry["you_asked"] = turn.response_json.get("reply_text", "")
+        if open_question := turn.response_json.get("follow_up"):
+            entry["you_asked"] = open_question
         elif turn.outcome == "answer":
             entry["you_answered"] = str(turn.response_json.get("reply_text", ""))[:200]
         history.append(entry)
