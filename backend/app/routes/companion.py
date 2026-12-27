@@ -27,6 +27,13 @@ async def companion_text(
 ) -> CompanionResponse:
     user_id = user.id
     await limits.check_calls(db, user_id, "text")
+    if not await limits.take_companion_call(db):
+        return CompanionResponse(
+            request_id=data.request_id,
+            outcome="quota_exceeded",
+            transcript=data.text,
+            reply_text=orchestrator.BUSY,
+        )
     usage.start()
     response = await orchestrator.run_text(
         db, user, request_id=data.request_id, text=data.text, session_id=data.session_id
@@ -80,14 +87,18 @@ async def companion_transcribe(
     charged = await limits.reserve_voice(db, user_id, seconds_used)
     if charged is None:
         return stop(QUOTA, "quota_exceeded")
+    if not await limits.reserve_global_voice(db, charged, seconds_used):
+        await limits.refund_voice(db, user_id, charged, seconds_used)
+        return stop(orchestrator.BUSY, "quota_exceeded")
 
     usage.start()
     try:
         transcript = await _transcribe(clips)
-    except sarvam.SarvamError:
-        response = stop(orchestrator.UNAVAILABLE)
+    except sarvam.SarvamError as error:
+        response = stop(orchestrator.BUSY if error.busy else orchestrator.UNAVAILABLE)
         if not usage.any_succeeded():  # nothing was transcribed, so nothing is owed
             await limits.refund_voice(db, user_id, charged, seconds_used)
+            await limits.refund_global_voice(db, charged, seconds_used)
     else:
         if not transcript:
             response = stop(orchestrator.NOT_UNDERSTOOD)

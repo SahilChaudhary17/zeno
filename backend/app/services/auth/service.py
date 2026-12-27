@@ -14,6 +14,7 @@ from app.orm import auth_queries as queries
 from app.orm.models import LoginAttempt, User, UserSession, UserSettings, utcnow
 from app.services.auth.passwords import hash_password, verify_password
 from app.services.companion import sessions as companion_sessions
+from app.services.limits import service as limits
 
 LOGIN_WINDOW = timedelta(minutes=15)
 
@@ -39,6 +40,7 @@ def _new_session(db: AsyncSession, user_id: int) -> str:
 async def signup(db: AsyncSession, data: SignupRequest) -> AuthResult:
     if await queries.get_user_by_email(db, data.email):
         raise EmailTakenError
+    await limits.take_signup(db)
     country = COUNTRIES[data.country]
     user = User(
         email=data.email,

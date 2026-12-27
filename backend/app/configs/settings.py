@@ -16,7 +16,8 @@ class Settings(BaseSettings):
 
     sarvam_api_key: str | None = None
     sarvam_mock: bool = True
-    database_url: str = "mysql+aiomysql://app:app@localhost:3306/zeno"
+    database_url: str = "postgresql://zeno:zeno@localhost:5432/zeno"
+    database_url_unpooled: str | None = None  # for migrations, past Neon's pooler
     admin_database_url: str | None = None
     session_ttl_days: int = 30
     login_max_attempts: int = 5
@@ -28,6 +29,11 @@ class Settings(BaseSettings):
     companion_calls_per_minute: int = 20
     companion_idle_minutes: int = 10
     cors_origins: str = ""
+    # Across all users, so one busy day can't empty the Sarvam balance.
+    global_voice_seconds_per_day: int = 3600
+    global_companion_calls_per_day: int = 1000
+    signups_per_day: int = 100
+    cron_secret: str | None = None
 
 
 @lru_cache

@@ -1,4 +1,4 @@
-"""Per-user quotas and rate limits, counted in the database (AGENTS.md §3 G4).
+"""Quotas and rate limits, per user and across all users, counted in the database (AGENTS.md §3 G4).
 
 A unit is taken before the work it pays for, in one conditional UPDATE, so parallel requests
 can't all pass the same check.
@@ -8,53 +8,59 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, select, update
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.configs.settings import get_settings
-from app.errors.exceptions import RateLimitedError
-from app.orm.models import RateLimit, utcnow
-
-
-def _key(user_id: int, bucket: str, window: datetime) -> tuple[Any, ...]:
-    return (
-        RateLimit.user_id == user_id,
-        RateLimit.bucket == bucket,
-        RateLimit.window_start == window,
-    )
+from app.errors.exceptions import RateLimitedError, SignupsFullError
+from app.orm.models import GlobalLimit, RateLimit, utcnow
+from app.orm.upsert import insert_if_missing
 
 
 async def _take(
-    db: AsyncSession, user_id: int, bucket: str, window: datetime, amount: int, limit: int
+    db: AsyncSession,
+    model: type[RateLimit] | type[GlobalLimit],
+    owner: dict[str, Any],
+    window: datetime,
+    amount: int,
+    limit: int,
 ) -> bool:
     """Add `amount` to the window's counter unless that passes `limit`. Commits."""
-    if await db.scalar(select(RateLimit.count).where(*_key(user_id, bucket, window))) is None:
-        await db.execute(  # older windows are finished with
-            delete(RateLimit).where(
-                RateLimit.user_id == user_id,
-                RateLimit.bucket == bucket,
-                RateLimit.window_start < window,
-            )
-        )
-        db.add(RateLimit(user_id=user_id, bucket=bucket, window_start=window, count=0))
-        try:
-            await db.commit()
-        except IntegrityError:  # a parallel request made it
-            await db.rollback()
+    mine = [getattr(model, name) == value for name, value in owner.items()]
+    key = (*mine, model.window_start == window)
+    if await db.scalar(select(model.count).where(*key)) is None:
+        # Older windows are finished with.
+        await db.execute(delete(model).where(*mine, model.window_start < window))
+        # A parallel request may make the row first. Skipping it needs no rollback, which
+        # would expire the caller's loaded objects.
+        await insert_if_missing(db, model, **owner, window_start=window, count=0)
+        await db.commit()
     result = await db.execute(
-        update(RateLimit)
-        .where(*_key(user_id, bucket, window), RateLimit.count + amount <= limit)
-        .values(count=RateLimit.count + amount)
+        update(model).where(*key, model.count + amount <= limit).values(count=model.count + amount)
     )
     await db.commit()
     return bool(result.rowcount)  # type: ignore[attr-defined]
+
+
+async def _give_back(
+    db: AsyncSession,
+    model: type[RateLimit] | type[GlobalLimit],
+    owner: dict[str, Any],
+    window: datetime,
+    amount: int,
+) -> None:
+    mine = [getattr(model, name) == value for name, value in owner.items()]
+    await db.execute(
+        update(model).where(*mine, model.window_start == window).values(count=model.count - amount)
+    )
+    await db.commit()
 
 
 async def check_calls(db: AsyncSession, user_id: int, bucket: str) -> None:
     """Count one call in this minute, or refuse it."""
     minute = utcnow().replace(second=0, microsecond=0)
     limit = get_settings().companion_calls_per_minute
-    if not await _take(db, user_id, bucket, minute, 1, limit):
+    owner = {"user_id": user_id, "bucket": bucket}
+    if not await _take(db, RateLimit, owner, minute, 1, limit):
         raise RateLimitedError
 
 
@@ -67,13 +73,33 @@ async def reserve_voice(db: AsyncSession, user_id: int, seconds: int) -> datetim
     """Take voice time from today. Returns the day charged, or None if not enough is left."""
     day = _utc_midnight()
     limit = get_settings().voice_seconds_per_day
-    return day if await _take(db, user_id, "voice", day, seconds, limit) else None
+    owner = {"user_id": user_id, "bucket": "voice"}
+    return day if await _take(db, RateLimit, owner, day, seconds, limit) else None
 
 
 async def refund_voice(db: AsyncSession, user_id: int, day: datetime, seconds: int) -> None:
-    await db.execute(
-        update(RateLimit)
-        .where(*_key(user_id, "voice", day))
-        .values(count=RateLimit.count - seconds)
-    )
-    await db.commit()
+    await _give_back(db, RateLimit, {"user_id": user_id, "bucket": "voice"}, day, seconds)
+
+
+# Across all users.
+
+
+async def take_companion_call(db: AsyncSession) -> bool:
+    limit = get_settings().global_companion_calls_per_day
+    return await _take(db, GlobalLimit, {"bucket": "companion"}, _utc_midnight(), 1, limit)
+
+
+async def reserve_global_voice(db: AsyncSession, day: datetime, seconds: int) -> bool:
+    limit = get_settings().global_voice_seconds_per_day
+    return await _take(db, GlobalLimit, {"bucket": "voice"}, day, seconds, limit)
+
+
+async def refund_global_voice(db: AsyncSession, day: datetime, seconds: int) -> None:
+    await _give_back(db, GlobalLimit, {"bucket": "voice"}, day, seconds)
+
+
+async def take_signup(db: AsyncSession) -> None:
+    """Count one new account today, or refuse it."""
+    limit = get_settings().signups_per_day
+    if not await _take(db, GlobalLimit, {"bucket": "signup"}, _utc_midnight(), 1, limit):
+        raise SignupsFullError
