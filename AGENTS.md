@@ -78,7 +78,9 @@ The spec is split by topic into `.cursor/rules/`. Those files and this one toget
 | ID | State | Notes |
 |---|---|---|
 | F0 | done | Auth, onboarding, Home (read-only until F2), seed, API security headers. Static host must send the headers too once chosen (D3) |
-| F1–F3 | in-progress | Text and voice turns with sessions, follow-ups, "undo that", long brain dumps and voice quota. Checked with the offline mock only; live check with a real key pending. No spoken replies or Dictate yet |
+| F1 | in-progress | Brain dump works with the real key (long speech as Saaras clips; Dictate not used). Not reliable yet: in live runs an item is sometimes missed |
+| F2 | done | Voice logging, follow-up corrections and undo, checked live with the real key |
+| F3 | done | Prism intent and topic triage with a confidence threshold, checked live |
 | F4–F7, F9 | todo | MVP |
 | F8 | done | Streaks and day score (with the executor) |
 | Planner pages | done | All pages built with tools and read models; checked with the offline mock only |

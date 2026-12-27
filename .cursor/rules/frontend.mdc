@@ -1,0 +1,49 @@
+---
+description: Frontend structure, naming, types, shared pieces, PWA (§14)
+globs: frontend/**
+alwaysApply: false
+---
+
+## 14. Frontend (`frontend/src`)
+
+### 14.1 Structure & naming
+- Routes: `src/pages/<page>/page.tsx`; nested: `src/pages/<page>/sub-pages/<sub>/page.tsx`
+- Page-local `components/`, `types/`, `hooks/` inside the page folder
+- Cross-page: `src/shared/{components,types,contexts,hooks,lib}/`; shadcn primitives in `src/shared/components/ui/` (set via `components.json` aliases)
+- Contexts: `src/shared/contexts/<name>-context.tsx`
+- Files **kebab-case**; hooks `use-<name>.ts` → `use<Name>`; one component per `.tsx`, one hook per `use-*.ts`
+- Route pages: `export default function PageName()`. Shared components/hooks/contexts: named exports
+- Exceptions: `toaster.tsx` (exports `toast()` + `<Toaster />`) and generated shadcn files in `shared/components/ui/`
+- Import via `@/`; never `../../` across pages. No barrel `index.ts`. No Angular-style suffixes
+- Register every route in `app.tsx`. `globals.ts` = `VITE_*` env constants only
+
+### 14.2 Types
+- Domain types → `pages/<page>/types/`, `…/sub-pages/<sub>/types/` or `shared/types/` (kebab-case domain names, no `-type.ts`)
+- Props → non-exported `interface` in the same `.tsx`, after imports
+- `shared/types/api.ts` mirrors backend `custom_types/` exactly; change both in one commit
+- Export only what's imported elsewhere
+
+### 14.3 Pages
+```
+pages/login · signup · onboarding
+pages/home
+pages/calendar · goals · health · wallet · people · reading · journal · review   (stubs in MVP)
+pages/settings/sub-pages/{profile,voice,notifications,privacy}
+pages/admin/sub-pages/{overview,users,usage-cost,analytics,announcements}
+pages/legal/sub-pages/{privacy,terms,ai-disclosure}
+pages/not-found
+```
+
+### 14.4 Shared pieces
+- Contexts: `auth-context.tsx`, `companion-context.tsx` (§6.1), `day-context.tsx` (`DaySnapshot` + `refresh()`), `notifications-context.tsx` (one `EventSource`)
+- Hooks: `use-api.ts` (typed `fetch`: JSON, `credentials: 'include'`, CSRF header, `ApiError`), `use-voice-recorder.ts`, `use-voice-activity.ts`, `use-wake-word.ts`
+- Lib: `strings.ts`, `telemetry.ts`, `format.ts` (`Intl` date/number/currency), `utils.ts` (shadcn `cn`)
+- **Toaster bridge:** `shared/components/toaster.tsx` wraps shadcn's Sonner and exports `toast.success|info|error|applied(...)` (`applied` = "Applied N changes" + **Undo**, shown only from `CompanionResponse.executed`) and `<Toaster />`, mounted once in `app.tsx`. Never import `sonner` elsewhere.
+- **Activity panel:** `shared/components/activity-panel.tsx` lists `GET /activity` items with an uncheck control per item (calls `/companion/undo` with `execution_ids`). The UI never shows an item as done unless it came back in `executed`.
+- Route guards: `require-auth`, `require-admin`, `require-onboarded` components in `shared/components/`
+
+### 14.5 PWA
+- `manifest.webmanifest`: name, short_name, icons 192/512/maskable, `display: standalone`, theme colours, `start_url: /`
+- `sw.js`: network-first for `index.html`, cache-first for hashed assets, never cache `/api/*`; on new version → toast "New version available · Reload"
+- Install button via `beforeinstallprompt` where supported; iOS shows "Share → Add to Home Screen" instructions
+- Served over HTTPS only (mic + service worker require it)

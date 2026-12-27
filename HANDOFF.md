@@ -1,12 +1,14 @@
 # HANDOFF
-Last updated: 2026-12-27 19:30 IST · Tool: Claude Code · Branch: feature/brain-dump · Last commit: e4c84a4 feat: page banners and scenery
+Last updated: 2026-12-27 21:00 IST · Tool: Claude Code · Branch: feature/brain-dump · Last commit: ffa8ac4 feat: enhance weather functionality and user profile management
 
 ## Now
 - Active feature: F1–F3 companion, live check
-- Goal of current step: the owner retests corrections by voice
-- State: half-done. Real key works (`SARVAM_MOCK=0`): Saaras, Prism, 105B. Corrections and `water.remove` added. Known model misses below. Uncommitted since `e4c84a4`. Local MySQL is at migration 0007.
+- Goal of current step: the owner retests the companion by voice
+- State: working, uncommitted since `ffa8ac4`. The local `.env` has `SARVAM_MOCK=1` (set 20:05): set 0 and restart for real speech. Local MySQL is at migration 0007.
 
 ## Done this session
+- [x] Mic only on tap or hold; `/companion/transcribe` then `/companion/text`; 30-minute meeting default (`companion-6`); 55 companion and tool tests pass
+- [x] Companion chat rebuilt with shadcn message-scroller, message, bubble, item, marker (`companion-chat.tsx`); `.cursor/` no longer ignored
 - [x] `water.remove`, correction rules (`companion-4`), smaller tool schemas; 51 companion and tool tests pass
 - [x] Sessions, compact history, "undo that" (`services/companion/{sessions,history}.py`)
 - [x] Long speech in clips, 4000-char text, 20 actions, voice quota and `sarvam_usage`
@@ -17,11 +19,10 @@ Last updated: 2026-12-27 19:30 IST · Tool: Claude Code · Branch: feature/brain
 - [x] Account soft delete (migration 0007); full-height companion panel; tests now run only for affected files
 
 ## Next steps (in order)
-1. Owner retests by voice; commit when asked.
-2. Fixed: `tool_choice="required"` had switched reasoning off; tools are now chosen by topic. Owner retests by voice. Live replays: compound, follow-up and correction cases pass.
-3. Tool gating: Prism can miss the second intent ("spent 200 on lunch and schedule gym at 7pm" scores plan 0.10), so those tools are not offered.
-4. Token cost: plan+log offers 74 tools (~11.8k tokens a request, up to 3 requests). Narrow by domain.
-5. Spec leftovers: `companion-context.tsx` states, `sarvam_pricing` and cost (F7), spoken replies, Dictate.
+1. Owner retests by voice with `SARVAM_MOCK=0`; commit when asked.
+2. F1 reliability: in live brain dumps one item is sometimes missed without a message, and one run of three could not reach the AI service (check timeouts in `services/sarvam/client.py`).
+3. Tool gating: Prism can miss the second intent of a two-part request.
+4. Spec leftovers: `companion-context.tsx` states, `sarvam_pricing` and cost (F7), spoken replies.
 
 ## Blockers / questions for the human
 - Privacy page is still a placeholder: it must mention location and Open-Meteo before launch.

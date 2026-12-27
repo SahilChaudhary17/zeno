@@ -1,0 +1,59 @@
+---
+description: API routes and shared response shapes (§13)
+globs: backend/app/routes/**,backend/app/custom_types/**,frontend/src/shared/types/api.ts,frontend/src/shared/hooks/use-api.ts
+alwaysApply: false
+---
+
+## 13. API contract
+
+### 13.1 Routes (all under `/api/v1`)
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/health` | `{status, mock}` |
+| POST | `/auth/signup` · `/auth/login` · `/auth/logout` · `/auth/logout-all` | sets/clears session cookie |
+| GET | `/auth/countries` | `[{code, currency}]` for the signup form (public) |
+| GET | `/me` | user + settings |
+| PATCH | `/me/settings` | |
+| POST | `/me/password` (`{current_password, new_password}`) | `403` on a wrong current password |
+| GET | `/pages/{health,wallet,calendar,goals,reading,journal,review,people,lifestyle}` | read-only page data (`services/pages/`), own data only; calendar takes `start`, `end`; review takes `weeks_back` 0 or 1 |
+| POST | `/onboarding/complete` | `OnboardingRequest` → `MeResponse`; skipped fields take defaults; `409 already_onboarded` on repeat |
+| GET | `/day/{date}` | `DaySnapshot` (`custom_types/day.py`): the user's own day, plus tomorrow's blocks, overdue tasks, unpaid bills, upcoming events, recent notes and a 7-day history |
+| POST | `/companion/transcribe` (multipart: `audio` (1–16 clips of ≤ 30 s), `request_id`, `seconds`) | `{transcript, reply}`: the words, or a `CompanionResponse` in `reply` when the turn stops here (quota, nothing heard, too long, AI down) |
+| POST | `/companion/text` (`{text ≤ 4000, request_id, session_id?}`; typed or transcribed) | `CompanionResponse` |
+| POST | `/companion/sessions/{id}/end` | `204`; closes the conversation |
+| POST | `/companion/wake-check` (multipart) | `{matched: bool}` |
+| POST | `/companion/undo` (`{batch_id}` or `{execution_ids}`) | `CompanionResponse` |
+| GET | `/activity` | user's recent tool executions (own data only), paginated |
+| POST | `/tools/execute` (`{request_id, tool, args}`) | `CompanionResponse` (UI writes; same executor) |
+| GET | `/tools` | registry names, tiers and arg schemas (used by the UI and tests) |
+| POST | `/close-day/start` · `/close-day/answer` | voice/text Q&A → `Postcard` |
+| POST | `/capture/photo` (multipart) | stretch |
+| GET/POST | `/notifications` · `/notifications/stream` · `/notifications/{id}/read` · `/notifications/read-all` | |
+| POST | `/telemetry/batch` · `/telemetry/error` | |
+| POST | `/feedback` | |
+| GET | `/privacy/export` | JSON download |
+| DELETE | `/privacy/account` | requires password re-entry; soft delete (the email stays taken) |
+| GET | `/admin/overview` · `/admin/users` · `/admin/usage` · `/admin/analytics` · `/admin/stream` | admin role, views-only DB user |
+
+Every `POST`/`PATCH`/`DELETE` must send the header `X-Zeno-CSRF: 1`, or it gets `403 csrf_failed`. TODO: `sendBeacon` can't set headers, so `/telemetry/batch` needs its own check when F9 is built.
+
+### 13.2 Core shapes (pydantic in `custom_types/`, mirrored in `frontend/src/shared/types/api.ts`)
+```ts
+type Outcome = "executed" | "clarify" | "answer" | "unsupported" | "failed" | "quota_exceeded";
+type CompanionResponse = {
+  request_id: string;
+  outcome: Outcome;
+  transcript: string | null;
+  intent: { label: "plan" | "log" | "note" | "question" | "chitchat" | "unsupported"; confidence: number } | null;
+  reply_text: string;                                  // composed by the backend (§8.3.3 step 12)
+  reply_audio_url: string | null;
+  executed: { execution_id: string; tool: string; summary: string }[];  // what actually changed
+  rejected: { tool: string; code: string; reason: string }[];
+  batch_id: string | null;                             // for batch undo
+};
+type ApiError = { error: { code: string; message: string } };
+```
+
+**Weather:** `POST /api/v1/weather` `{latitude, longitude}` → `{condition: clear|cloudy|rain|snow, temperature_c, sunrise, sunset}` (sunrise and sunset in minutes after local midnight). Signed in only. POST keeps the location out of URLs and logs; the backend rounds it to 0.1°, caches 15 minutes, stores nothing. Source: Open-Meteo (free tier: non-commercial, credit link required). `502 weather_unavailable` when it fails.
+
+`PATCH /me/settings` also takes `nickname` (≤ 40, empty clears); `UserOut.nickname` is used in greetings and as the name the companion sees.

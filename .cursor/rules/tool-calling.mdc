@@ -1,0 +1,195 @@
+---
+description: Golden Rule implementation: tool registry, executor pipeline, undo, required tests (§8.3). Read before any user-data write or LLM work
+globs: backend/app/services/tools/**,backend/app/services/companion/**,backend/app/custom_types/tools.py,backend/app/prompts/**
+alwaysApply: false
+---
+
+### 8.3 Tool-calling architecture (implements the Golden Rule)
+
+#### 8.3.1 Components (fixed)
+| Module | Responsibility |
+|---|---|
+| `services/tools/registry.py` | The **only** definition of tools. A dict `TOOLS: dict[str, ToolSpec]` built at import time. |
+| `services/tools/handlers/<domain>.py` | One async handler per tool (`blocks.py`, `tasks.py`, `habits.py`, `health.py`, `reading.py`, `money.py`, `events.py`, `notes.py`, `goals.py`, `lists.py`, `people.py`, `lifestyle.py`, `reviews.py`) |
+| `services/tools/refs.py` | Maps short reference handles shown to the model (`b1`, `t2`, `h1`, `k1`, `bl1`, `e1`, `x1`, `j1`, `g1`, `m1`, `i1`, `p1`, `c1`, `pl1`, `cd1`, `w1`, `ml1`, `s1`, `st1`) to real row IDs for one turn |
+| `services/tools/executor.py` | Validates, applies policy, executes in one transaction, writes audit/undo, returns `ExecutionReport` |
+| `services/tools/undo.py` | Applies stored inverse operations |
+| `services/companion/orchestrator.py` | Turn pipeline: STT → Prism → context → LLM → executor → response |
+| `services/companion/prompt_builder.py` | Renders the tool list for the model **from the registry** (name, description, JSON schema of args). Tool lists are never hand-written in prompts. |
+| `services/companion/reply_composer.py` | Builds the user-facing reply from the `ExecutionReport` using each tool's `summary_template` |
+| `custom_types/tools.py` | `ToolSpec`, `ToolCallProposal`, `ModelTurn`, `ExecutionReport`, rejection codes |
+
+`ToolSpec` fields (all required):
+`name` (`domain.verb`) · `version: int` · `description` (one sentence shown to the model) · `args_model` (pydantic, `extra="forbid"`) · `tier: 1 | 2 | 3` · `handler` · `inverse` (function producing the undo operation, or `None` only for tier 2 deletes, which store a full row snapshot instead) · `summary_template` (e.g. `"Logged {glasses} glass(es) of water"`) · `intents` (which Prism labels may use it) · `sources` (`{"llm", "ui"}`) · `max_per_turn`.
+
+#### 8.3.2 Model output contract (exact)
+The model must return exactly one JSON object matching the pydantic discriminated union `ModelTurn`:
+```json
+{ "type": "tool_calls", "tool_calls": [ { "tool": "water.add", "args": { "glasses": 2 } } ] }
+{ "type": "clarify",    "question": "Which block should move to 7 pm, Gym or Run?" }
+{ "type": "answer",     "answer": "You have 2 of your top three left: Deck review and Call Ana." }
+{ "type": "unsupported" }
+```
+- `tool_calls`: the first 20 run; any beyond are reported as `too_many_calls`. `question` ≤ 200 chars. `answer` ≤ 400 chars and only about the user's own snapshot. No other keys allowed.
+- The model has **no field to describe what it did**. Execution summaries come from the backend.
+- Transport: native tool calling (`tools`, `tool_choice`). Each allowed tool is a function (`water.add` is sent as `water__add`), plus `clarify`, `answer` and `unsupported` as reply functions that never reach the executor. `services/sarvam/client.py` converts the calls into `ModelTurn`; validation is identical.
+- The model often returns only the first of two requests, so after an action it is asked again for the rest: not at all for a short single request, 3 passes usually, 6 for a long message. A later pass cannot repeat a call for the same tool and subject.
+- Model settings: `sarvam-105b`, `reasoning_effort=low`, `temperature=0`. Output still varies between runs.
+
+#### 8.3.3 Execution pipeline (in this order; every failure is reported to the user)
+1. **Idempotency:** each request carries a client `request_id` (UUID v4). A repeat `request_id` for the same user returns the stored response without re-executing.
+2. **Quota check** (§3 G4). Exceeded → `quota_exceeded` response; nothing else runs.
+3. **STT** (voice only) → transcript. Audio discarded after this step.
+4. **Prism triage** → one yes/no probability per label `plan | log | note | question | chitchat | unsupported`, so one sentence can carry several intents. The top label is stored with its probability.
+   - top `unsupported` → template. No LLM call.
+   - top `chitchat` → short template reply. No LLM call.
+   - top probability < `INTENT_MIN_CONFIDENCE` (0.6) → template clarify. No LLM call.
+   - These three are skipped when the previous turn asked a question (the reply has no intent of its own).
+5. **Context build:** `DaySnapshot` for today + tomorrow with **ref handles instead of DB IDs**, user's display name, timezone, today's date, currency, and **only the tools of the topics in play**. Prism answers one question per topic (`money`, `health`, `schedule`, `tasks`, `notes`, `study`, `home`; `ToolSpec.topic`) in the same call as the intents; topics with probability ≥ 0.5 are offered, plus the topics of the latest change in the session. After a question of ours, triage reads the previous message and the answer together. A first message is only answered with the template clarify if it has neither a confident intent nor a topic. With no topic, the fallback is by intent label (≥ 0.5, plus the top and previous labels). A pure question gets no tools. The intents are:
+   - `plan` → `block.*`, `task.create|delete|set_top_three`, `reminder.create`, `event.create|delete`, `habit.create`, `bill.create`
+   - `log` → `water.add|remove`, `steps.set`, `reading.log_pages`, `book.set_current`, `expense.add|delete`, `bill.mark_paid`, `habit.log`, `focus.log`, `task.complete`, `mood.set`
+   - `note` → `note.add`, `gratitude.add`
+   - `question` → no tools (model may only return `answer` or `clarify`)
+   The model never sees real IDs, other users' data, email or settings it cannot change.
+6. **Sessions and history:** related messages share a `companion_sessions` row. The browser makes its id; the server creates the row on the first message. It ends when the companion is closed (`POST /companion/sessions/{id}/end`), after 10 idle minutes (`COMPANION_IDLE_MINUTES`), after 30 turns or on logout; a message for an ended session starts a new one. The model gets `history`: the last 6 turns (≤ ~1,500 characters) built by the backend from what was executed, with **this turn's** handles (old handles are renumbered every turn) and `undone` marked. Never raw model replies about actions. In a session with history, the low-confidence and `unsupported` shortcuts of step 4 are skipped and the previous two turns' intents stay allowed.
+   - **"Undo that"** (also "undo", "revert it", "scratch that") is matched by the backend before triage, with no model call, and reverts the latest change made in the session.
+7. **LLM call** → parse `ModelTurn`. Invalid JSON or schema → one retry with the validation error appended → still invalid → template "Sorry, I didn't catch that. Could you say it another way?" **No tool runs.**
+8. **Per-call validation** (each proposed call, in order):
+   1. tool exists in `TOOLS` **and** is in the allowed set for this label → else `unknown_tool` / `tool_not_allowed`
+   2. `args_model` validation → else `invalid_args`
+   3. every ref resolves to a row owned by this user in this turn's ref map → else `unknown_ref`
+   4. business rules in §8.3.4 → else `rule_violation:<code>`
+   5. exact duplicate in the same turn → dropped (`duplicate`)
+   6. `max_per_turn` exceeded → `too_many_calls`
+   - **Replayed entries:** in a correction (a batch with `water.remove` or a `*.delete`), a model `water.add`, `steps.add` or `expense.add` identical to one already executed in this session is rejected (`duplicate`).
+9. **Policy: every accepted call executes immediately.** No confirmation step and no extra human check, whatever the tier or the number of calls. The user stays in control through **undo and uncheck** (below), available at any time.
+   - Tier 1 = create/update. Tier 2 = delete, implemented as a **soft delete** (`deleted_at`) so it can always be restored. Tier only changes the summary wording ("Removed …") and telemetry.
+   - Soft-deleted rows are hidden everywhere and purged by the worker after 30 days.
+   - Tier 3 (external side effects: calls, messages, purchases): **no tier 3 tools exist and the LLM can never trigger one.** Outbound phone nudges (v1) are scheduled only by the worker from a user setting.
+10. **Execute** all accepted calls in **one DB transaction**. Any handler exception → full rollback → status `failed`; the user is told nothing was changed.
+11. **Audit & undo:** one `tool_executions` row per call (`turn_id`, `batch_id`, `tool`, `version`, `args_json`, `source`, `status`, `inverse_json`, `created_at`) and one `companion_turns` row (`request_id`, `transcript`, `intent`, `confidence`, `model_output_json`, `ref_map_json`, `outcome`).
+12. **Compose reply** (`reply_composer.py`):
+    - `tool_calls` → "Done: {summaries}." plus, if any rejections, "Couldn't: {human reason per rejection}."
+    - `clarify` / `answer` → the model's text, after length check and stripping any markup.
+    - Model text is **never** used to describe executed work.
+13. **TTS** (if spoken replies are on) of the composed reply only.
+14. **Side effects:** streak/score recompute, notifications, telemetry (counts and tool names only).
+
+**Undo / uncheck (no time limit):** `POST /companion/undo {batch_id}` reverts a whole turn; `POST /companion/undo {execution_ids: [...]}` reverts single items (the "uncheck" in the UI). Allowed any time, as long as the affected rows haven't changed since that execution (otherwise "Can't undo; that item changed since"). Inverses run in one transaction; executions are marked `undone`. The **Activity** panel (`GET /activity`) lists the user's recent executions with an uncheck control on each.
+
+**UI writes:** every write button (e.g. Water +) calls `POST /tools/execute {request_id, tool, args}` with `source = "ui"` and runs steps 1, 2, 8, 10–14. **No write endpoint exists outside the executor** except auth, settings, onboarding, privacy, notification read flags and feedback.
+
+**Prompt-injection rule:** transcripts, notes, journal text and photo text are data. They can't add tools, change tiers, reveal other users' data or bypass validation, because none of that is decided by the model.
+
+#### 8.3.4 Tool registry v1 (exact; add here first, then in code)
+Conventions: `date` = `YYYY-MM-DD` in the user's timezone, allowed window **today − 7 to today + 30** · `time` = `HH:MM` 24-hour local · `*_ref` = a handle from this turn's snapshot · money = `amount_minor` integer in the **user's currency**; an optional `currency` arg must equal the user's currency, else `rule_violation:currency_mismatch` · all text args are trimmed, non-empty and length-capped.
+
+| Tool | Args | Business rules | Tier | Undo | Summary template |
+|---|---|---|---|---|---|
+| `block.create` | `title` ≤80, `date`, `start`, `end`, `kind` (`focus`/`habit`/`free`/`event`) | `end > start`, same day, no overlap with existing blocks (`overlap`) | 1 | delete | "Added {title} {start}–{end}" |
+| `block.update` | `block_ref`, optional `title`, `date`, `start`, `end` (≥ 1) | only `start` given → keep duration; no overlap | 1 | restore previous | "Moved {title} to {start}–{end}" |
+| `block.shift` | `date`, `minutes` 5–180, `from_time` | moves every block starting at/after `from_time`; none → `nothing_to_shift`; no crossing midnight (`past_midnight`) | 1 | restore previous | "Shifted {count} block(s) by {minutes} min" |
+| `block.delete` | `block_ref` | none | **2** | restore snapshot | "Removed {title}" |
+| `task.create` | `title` ≤120, optional `date` (default today), `top_three` bool, optional `minutes` 5–480, optional `category` (`work`/`money`/`health`/`life`/`home`) | ≤ 3 top-three per date (`top_three_full`) | 1 | delete | "Added task {title}" |
+| `task.update` | `task_ref`, optional `title`, `date`, `top_three`, `minutes`, `category` (≥ 1) | ≤ 3 top-three per date (`top_three_full`) | 1 | restore previous | "Updated task {title}" |
+| `task.complete` | `task_ref` | not already done (`already_done`) | 1 | mark undone | "Completed {title}" |
+| `task.uncomplete` | `task_ref` | must be done (`not_done`); UI only | 1 | mark done again | "Reopened {title}" |
+| `task.set_top_three` | `task_refs` (1–3), `date` | tasks belong to that date | 1 | restore previous | "Set top three for {date}" |
+| `task.delete` | `task_ref` | none | **2** | restore snapshot | "Deleted task {title}" |
+| `habit.create` | `name` ≤40, `target_per_week` 1–7 | ≤ 12 active habits (`habit_limit`) | 1 | delete | "Started habit {name}" |
+| `habit.log` | `habit_ref`, `date` | once per habit per date (`already_logged`) | 1 | delete log | "Logged {name}" |
+| `habit.unlog` | `habit_ref`, `date` | must be logged (`not_logged`); UI only | 1 | re-insert log | "Unticked {name}" |
+| `water.add` | `glasses` 1–10 | daily total ≤ 30 (`daily_cap`) | 1 | subtract | "Logged {glasses} glass(es) of water" |
+| `water.remove` | `glasses` 1–10 | not more than today's total (`nothing_to_remove`) | 1 | restore previous | "Removed {glasses} glass(es) of water" |
+| `steps.set` | `count` 0–100000, `date` | none | 1 | restore previous | "Steps set to {count}" |
+| `focus.log` | `minutes` 5–240, `date` | daily total ≤ 960 | 1 | delete | "Logged {minutes} min focus" |
+| `book.set_current` | `title` ≤120, `total_pages` 1–5000, optional `current_page` | `current_page ≤ total_pages` | 1 | restore previous | "Now reading {title}" |
+| `reading.log_pages` | `book_ref`, `pages` 1–500, `date` | not beyond `total_pages` (`past_end`) | 1 | subtract | "Logged {pages} pages of {title}" |
+| `expense.add` | `amount_minor` 1–10,000,000, `label` ≤60, `category` (`food`/`transport`/`shopping`/`bills`/`health`/`entertainment`/`other`), `date`, optional `currency` | currency must match | 1 | delete | "Logged {amount} · {label}" |
+| `expense.update` | `expense_ref`, optional `amount_minor`, `label`, `category` | something must differ (`no_change`) | 1 | restore previous | "Changed {label} to {amount}" |
+| `expense.delete` | `expense_ref` | none | **2** | restore snapshot | "Deleted expense {label}" |
+| `bill.create` | `name` ≤60, `amount_minor`, `due_date`, optional `repeats_monthly` | marking a repeating bill paid creates next month's | 1 | delete | "Added bill {name} due {due_date}" |
+| `bill.mark_paid` | `bill_ref` | not already paid | 1 | mark unpaid | "Marked {name} paid" |
+| `event.create` | `title` ≤80, `date`, `kind` (`trip`/`birthday`/`other`), optional `start`, `end`, `category` | `end` needs `start` and must be after it (`bad_range`); `other` with a start and no end lasts 30 minutes | 1 | delete | "Added {title} on {when}" |
+| `event.delete` | `event_ref` | none | **2** | restore snapshot | "Removed {title}" |
+| `reminder.create` | `text` ≤120, `at` (`date` + `time`) | must be in the future, ≤ now + 30 days | 1 | delete | "I'll remind you: {text} at {at}" |
+| `note.add` | `text` ≤500 | none | 1 | delete | "Saved a note" |
+| `mood.set` | `value` (`rough`/`low`/`okay`/`good`), `date` | none | 1 | restore previous | "Mood noted" |
+| `gratitude.add` | `text` ≤200, `date` | ≤ 3 per date (`gratitude_full`) | 1 | delete | "Added to grateful-for" |
+| `day.close` | `date` | once per date (`already_closed`); UI only | 1 | delete | "Day closed" |
+| `journal.write` | `text` ≤2000, `date` | one per date (overwrites, previous kept for undo) | 1 | restore previous | "Journal saved" |
+| `steps.add` | `count` | Add steps walked today. | 1 | restore previous | "Added {count} steps ({total} today)" |
+| `sleep.log` | `date`, `bed`, `wake` | Record a night: bed time and wake time, dated the morning. | 1 | restore previous | "Sleep logged: {hours}" |
+| `food.add` | `group`, `date` | Count one portion of a food group. | 1 | restore previous | "Added a portion of {group}" |
+| `workout.add` | `exercise`, `muscle`, `sets`, `reps`, `date` | Add an exercise with a number of sets. | 1 | restore previous | "Added {sets}×{reps} {exercise}" |
+| `workout.set_done` | `set_ref`, `done` | Tick or untick one workout set. | 1 | restore previous | "Set of {exercise} {state}" |
+| `workout.delete` | `set_ref` | Remove a workout set. | **2** | restore snapshot | "Removed a set of {exercise}" |
+| `meal.plan` | `date`, `title`, optional `ingredients` | Plan a meal; its ingredients go on the grocery list. | 1 | restore previous | "Planned {title}" |
+| `meal.delete` | `meal_ref` | Drop a planned meal and its unbought ingredients. | **2** | restore snapshot | "Removed meal {title}" |
+| `bill.delete` | `bill_ref` | Remove a bill. | **2** | restore snapshot | "Removed bill {name}" |
+| `jar.create` | `name`, `target_minor`, optional `monthly_minor` | Start a savings jar with a target. | 1 | restore previous | "Started jar {name}" |
+| `jar.deposit` | `jar_ref`, `amount_minor` | Put money into a savings jar. | 1 | restore previous | "Saved {amount} in {name}" |
+| `jar.delete` | `jar_ref` | Remove a savings jar. | **2** | restore snapshot | "Removed jar {name}" |
+| `event.update` | `event_ref`, optional `title`, optional `date`, optional `start`, optional `end`, optional `category` | Move or rename a calendar event. | 1 | restore previous | "Updated {title} ({when})" |
+| `day.plan` | `date` | Fit the day's open tasks into free time. | 1 | restore previous | "Planned {count} task(s), {left} left over" |
+| `goal.create` | `name`, optional `why`, optional `target_date`, optional `first_step` | Start a goal, optionally with a first step. | 1 | restore previous | "Added goal {name}" |
+| `goal.update` | `goal_ref`, optional `name`, optional `why`, optional `target_date`, optional `notes`, optional `jar_ref`, optional `habit_ref` | Change a goal or link a jar or habit to it. | 1 | restore previous | "Updated goal {name}" |
+| `goal.delete` | `goal_ref` | Delete a goal. | **2** | restore snapshot | "Deleted goal {name}" |
+| `milestone.add` | `goal_ref`, `title` | Add a step to a goal. | 1 | restore previous | "Added step {title} to {goal}" |
+| `milestone.set_done` | `milestone_ref`, `done` | Mark a goal step done or not done. | 1 | restore previous | "Step {title} {state}" |
+| `milestone.move` | `milestone_ref`, `direction` | Reorder a goal step.; UI only | 1 | restore previous | "Moved step {title}" |
+| `milestone.delete` | `milestone_ref` | Remove a goal step. | **2** | restore snapshot | "Removed step {title}" |
+| `list.add` | `list`, `text`, optional `person_ref`, optional `event_ref`, optional `subject_ref` | Add to a list: chores, groceries, packing, gift, booking or homework. | 1 | restore previous | "Added {text} to {list}" |
+| `list.set_done` | `item_ref`, `done` | Tick or untick a list item. | 1 | restore previous | "{text}: {state}" |
+| `list.delete` | `item_ref` | Remove a list item. | **2** | restore snapshot | "Removed {text}" |
+| `card.add` | `deck`, `front`, `back`, optional `subject_ref` | Add a flip card for language, study or travel phrases. | 1 | restore previous | "Added card {front}" |
+| `card.review` | `card_ref`, `knew` | Record whether a flip card was remembered.; UI only | 1 | restore previous | "Reviewed {front}" |
+| `card.delete` | `card_ref` | Remove a flip card. | **2** | restore snapshot | "Removed card {front}" |
+| `book.add` | `title`, `total_pages`, optional `status` | Add a book to the shelf. | 1 | restore previous | "Added {title}" |
+| `book.update` | `book_ref`, optional `status`, optional `current_page`, optional `rating`, optional `notes` | Change a book's status, page, rating or notes. | 1 | restore previous | "Updated {title}" |
+| `book.delete` | `book_ref` | Remove a book. | **2** | restore snapshot | "Removed {title}" |
+| `book.move` | `book_ref`, `direction` | Reorder the reading queue. | 1 | restore previous | "Moved {title} in the queue" |
+| `gratitude.delete` | `gratitude_id` | Remove a grateful-for line.; UI only | **2** | restore snapshot | "Removed a grateful-for line" |
+| `review.save` | `week_start`, optional `went_well`, optional `change_next`, optional `highlights` | Save the weekly review.; UI only | 1 | restore previous | "Review saved" |
+| `person.add` | `name`, optional `relation`, optional `birthday`, optional `call_every_days` | Add a family member or friend. | 1 | restore previous | "Added {name}" |
+| `person.update` | `person_ref`, optional `name`, optional `relation`, optional `birthday`, optional `call_every_days` | Change a person's details. | 1 | restore previous | "Updated {name}" |
+| `person.called` | `person_ref` | Mark that the user spoke with someone today. | 1 | restore previous | "Marked {name} called" |
+| `person.delete` | `person_ref` | Remove a person. | **2** | restore snapshot | "Removed {name}" |
+| `chore.add` | `title`, `person_refs` | Add a chore that rotates between people. | 1 | restore previous | "Added chore {title}" |
+| `chore.pass` | `chore_ref` | Count the chore as done and pass the turn on. | 1 | restore previous | "Passed on {title}" |
+| `chore.delete` | `chore_ref` | Remove a chore. | **2** | restore snapshot | "Removed chore {title}" |
+| `plant.add` | `name`, `every_days`, optional `kind`, optional `bed_no`, optional `harvest_days` | Add a house plant or plant a garden bed. | 1 | restore previous | "Added {name}" |
+| `plant.water` | `plant_ref` | Mark a plant watered today. | 1 | restore previous | "Watered {name}" |
+| `plant.delete` | `plant_ref` | Remove a plant or clear a bed. | **2** | restore snapshot | "Removed {name}" |
+| `yoga.set_flow` | `poses` | Choose the poses of the user's yoga flow. | 1 | restore previous | "Saved a flow of {count} poses" |
+| `practice.log` | `kind`, `minutes`, `date` | Log minutes of yoga, breathing, study or a run. | 1 | restore previous | "Logged {minutes} min of {kind}" |
+| `athlete.set_goal` | `distance`, `minutes` | Set the race distance and goal time. | 1 | restore previous | "Goal set: {distance} in {minutes} min" |
+| `athlete.move_run` | `from_day`, `to_day` | Swap the runs of two weekdays (0 = Monday). | 1 | restore previous | "Moved the run" |
+| `subject.add` | `name`, optional `exam_date`, optional `weekday`, optional `class_time` | Add a study subject with optional exam and class time. | 1 | restore previous | "Added subject {name}" |
+| `subject.delete` | `subject_ref` | Remove a subject. | **2** | restore snapshot | "Removed subject {name}" |
+| `stop.add` | `event_ref`, `day_no`, `name`, optional `stay_minutes`, `x`, `y`, optional `mode` | Add a stop to a trip day.; UI only | 1 | restore previous | "Added {name} to day {day}" |
+| `stop.update` | `stop_ref`, optional `stay_minutes`, optional `mode`, optional `direction` | Change a stop's order, stay or travel mode. | 1 | restore previous | "Updated stop {name}" |
+| `stop.delete` | `stop_ref` | Remove a stop. | **2** | restore snapshot | "Removed stop {name}" |
+| `stop.optimize` | `event_ref`, `day_no` | Reorder a trip day's stops into a shorter route. | 1 | restore previous | "Shorter route: saved {km} km" |
+| `trip.set_budget` | `event_ref`, `amount_minor` | Set a trip's daily budget. | 1 | restore previous | "Budget set for {title}" |
+
+**The LLM can never change:** settings, targets, budgets, timezone, currency, account, notifications preferences, streaks or scores (all computed or set via UI/settings endpoints).
+
+#### 8.3.5 Close the day (scripted, not free-form)
+1. Backend asks three **fixed** questions (from `prompts/close_day_questions.md`): "What went well today?", "What got in the way?", "What's the one thing that matters tomorrow?" Then optionally "Anything you're grateful for?"
+2. Answers are transcribed and stored in the turn.
+3. **Postcard numbers are computed by the backend** from the day's data, never by the model.
+4. One LLM call with allowed tools `journal.write`, `gratitude.add`, `task.create` (date = tomorrow), `task.set_top_three` (tomorrow), `block.create` (tomorrow).
+5. Accepted proposals **execute immediately** like any other turn. The postcard shows "Tomorrow's plan" with a checkbox per created item; **unticking an item undoes it**. **Good night** just closes the flow.
+
+#### 8.3.6 Model input rules
+- System prompt in `prompts/companion_system.md` + generated tool list + snapshot JSON + utterance. Versioned; the prompt version is stored on `companion_turns`.
+- The prompt instructs: choose only listed tools, use only refs from the snapshot, return `clarify` when anything is ambiguous (which block, which amount, which date), never invent refs, amounts or dates.
+- Even if the model ignores these instructions, §8.3.3 step 8 rejects the result. Safety never depends on the prompt.
+
+#### 8.3.7 Required tests (part of the definition of done)
+- **Per tool:** valid call executes; each business rule rejects with its code; undo restores the exact prior state; `source = "ui"` path works.
+- **Registry test:** every `ToolSpec` has all fields; every tool in code appears in §8.3.4 and vice versa (the test parses this file's table).
+- **Adversarial executor suite** (mocked model outputs): unknown tool · extra arg · wrong type · out-of-window date · another user's ref · invented ref · 9 calls · duplicate calls · soft-deleted row restored by undo · malformed JSON twice · model returns prose instead of JSON. Expected: nothing executes that shouldn't, and every case is reported.
+- **Idempotency test:** the same `request_id` twice executes once.
+- **Transaction test:** a handler raising mid-batch leaves the DB unchanged.

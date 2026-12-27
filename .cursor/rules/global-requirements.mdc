@@ -1,0 +1,27 @@
+---
+description: Launch requirements G1-G17: accounts, locale, quotas, security, privacy, accessibility (§3)
+globs:
+alwaysApply: false
+---
+
+## 3. Global product requirements (all must be true at launch)
+
+| # | Requirement | Spec |
+|---|---|---|
+| G1 | **Accounts & onboarding** | Sign up (email, password, display name, **country** from the supported list, terms + privacy acceptance, age confirmation) → onboarding (§7.2) → Home. Logout and logout-everywhere. |
+| G2 | **Country, timezone, locale, currency** | **Country** (ISO 3166-1 alpha-2) is chosen at signup from `configs/countries.py`, a curated table of supported countries with their ISO 4217 currency and default locale. **Currency is derived from the country** and can't be set directly; changing country in Profile changes the currency for new entries only (no conversion of past entries). Timezone: IANA, auto-detected from the browser, editable. Locale defaults from the country and is used with `Intl` for dates/numbers. All "today" logic runs in the user's timezone; DB stores UTC. Money stored as integer minor units + currency code. |
+| G3 | **Streaks & day score** | Defined once in §7.3; shown to user; aggregated for admin. |
+| G4 | **Quotas & rate limits** | Per-user voice seconds/day, companion calls/minute, login attempts/15 min, uploads/day. DB counters; friendly UI message when hit. |
+| G5 | **Upload limits** | Audio clips ≤ 30 s / 2 MB, up to 16 per message; images ≤ 10 MB, JPEG/PNG/WebP, validated by magic bytes. |
+| G6 | **Security** | HTTPS only; HTTP-only `Secure` `SameSite=Lax` session cookie; CSRF header check; stdlib `hashlib.scrypt` password hashing; security headers (CSP, HSTS, nosniff, Referrer-Policy, `Permissions-Policy: microphone=(self), geolocation=(self)`); account lockout after repeated failed logins; dependency updates in CI. |
+| G7 | **Privacy** | Audio processed in memory and discarded; transcripts stored only as needed; no third-party trackers; essential cookies only; Sarvam disclosed as subprocessor; always-visible listening indicator; wake mode opt-in. |
+| G8 | **User rights** | Profile → *Download my data* (JSON of all content) and *Delete my account* (soft delete: `users.deleted_at` is set, every session ends and the login stops working; content, telemetry and usage rows are kept). Revisit before launch if erasure on request is legally required. |
+| G9 | **Legal & disclosures** | Privacy policy, terms, AI disclosure page. Health and money features are tracking tools, not medical/financial advice. Mood "Rough" → gentle reply + link to support resources. Minimum age stated in terms. TODO(owner): legal review before public launch. |
+| G10 | **Telemetry** | §12: consent-based, allow-listed, self-hosted. |
+| G11 | **Accessibility** | Keyboard operable (Space = push-to-talk), visible focus, `aria-live` for companion state and toasts, colour contrast AA, respects `prefers-reduced-motion`. |
+| G12 | **Localization-ready** | All UI strings in `shared/lib/strings.ts`; dates/numbers via `Intl`; no hardcoded `$`. |
+| G13 | **Responsive & installable** | Sidebar ≥ 768 px, bottom tab bar below; PWA manifest + service worker; install prompt; "New version available, reload" toast on update. |
+| G14 | **Reliability** | `/api/v1/health`; graceful Sarvam failure (typed fallback: "I couldn't hear that, try again"); mock mode as demo fallback; daily MySQL backup script; restore tested once. |
+| G15 | **Observability** | Structured JSON logs with request ID; Sarvam latency/error metrics in `sarvam_usage`; client errors in `client_errors`. |
+| G16 | **Support & feedback** | Settings → *Send feedback* (stored, admin can read only the feedback text the user chose to send) and a support email in the footer. |
+| G17 | **API versioning** | All routes under `/api/v1`. Breaking changes → `/api/v2`. |

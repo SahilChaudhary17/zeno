@@ -1,0 +1,13 @@
+---
+description: SSE notifications, producers, worker (§11)
+globs: backend/app/services/notifications/**,backend/app/worker.py,backend/app/routes/notifications*,frontend/src/shared/contexts/notifications*
+alwaysApply: false
+---
+
+## 11. Real-time notifications
+
+- Transport: **SSE** via FastAPI `StreamingResponse` (`text/event-stream`) at `GET /api/v1/notifications/stream`. Loop: every 2 s, select `notifications WHERE user_id = ? AND id > last_id`; honour `Last-Event-ID`; heartbeat every 25 s; stop when the client disconnects. No broker; works with multiple workers.
+- Frontend: `notifications-context` → Toaster bridge + bell inbox (shadcn Popover); `POST /api/v1/notifications/{id}/read`, `POST /api/v1/notifications/read-all`.
+- **Producers:** the API (reminders from `reminder.create`, tool results, admin announcements) and the **worker** (`python -m app.worker`, a loop every 60 s): due reminders (`reminders.at`) · block starts in 10 min · bill due today · water nudge · "Ready to close the day?" at the user's close time · streak at risk (nothing kept by 20:00 local) · announcements.
+- Everything respects per-kind toggles and quiet hours (user's timezone).
+- v1: Web Push for closed-app delivery. TODO(verify): VAPID library and iOS installed-PWA support.

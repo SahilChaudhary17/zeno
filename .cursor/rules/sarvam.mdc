@@ -1,0 +1,36 @@
+---
+description: Verified Sarvam API facts and integration rules (§10)
+globs: backend/app/services/sarvam/**
+alwaysApply: false
+---
+
+## 10. Sarvam integration reference (verified facts only)
+
+- Base URL `https://api.sarvam.ai` · auth header `api-subscription-key`
+- Python SDK `sarvamai`; chat via `client.chat.completions_v2(...)`; chat API is OpenAI-compatible on `/v2`
+- Realtime STT WebSocket `/speech-to-text-realtime/ws` · Document AI `/doc-ai/v1`
+
+| Product | Model ID | Used for |
+|---|---|---|
+| Sarvam 105B | `sarvam-105b` (128K, reasoning) | Orchestrator, close-the-day, memory answers |
+| Sarvam 105B Conversations | `sarvam-105b-conversations` (32K) | Fast spoken replies, briefing |
+| Saaras v4 (STT) | `saaras:v4` | Commands, wake checks |
+| Dictate | `dictate-v1-2026-11-05` | Long brain dumps |
+| Bulbul (TTS) | `bulbul:v4-flash`, `bulbul:v3` | Spoken replies |
+| Prism (Decisions API) | `sarvam-prism` | Intent triage |
+| Mayura / Sarvam-Translate | `mayura:v1` / `sarvam-translate:v1` | Reply language |
+| Sarvam Vision (Document AI) | `sarvam-vision-v1` | Receipt capture |
+| EmbeddingGemma 2 (Token Factory) | TODO(verify) via `GET /v2/models` | Memory |
+| Voice Agents | n/a (platform) | v1 nudge call |
+
+Verified 2026-12-26 (docs reference pages + installed SDK):
+- STT: `speech_to_text.transcribe(file=, model="saaras:v4", mode="transcribe", language_code="unknown")` → `.transcript`; ≤ 30 s; WebM/Opus accepted.
+- Triage: `decisions.create(model="sarvam-prism", state=, questions={id: {"type": "noul", "instructions": }})` → `.answers[id].noul`.
+- **Verified live 2026-12-27:** `tool_choice="required"` on `sarvam-105b` returns 0 reasoning tokens and picks tools badly (0/15 test cases); `"auto"` reasons (12/15, ~2 s). Never use `required`. `max_tokens` includes reasoning. Output is not reproducible at `temperature=0`.
+- Chat: `chat.completions_v2(model="sarvam-105b", reasoning_effort="low", temperature=0, response_format={"type": "json_object"})`. The API also documents `tools` and `json_schema`; not used yet.
+- Tool calling (run live): `completions_v2(tools=, tool_choice="required"|"auto", parallel_tool_calls=True)` → `message.tool_calls[].function.{name,arguments}`; names can't contain dots. It often calls only one tool per reply, and times may come back with a `Z`.
+- TTS: `POST /text-to-speech` returns base64 audio in `audios`; not wired yet.
+
+Still TODO(verify) before coding each module: REST paths and payloads for STT, TTS, translate, Decisions API, embeddings, Dictate; tool-calling / JSON support in `sarvam-105b`; accepted audio formats and limits (browser `MediaRecorder` usually gives `webm/opus`); TTS output format.
+
+Integration rules: all calls go through `services/sarvam/client.py` (30 s timeout, 2 retries on 429/5xx with backoff, usage logging, never log keys or audio). Each module exposes typed async functions (e.g. `transcribe(audio: bytes, mime: str) -> Transcript`). `SARVAM_MOCK=1` returns fixtures from `services/sarvam/mock/`.

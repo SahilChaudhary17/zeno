@@ -1,0 +1,45 @@
+---
+description: Feature IDs F0-F16, onboarding, streak and day score (§7)
+globs:
+alwaysApply: false
+---
+
+## 7. Features and definitions
+
+| ID | Feature | Sarvam products | Scope |
+|---|---|---|---|
+| F0 | Auth, onboarding, original UI, Home wired to API, seed | none | MVP |
+| F1 | **Brain dump:** speak → blocks, top three, tasks | Saaras (short) / Dictate (long), Sarvam 105B | MVP |
+| F2 | **Voice logging** across cards + **Undo** | Saaras, Sarvam 105B | MVP |
+| F3 | **Intent triage:** plan / log / note / question + confidence | Prism (Decisions API) | MVP |
+| F4 | **Wake word** (MVP approach) | Saaras | MVP |
+| F5 | **Close the day (voice)** → postcard, gratitude, journal, tomorrow | Saaras, Sarvam 105B, Bulbul | MVP |
+| F6 | **Real-time notifications** + inbox + worker nudges (§11) | none | MVP |
+| F7 | **Admin:** overview, users & streaks, usage & cost, product analytics (§9) | none | MVP |
+| F8 | **Streaks & day score** (§7.3) | none | MVP |
+| F9 | **Telemetry** (§12) | none | MVP |
+| F10 | **Privacy controls:** export, delete account, consent settings | none | MVP |
+| F11 | Receipt photo → expense | Document AI (Sarvam Vision) | MVP stretch |
+| F12 | Companion replies in the user's language | Mayura / Sarvam-Translate, Bulbul | MVP stretch |
+| F13 | Morning briefing (spoken) | Sarvam 105B Conversations, Bulbul | v1 |
+| F14 | Memory Q&A over notes, journal, highlights | Token Factory (EmbeddingGemma), Sarvam 105B | v1 |
+| F15 | Skipped-focus nudge **phone call** | Voice Agents | v1 |
+| F16 | Web Push, field encryption, email verification/reset | none | v1 |
+
+### 7.1 Companion response contract
+Every companion call returns `CompanionResponse` (§13.2). The UI always shows: transcript, reply text, applied changes with Undo. Audio reply plays only if the user enabled spoken replies.
+
+### 7.2 Onboarding (4 short steps, skippable after step 1)
+"Skip this step" skips that step only and keeps its defaults (water 8, steps 8000, no budget, 21:00, 22:00–07:00, wake off, consent off). Accounts without `onboarded_at` are sent to onboarding before anything else.
+
+1. Confirm name and timezone (auto-detected). Currency is shown read-only, derived from the country chosen at signup.
+2. Daily targets: water glasses, steps, reading (current book + total pages, optional), daily budget
+3. Close-the-day time (default 21:00) and quiet hours (default 22:00–07:00)
+4. Microphone permission explainer → optional wake mode → telemetry consent toggle (§12.1)
+
+### 7.3 Streak and day score (change only here)
+- A day is **kept** (user's timezone) if the user completed Close the day **or** had ≥ 3 executed tool calls (any source).
+- **Current streak** = consecutive kept days ending today or yesterday. **Longest** is stored.
+- **Streak levels** (admin buckets): `0`, `1–2`, `3–6`, `7–13`, `14–29`, `30+`.
+- **Day score (0–100)** = top three done 30 + habits 25 + focus sessions 15 + water 10 + steps 10 + day closed 10 (each pro-rated).
+- Recomputed after every executed tool batch for today and by the worker at each user's local midnight.

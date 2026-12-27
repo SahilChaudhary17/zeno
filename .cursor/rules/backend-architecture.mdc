@@ -1,0 +1,49 @@
+---
+description: Repo layout and backend package rules (§8.1, §8.2)
+globs: backend/**
+alwaysApply: false
+---
+
+## 8. Architecture
+
+### 8.1 Repo layout
+```
+/
+├─ AGENTS.md · HANDOFF.md · CHANGELOG.md · PITCH.md · README.md
+├─ docker-compose.yml          # mysql, api, worker
+├─ .env.example
+├─ .github/workflows/ci.yml    # lint + typecheck + tests (web + api) on every push
+├─ scripts/backup-mysql.sh
+├─ frontend/                   # §14
+└─ backend/
+   ├─ alembic.ini
+   ├─ pyproject.toml
+   ├─ tests/
+   └─ app/
+      ├─ main.py               # create_app(): routers, middleware, exception handlers, lifespan
+      ├─ worker.py             # scheduler loop (python -m app.worker)
+      ├─ seed.py               # demo data (python -m app.seed)
+      ├─ routes/  services/  orm/  custom_types/  errors/  middlewares/  configs/  migrations/  prompts/
+```
+
+### 8.2 Backend packages (`backend/app`)
+| Package | Purpose |
+|---|---|
+| `routes/` | FastAPI `APIRouter`s / HTTP handlers (thin; delegate to services) |
+| `services/` | Business logic and external integrations: `sarvam/`, `companion/`, `tools/` (registry, handlers, executor, refs), `notifications/`, `analytics/`, `telemetry/`, `streaks/`, `privacy/` (export/delete), `memory/`, `auth/`, `onboarding/`, `day/` (DaySnapshot) |
+| `orm/` | SQLAlchemy models, async session, and query functions |
+| `custom_types/` | Shared pydantic models, TypedDicts, enums (API contracts, tool schemas, telemetry event schemas) |
+| `errors/` | Custom exception classes + handlers mapping them to `{"error": {"code", "message"}}` |
+| `middlewares/` | ASGI middleware (request ID, logging, security headers) and FastAPI dependencies for auth, admin guard, CSRF, rate limits |
+| `configs/` | Configuration loading (`pydantic-settings`) |
+| `migrations/` | Alembic migrations (async env) |
+| `prompts/` | LLM prompt templates (`*.md`), versioned with code |
+
+Rules:
+- Routes stay thin: validate (pydantic), call a service, return a response. No business logic in routes.
+- `async def` everywhere that does I/O; never call blocking I/O inside async code.
+- Cross-cutting types go in `custom_types/`; never duplicated per route.
+- Shared exceptions go in `errors/`; never raise bare `Exception`.
+- Services never import from `routes/`. Only `services/sarvam/` talks to Sarvam.
+- Every content query filters by the session's `user_id`. Never trust a `user_id` from the request.
+- UTC in DB; user timezone for day boundaries; money as integer minor units + currency.

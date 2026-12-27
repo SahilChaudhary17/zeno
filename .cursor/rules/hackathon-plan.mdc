@@ -1,0 +1,23 @@
+---
+description: Day-by-day plan and submission checklist (§17)
+globs:
+alwaysApply: false
+---
+
+## 17. Hackathon plan & submission
+
+| Day | Goal |
+|---|---|
+| Dec 25 | Scaffold both apps, Docker MySQL, migrations, auth + sessions, onboarding, Home UI with seed (F0) |
+| Dec 26 | Push-to-talk → brain dump + voice logging + Undo + Prism triage (F1–F3); telemetry plumbing (F9) |
+| Dec 27 | Close the day voice flow, streaks & score (F5, F8) |
+| Dec 28 | Notifications SSE + worker, wake-word MVP, PWA install (F4, F6) |
+| Dec 29 | Admin screens (F7), export/delete (F10); stretch: receipt capture (F11), reply language (F12) |
+| Dec 30 | Polish, README, demo video, submit |
+
+- [ ] Public repo, commits every day Dec 25–30
+- [ ] README: pitch (from `PITCH.md`), GIF, setup, **Sarvam products used and where in code**, privacy design
+- [ ] Demo video ≤ 2 min following §1.1
+- [ ] Live HTTPS link (needed for mic + PWA install)
+- [ ] Progress updates and social posts tagging @SarvamAI and @SarvamForDevs; product feedback submitted
+- [ ] Final submission per Discord instructions

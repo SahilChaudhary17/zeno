@@ -1,0 +1,65 @@
+---
+description: Original UI design: navigation, hero, dial, cards, postcard (§4)
+globs: frontend/src/**/*.tsx,frontend/src/**/*.css
+alwaysApply: false
+---
+
+## 4. UI: original design (rebuilt, not copied)
+
+We don't own the planner that inspired this. Build an **original** UI with shadcn/ui primitives and our own illustration (CSS gradients + simple hand-made SVG shapes). Reuse the *ideas* below, not the assets, layout code or copy text.
+
+| Area | Contents |
+|---|---|
+| Navigation | Desktop sidebar / mobile bottom bar: Home, Calendar, Goals, Health, Wallet, People, Reading, Journal, Review, Settings, plus quick add (+), search, **day score** ring. MVP: Home + Settings + Admin; others are "coming soon" stubs. |
+| Hero | Time-of-day greeting with the user's name, short contextual line from the companion, **Left / Focus / Habits** counters, **Close the day** button, day-phase background (dawn/day/dusk/night) |
+| Dial | 24-hour ring of blocks; centre shows the current or next block and the time left |
+| Cards | Water (glasses, +), Steps (manual/voice), Reading (current book, %, pages), Left today (budget remaining, next bill due), Coming up (next event countdown) |
+| Mood | "How are you today?": Rough / Low / Okay / Good |
+| Charts | Last 7 days (shadcn chart) |
+| Day notes | Tab in the companion panel: up next, timestamped notes, today-so-far rings, tomorrow list, quick note input |
+| Close the day | Voice flow + **postcard** summary: tasks, habits, focus sessions, blocks, water, steps, pages, spent, grateful for (x/3) |
+| Companion | One floating button with state ring, listening indicator, chat bubbles, one plain card per action, a "N changes saved · Undo" checkpoint line, starter suggestions, "Applied N changes · Undo" toast |
+| Work sections | Timeline with week strip and busy hours, today's list (top three + later), focus timer, needs attention (late tasks, bills and events within 7 days), habit grid |
+| System | Notification bell + inbox, settings, admin area, legal pages |
+
+**Layout reference:** https://smartduke.studio/demo/day-planner (third party). Use it for layout and which sections exist, nothing else: no code, art, icons, copy text, sample data or assets from it (§0.9). Zeno keeps its own theme. Left out on purpose: step sync, drag to move, goals percentage (no data source or tool in the spec).
+
+Home shows data read-only until the tool executor exists: every write control is rendered disabled. The focus timer runs on the device and saves nothing.
+
+Demo seed (original): user **Alex**, book *Pride and Prejudice* (public domain), trip to Lisbon, friend Ana's birthday, Spotify bill.
+
+### 4.1 Colour and surfaces
+Two palettes chosen by the owner, one per theme. The values live **only** in `frontend/src/index.css`.
+
+- **Light:** `#F9F5F6` page (used most) → `#F8E8EE` soft fills → `#FDCEDF` hover → `#F2BED1` actions and hero. Deep plum text.
+- **Dark:** `#1B3C53` page, `#234C6A` cards, `#456882` soft fills and hover, `#D2C1B6` actions.
+- **Surfaces:** soft glass. `bg-card` gets blur, a soft shadow and a near-invisible edge; no hard outlines around cards.
+
+| Tokens | Use |
+|---|---|
+| `background`, `card`, `popover`, `muted`, `border`, `input`, `edge` | Surfaces and lines |
+| `foreground`, `muted-foreground` | Text |
+| `primary` | Fill of buttons and the current page |
+| `primary-ink` | The readable form of primary: text, strokes, progress, bars |
+| `secondary`, `accent` | Soft fills and hover |
+| `highlight` | Stars, streaks, "now" markers |
+| `success`, `warning`, `info`, `destructive` | Status; mood uses good, low, okay, rough |
+| `chart-1`…`chart-5` | Categories and data: focus 1, free 2, habit 3, event 4 |
+| `on-scene`, `scene-ink`, `scene-shade` | Text and marks on the banner sky |
+| `overlay`, `shadow-soft`, `page-glow-a|b` | Backdrop, card shadow, page tint |
+
+Rules: the default Tailwind palette is switched off (`--color-*: initial`), so no `bg-rose-500`, `text-white` or hex in components. Need a new colour → add a token for both themes, keep text at 4.5:1 or better, and list it here. `shared/lib/design-system.test.ts` enforces this.
+
+### 4.2 Banners
+Every signed-in page, and the sign-in side panel, opens on an animated paper-hills scene (`shared/components/scenery/`), original SVG and CSS.
+
+- One landmark per page: cottage and kite (Home), clock tower (Calendar), peaks (Goals), cyclist (Health), market stall (Wallet), tree swing (People), books and lantern (Reading), camp (Journal), observatory (Review), windmill (Settings), flowers (Lifestyle). Profile reuses the cottage.
+- The sky follows the clock; dawn and dusk sit around the real sunrise and sunset, with the sun on the horizon. Weather (clear, cloudy, rain, snow) is the live report for the user's location, with a credit link to Open-Meteo. No manual picker. Without location permission the sky is clear.
+- The location is asked for on the first companion click. Only Home names the weather, as text before the date (a link to Open-Meteo).
+- Sky colours ignore the app theme and live in `scenery/scenery.css`. Movement stops under `prefers-reduced-motion`.
+
+**Sidebar:** never scrolls. Pages that don't fit the window height go under "More". The account button carries the day-score ring.
+
+**Scrollbars:** thin, shown while the pointer is over the area, with the space always reserved.
+
+**Companion button:** one button on every page. A click opens a panel with **Chat** and **Day notes** tabs; it does not start the microphone. The button then sits beside the input as a mic of the same size as Send: tap it to talk. Hold either button or Space for push-to-talk. Spoken words are shown as soon as they are transcribed, before they are acted on. Home has no separate notes column.

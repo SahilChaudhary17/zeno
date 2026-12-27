@@ -1,0 +1,48 @@
+---
+description: Privacy-safe telemetry and the event allow-list (§12)
+globs: backend/app/services/telemetry/**,backend/app/custom_types/telemetry.py,frontend/src/shared/lib/telemetry.ts
+alwaysApply: false
+---
+
+## 12. Telemetry (privacy-safe product analytics)
+
+### 12.1 Principles
+- **Self-hosted** (`telemetry_events` in our DB). No third-party analytics SDKs.
+- **Consent:** product analytics events are sent only if `telemetry_consent = true` (asked in onboarding, default **off**, changeable in Settings). Before login nothing is tracked except anonymous page-load counts without IDs.
+- **Always on (operational, not analytics):** Sarvam usage metering, quota counters, server error logs, client error reports with no content. These are needed to run and bill the service, and are disclosed in the privacy policy.
+- **Pseudonymous:** `actor_id = HMAC-SHA256(user_id, TELEMETRY_SALT)`. No email, name, IP address or precise location is stored. Device info is limited to `platform` (`web`/`pwa-android`/`pwa-ios`/`pwa-desktop`) and `app_version`.
+- **No content ever:** no free text, transcripts, titles, notes, amounts, book names or URLs with IDs. Properties are enums, booleans, counts and durations only.
+- **Retention:** raw events 13 months, then aggregated; deleted on account deletion.
+
+### 12.2 Implementation
+- Frontend: `shared/lib/telemetry.ts` exports `track<E extends EventName>(name: E, props: EventProps[E])`. The typed event map *is* the allow-list. Events are buffered and flushed every 10 s or on `pagehide` via `navigator.sendBeacon('/api/v1/telemetry/batch')`. No-op without consent.
+- Backend: `POST /api/v1/telemetry/batch` validates each event against a pydantic discriminated union in `custom_types/telemetry.py` (same allow-list) and **drops** anything unknown or with extra properties. Server-side events (e.g. `tools_executed`) are emitted by services through `services/telemetry`.
+- Client errors: `window.onerror` / `unhandledrejection` → `POST /api/v1/telemetry/error` (message, stack, route pattern like `/admin/:sub`, app version).
+
+### 12.3 Event catalog (the allow-list; add here first)
+| Event | Properties |
+|---|---|
+| `app_opened` | `platform`, `installed: bool` |
+| `signup_completed` | none |
+| `onboarding_step_completed` | `step: 1-4` |
+| `onboarding_completed` | `wake_enabled: bool` |
+| `page_viewed` | `page` (route pattern) |
+| `pwa_install_prompted` / `pwa_installed` | none |
+| `voice_command_started` | `trigger: push|wake` |
+| `voice_command_completed` | `duration_ms`, `intent` (Prism label), `outcome: executed|clarify|answer|unsupported|failed`, `proposed_count`, `executed_count`, `rejected_count` |
+| `text_command_completed` | same as above without `duration_ms` |
+| `tools_executed` (server) | `tools: string[]` (registry names), `source: llm|ui`, `count` |
+| `tool_call_rejected` (server) | `tool` (registry name or `unknown`), `code` (rejection code) |
+| `activity_opened` | none |
+| `undo_used` | `count`, `scope: batch|item` |
+| `wake_mode_toggled` | `enabled: bool` |
+| `wake_detected` | `latency_ms` |
+| `close_day_started` / `close_day_completed` | `duration_ms` (completed only) |
+| `card_quick_added` | `card: water|steps|reading|expense` |
+| `notification_shown` / `notification_clicked` | `kind` |
+| `capture_photo_completed` | `hint: receipt|book|ticket`, `success` |
+| `settings_changed` | `setting` (enum key, not value) |
+| `data_exported` / `account_deleted` | none |
+| `quota_hit` | `bucket` |
+
+Admin `analytics` screen: activation funnel (signup → onboarding → first voice command → first close day), weekly feature usage, D1/D7/D30 retention, wake vs push share, top client errors.

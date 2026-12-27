@@ -5,6 +5,11 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 ## [Unreleased]
 
 ### Added
+- Your spoken words appear as soon as they are transcribed, before Zeno acts on them; `/companion/voice` is replaced by `/companion/transcribe` followed by `/companion/text` (F1, web+api)
+- A meeting with no length lasts 30 minutes and keeps its length when moved; event replies show the time (F1, api)
+- Opening the companion no longer starts the microphone: tap the mic, or hold it or Space (F1, web)
+- A friendlier companion chat: your words and Zeno's replies as bubbles, a card for each action, an Undo checkpoint and starter suggestions (F1, web)
+- The demo-mode notice disappears as soon as a real key is in use (F1, web)
 - The companion edits an expense it just logged ("make it 60") instead of asking about it (F2, api)
 - Faster, cheaper turns: the model only sees the actions for the topics in your message (F1-F3, api)
 - Corrections work by voice or text: change an amount just logged, or take back a glass of water (F2, api)
@@ -17,7 +22,7 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 - "Applied N changes · Undo" pop-up, and hold the mic or Space to talk (F1, web)
 - 10 minutes of voice a day, with Sarvam usage counted (F1, api+db)
 - Every page opens on an animated scene that follows the time of day and your live local weather (F0, web+api)
-- One companion button that starts listening when clicked, with Chat and Day notes in one panel (F1, web)
+- One companion button, with Chat and Day notes in one panel (F1, web)
 - Deleting an account now closes it and keeps the data (F10, api+db)
 - The companion panel is full height (F1, web)
 - Profile page with a nickname used in greetings; account actions moved there from Settings (F10, web+api+db)

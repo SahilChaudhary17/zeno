@@ -1,0 +1,60 @@
+---
+description: Product definition, demo moment, MVP vs v1 scope, open decisions (§1, §2, §18)
+globs:
+alwaysApply: false
+---
+
+## 1. Product
+
+**One line:** Zeno is a voice-first AI companion that runs your day. Say *"Hey Zeno"* (or tap the mic), speak naturally, and your timeline, top three, habits, budget, reading and notes update themselves. Each evening it closes the day with you.
+
+**Audience:** global, English first. Voice also works in the Indian languages Sarvam supports; other languages use typed input (Sarvam speech models cover Indian languages + English).
+
+**Platforms:** one React codebase shipped as an **installable app (PWA)** on Android, iOS, Windows, macOS, ChromeOS and Linux, plus the web.
+
+**Hackathon:** Sarvam AI Year-End Hackathon, build Dec 25–30 2026. Main track: **Stop Procrastinating** ("build an agent that gets everyday tasks done for you"). Judges' review 90%, leaderboard 10% (Sarvam products used, commit streak, posts, product feedback).
+
+### 1.1 Demo moment (protect this)
+1. App open. User says **"Hey Zeno, gym moved to 7, lunch was 12 bucks, read 20 pages, remind me to buy Ana's gift tomorrow."**
+2. In ~3 s the dial, top three, "Left today", reading card and Tomorrow list update, with a toast **"Applied 4 changes · Undo"**.
+3. At close time a real-time notification: **"Ready to close the day?"** → a spoken 3-question conversation fills the postcard and plans tomorrow.
+4. Cut to admin: live Sarvam usage and cost, the streak distribution, and the onboarding funnel, with **no user content visible anywhere**.
+
+## 2. Scope: Hackathon MVP vs Ship v1
+
+| Area | Hackathon MVP (by Dec 30) | Ship v1 (after) |
+|---|---|---|
+| Accounts | Email + password, server sessions, roles, onboarding | Email verification, password reset, Google sign-in |
+| Voice | Push-to-talk + opt-in wake phrase (§6.2 MVP) | On-device wake-word engine (§6.2 v1) |
+| Companion | Brain dump, voice logging, Undo, Close the day, triage | Morning briefing, memory Q&A |
+| Capture | Receipt photo → expense (stretch, Dec 29) | Book page → highlight, ticket → event |
+| Language | English UI; companion replies in the user's chosen language (stretch) | Full UI localization |
+| Notifications | In-app real time (SSE) + inbox + worker nudges | Web Push when app is closed |
+| Admin | Overview, users + streaks, Sarvam usage & cost, product analytics | Announcements, cost-spike alerts |
+| Telemetry | Self-hosted, consent-based events + client error reports | Funnels/retention exports |
+| Privacy | Admin views-only DB user, audio never stored, data export, account deletion, legal pages | Field-level encryption of content |
+| App | Installable PWA, responsive, dark mode, update prompt | Offline queued text input |
+| Ops | CI, Docker Compose, health check, backups script | Uptime monitoring, staging env |
+
+**Scope change (2026-12-26):** the product's selling point is the full planner, run by voice. Calendar, Goals, Health, Wallet, People (incl. shared household lists), Reading, Journal, Review and the lifestyle pages described in `docs/day-planner-pro-reference.md` are **in scope**, not "coming soon". Build order: Health, Wallet, Calendar, Goals, Reading, Journal, Review, People, lifestyle pages. Each page ships as registry tools + read route + original UI, so voice gets it too.
+
+Anything not listed is out of scope until added here.
+
+## 18. Open decisions register
+
+Every item has a **default that is already in effect**, so agents never guess. The owner may change a default; update this table and the referenced section in the same change.
+
+| # | Decision | Default in effect | Where | Owner input needed? |
+|---|---|---|---|---|
+| D1 | Execution policy | **Decided:** every valid call executes immediately; undo/uncheck any time; deletes are soft | §8.3.3 step 9 | No |
+| D2 | Product name and wake phrase | **Decided:** **Zeno** / "Hey Zeno". Pre-launch check still required: trademarks (US, India), domains, app-store and social handles | §1, §6.2 | Only the pre-launch check |
+| D3 | Hosting provider and data region | **US or India region**; choose one before launch (the privacy policy must name it) | §3 G7, G9 | Yes, before launch |
+| D4 | Transactional email provider | None in MVP (no verification/reset); choose for v1 | §2 | Yes, for v1 |
+| D5 | Currencies | **Decided:** currency derived from the country picked at signup; other currencies rejected (`currency_mismatch`) | §3 G2, §8.3.4 | No |
+| D6 | Minimum age | 16 | §3 G9 | Confirm with legal review |
+| D7 | Telemetry consent default | Off (opt-in) | §12.1 | Confirm |
+| D8 | Voice quota | 600 s per user per day; no paid plan in MVP | §15 env | Confirm |
+| D9 | Wake-word engine for v1 | Undecided; licence check needed | §6.2 | Yes, for v1 |
+| D10 | Supported countries at launch | Default: US, IN, GB, CA, AU, SG, AE + eurozone countries (`configs/countries.py`) | §3 G2 | Confirm |
+| D11 | Steps source | Manual or voice only; no health-platform sync | §2 | Confirm |
+| D12 | Overlapping time blocks | Rejected (`overlap`) | §8.3.4 | Confirm |

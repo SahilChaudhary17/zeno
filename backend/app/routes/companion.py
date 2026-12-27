@@ -5,14 +5,13 @@ from typing import Annotated
 from fastapi import APIRouter, File, Form, UploadFile, status
 
 from app.configs.settings import get_settings
-from app.custom_types.companion import CompanionTextRequest, RequestId
+from app.custom_types.companion import CompanionTextRequest, RequestId, TranscribeResponse
 from app.custom_types.tools import CompanionResponse
 from app.errors.exceptions import BadAudioError
 from app.middlewares.auth import CurrentUser, DbSession
 from app.services.companion import orchestrator, sessions
 from app.services.sarvam import client as sarvam
 from app.services.sarvam import usage
-from app.services.tools import executor
 
 router = APIRouter()
 
@@ -48,18 +47,16 @@ async def _transcribe(clips: list[tuple[bytes, str]], seconds: int) -> str:
     return " ".join(filter(None, await asyncio.gather(*(one(*clip) for clip in clips))))
 
 
-@router.post("/companion/voice")
-async def companion_voice(
+@router.post("/companion/transcribe")
+async def companion_transcribe(
     audio: Annotated[list[UploadFile], File()],
     request_id: Annotated[RequestId, Form()],
     db: DbSession,
     user: CurrentUser,
-    session_id: Annotated[RequestId | None, Form()] = None,
     seconds: Annotated[float, Form(ge=0, le=600)] = 0,
-) -> CompanionResponse:
-    """Speech to text, then the same turn as typed text. The audio is never stored."""
-    if (stored := await executor.stored_response(db, user.id, request_id)) is not None:
-        return stored
+) -> TranscribeResponse:
+    """Speech to text only, so the words can be shown before they are acted on. The client sends
+    them on to `/companion/text`. The audio is never stored."""
     if len(audio) > MAX_SEGMENTS:
         raise BadAudioError()
     clips = []
@@ -70,9 +67,12 @@ async def companion_voice(
             raise BadAudioError()
         clips.append((data, mime))
 
-    def stop(message: str, outcome: str = "failed") -> CompanionResponse:
-        return CompanionResponse.model_validate(
-            {"request_id": request_id, "outcome": outcome, "reply_text": message}
+    def stop(
+        message: str, outcome: str = "failed", transcript: str | None = None
+    ) -> TranscribeResponse:
+        reply = {"request_id": request_id, "outcome": outcome, "reply_text": message}
+        return TranscribeResponse(
+            reply=CompanionResponse.model_validate({**reply, "transcript": transcript})
         )
 
     # The browser says how long it recorded; the size sets a floor it can't go under.
@@ -90,12 +90,12 @@ async def companion_voice(
     except sarvam.SarvamError:
         response = stop(orchestrator.UNAVAILABLE)
     else:
-        if transcript:
-            response = await orchestrator.run_text(
-                db, user, request_id=request_id, text=transcript, session_id=session_id
-            )
-        else:
+        if not transcript:
             response = stop(orchestrator.NOT_UNDERSTOOD)
+        elif len(transcript) > orchestrator.MAX_TEXT:
+            response = stop(orchestrator.TOO_LONG, transcript=transcript)
+        else:
+            response = TranscribeResponse(transcript=transcript)
     await usage.save(db, user_id)
     return response
 

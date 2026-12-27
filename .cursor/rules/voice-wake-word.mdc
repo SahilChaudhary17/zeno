@@ -1,0 +1,26 @@
+---
+description: Companion states and the Hey Zeno wake word (§6)
+globs: frontend/src/shared/contexts/companion*,frontend/src/shared/hooks/use-voice*,frontend/src/shared/hooks/use-wake*,backend/app/services/companion/**
+alwaysApply: false
+---
+
+## 6. Voice and wake word
+
+### 6.1 Companion states (`companion-context.tsx`)
+`off` → `wake-listening` → `recording` → `thinking` → `speaking` → back to `wake-listening` or `off`.
+Mic button + always-visible indicator show the state. Space (desktop) / long-press (mobile) = push-to-talk in any state.
+
+### 6.2 Wake word ("Hey Zeno")
+Platform facts:
+- Mic access needs user permission; browsers show a recording indicator.
+- **Listening works only while the app is open in the foreground.** Backgrounded or locked → mic stops. We promise "listening while the app is open", never "always listening".
+- Audio is never stored.
+
+**MVP:** opt-in "Listen for Hey Zeno" toggle. The phrase and its fuzzy variants come from `WAKE_PHRASE` / `WAKE_PHRASE_VARIANTS` (backend config). Never hardcode it.
+1. Local voice-activity detection with Web Audio `AnalyserNode` (energy threshold + min duration) in `use-voice-activity.ts`. Silence never leaves the device.
+2. On speech: record ≤ 4 s → `POST /api/v1/companion/wake-check` → Saaras → fuzzy match against `WAKE_PHRASE` and `WAKE_PHRASE_VARIANTS`.
+3. Match → `recording` (ends after 1.2 s silence or 30 s) → companion flow. No match → discard.
+4. Auto-off after 10 min without a match. Wake checks are metered separately (`operation = wake_check`).
+Settings states the trade-off: while listening mode is on, short speech clips go to the server for wake detection.
+
+**v1:** on-device wake-word engine so nothing leaves the device before the phrase. Candidates: Picovoice Porcupine (Web SDK) or an openWakeWord model via `onnxruntime-web`. TODO(verify): commercial licence terms, model size, browser support. Record the choice in §16.

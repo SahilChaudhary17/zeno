@@ -1,0 +1,56 @@
+---
+description: Append-only decisions log: why X was chosen (§16)
+globs:
+alwaysApply: false
+---
+
+## 16. Decisions log (append only)
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-24 | **Golden Rule:** LLM suggests calls from a backend-defined tool registry; backend validates, decides and executes | Nothing is done or claimed falsely; safety doesn't depend on the prompt |
+| 2026-12-24 | Replies describing work are composed by the backend from execution results | The model can't claim an action that didn't happen |
+| 2026-12-24 | All valid tool calls execute immediately with no human check; undo/uncheck any time; deletes are soft deletes | Owner wants hands-free execution with full reversibility |
+| 2026-12-24 | Ref handles instead of DB IDs in model context | Model can't reference other users' rows or invent IDs |
+| 2026-12-24 | Prism gates the LLM; tools filtered by intent | Fewer wrong calls, lower cost |
+| 2026-12-24 | UI writes go through the same executor | One write path to test and audit |
+| 2026-12-24 | Close the day is scripted; postcard numbers computed by backend | Predictable, no hallucinated stats |
+| 2026-12-24 | FastAPI (async) + SQLAlchemy + Alembic + MySQL | Async suits model/agent calls, streaming and SSE |
+| 2026-12-24 | Original UI rebuilt with shadcn | We don't own the inspiring planner |
+| 2026-12-24 | PWA instead of native apps | One codebase, installable on mobile and desktop |
+| 2026-12-24 | Wake word: VAD + server check (MVP), on-device engine (v1) | Ship in 5 days; improve privacy and cost after |
+| 2026-12-24 | SSE + DB polling for notifications | No broker; works across workers |
+| 2026-12-24 | Admin privacy via MySQL views + restricted DB user | Can't leak content even if UI code is wrong |
+| 2026-12-24 | Self-hosted, consent-based, allow-listed telemetry | Product insight without privacy risk or third parties |
+| 2026-12-24 | Mock mode mandatory | Offline dev, cheap tests, demo fallback |
+| 2026-12-25 | Login and signup UI follow the shadcn `login-02` / `signup-02` blocks, without social login or password reset | Those are v1 (§2); no dead buttons |
+| 2026-12-25 | Tests default to SQLite, with MySQL through `TEST_DATABASE_URL` | Runs anywhere; run the MySQL pass after schema changes |
+| 2026-12-25 | Onboarding "skip" skips one step, not the rest | Owner's choice: users see every step |
+| 2026-12-25 | `books` table created with onboarding | The Reading card uses it; no later data move |
+| 2026-12-25 | Home follows the day-planner reference's layout and sections, in Zeno's own theme | Owner's choice; art, copy and assets stay original (§0.9) |
+| 2026-12-25 | Home is read-only until the tool executor exists | One write path (Golden Rule); no side-door write endpoints |
+| 2026-12-26 | Tool executor built before the brain layer; ui and llm sources share one pipeline | Home works end to end now; the brain only adds proposals |
+| 2026-12-26 | Extra tools beyond the first registry: 	ask.update, 	ask.uncomplete, habit.unlog, lock.shift, day.close (the last three ui-only or flow-only) | Needed by Home controls seen in the reference; each is in §8.3.4 |
+| 2026-12-26 | Day score denominators: top three /3, habits ticked/active habits, focus sessions /3, water and steps vs target | §7.3 says pro-rated without denominators |
+| 2026-12-26 | Stub pages get built from the reference's behaviours; Yoga, Spanish, weather, step sync, meal planner, chore wheel and plants stay out | No spec source or tool for them |
+- 2026-12-26: Scope is the full planner run by voice (owner). Stub pages are to be built; see §2.
+- 2026-12-26: Triage asks one yes/no question per intent instead of a single choice, so mixed sentences ("lunch was 12, move gym to 7") unlock both tool sets.
+- 2026-12-26: Ref handles are checked against the row type, so a task handle can never reach a block.
+- 2026-12-26: Lifestyle pages (yoga, running, garden, study, travel), meal plan, chore wheel and plants are built after all (owner asked for every "coming soon" page). Supersedes the earlier "stay out" decision; Spanish beyond flashcards, weather and step sync are still out.
+- 2026-12-26: Chores, groceries, packing, gift ideas, bookings and homework share one `list_items` table: same shape, one set of tools and undo.
+- 2026-12-26: Page read models return plain dicts, not pydantic models, to keep nine read-only views small. Revisit if a second client appears.
+- 2026-12-26: Trip stops are placed on a sketch map (x/y), with distances from that grid. No geocoding or map service (no new dependency, no location sent out).
+- 2026-12-26: Settings, password and account deletion are plain account routes, not tools: the model must never be able to reach them.
+- 2026-12-26: Data export is built; restore from a file is not, because it would write user content outside the executor.
+- 2026-12-26: Native tool calling with a follow-up pass (owner chose tool calling). In live runs one pass often did only one of two requests; splitting the sentence first was unreliable; a follow-up pass was not. Costs one extra model call per action turn.
+- 2026-12-26: Voice stays tap to talk (owner). The "Hey Zeno" wake word is parked, not designed out.
+| 2026-12-27 | "Dawn to dusk" palette (indigo, amber, violet-tinted neutrals) as tokens; default Tailwind colours switched off (§4.1) | Owner asked for one design system instead of black and white; matches the Home sky |
+| 2026-12-27 | The extra tool-calling pass is skipped for a short single request | It cost a second chat call on every simple voice command |
+| 2026-12-27 | Companion sessions with backend-built compact history; 10-minute idle timeout; spoken "undo that" handled without the model | Owner's choice; old reference handles make raw replay unsafe |
+| 2026-12-27 | Long speech is cut into clips at pauses in the browser and transcribed with Saaras; Dictate not wired | Fits the 30 s REST limit without a streaming relay; Dictate still needs a live check |
+| 2026-12-27 | Owner's palettes replace "dawn to dusk": blush pinks (light), navy and sand (dark); soft glass cards (§4.1) | Owner's choice |
+- 2026-12-27: Page banners are animated original scenery (§4.2) with a hand-picked weather; no weather service (would send the user's location out). Art colours live in `scenery.css`.
+- 2026-12-27: Live weather replaces the hand-picked one (owner). Open-Meteo through our backend, so it never sees a user's IP or exact position. Its free tier is non-commercial: a paid plan is needed before charging for Zeno.
+- 2026-12-27: Profile page owns name, nickname, password, export, delete and log out; Settings keeps theme, timezone and targets (owner).
+- 2026-12-27: Account deletion is a soft delete (owner). Data is kept and there is no restore screen yet.
+| 2026-12-27 | The model is offered tools by topic (Prism questions + what the session just changed), not by intent; `expense.update` and `water.remove` for corrections | 74 tools cost ~13k tokens a request and made the model ask instead of act |

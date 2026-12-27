@@ -1,0 +1,78 @@
+---
+description: Fixed tech stack, dependency log, commands and env vars (§5, §15)
+globs: **/package.json,**/pyproject.toml,.env.example,docker-compose.yml
+alwaysApply: false
+---
+
+## 5. Tech stack (fixed)
+
+### 5.1 Frontend: `frontend`
+- React + TypeScript (`strict`) + Vite (`react-ts`), alias `@/` → `src/`
+- **shadcn/ui** for all UI primitives (brings Tailwind CSS, Radix, `lucide-react`, `sonner`; charts via shadcn chart, which uses Recharts)
+- `react-router` for routing
+- State: React context + hooks only (no Redux/Zustand/TanStack Query)
+- ESLint (flat config, `typescript-eslint`, `react-hooks`, `react-refresh`) + Prettier
+- Vitest + React Testing Library
+- PWA: hand-written `public/manifest.webmanifest` + `public/sw.js`
+- Audio: `MediaRecorder` + Web Audio API · Real time: `EventSource` · Telemetry: `navigator.sendBeacon`
+
+### 5.2 Backend: `backend`
+- Python 3.12, **uv**
+- **FastAPI** + **Uvicorn**, pydantic v2, `pydantic-settings`, `python-multipart` (uploads)
+- **SQLAlchemy 2.x (async)** + **`aiomysql`** driver + **Alembic** (async env template), **MySQL 8**, `utf8mb4`
+- Sarvam: official SDK **`sarvamai`**; `httpx` only where the SDK doesn't cover a call
+- Passwords: stdlib `hashlib.scrypt`; session tokens: stdlib `secrets`
+- Ruff, mypy, pytest + `pytest-asyncio`
+- Local infra: Docker Compose (mysql, api, worker). DBeaver connects to MySQL for inspection only.
+
+### 5.3 Added dependencies log
+| Package | Where | Why |
+|---|---|---|
+| `cryptography` | backend | MySQL 8 default auth (`caching_sha2_password`); `aiomysql` can't log in without it |
+| `recharts` | frontend | Behind the shadcn chart component (§5.1) |
+| `cn` | frontend | shadcn's class-merge package, imported by generated `ui/` components |
+| `next-themes` | frontend | Light/dark switching (also used by the shadcn Sonner component) |
+| `@shadcn/react` | frontend | Scroll behaviour behind shadcn's `message-scroller` in the companion chat |
+| `tzdata` | backend | IANA timezone database for `zoneinfo`; Windows has none |
+| `aiosqlite` | backend (dev) | Tests run without a MySQL server; `TEST_DATABASE_URL` runs them on MySQL |
+
+## 15. Commands and environment
+
+```bash
+cp .env.example .env
+docker compose up -d mysql                       # localhost:3306, connect DBeaver here
+
+# backend (backend)
+uv sync
+uv run alembic upgrade head
+uv run python -m app.seed
+uv run python -m app.create_admin <email>    # prompts for the password
+uv run uvicorn app.main:app --reload --port 8000
+uv run python -m app.worker                      # separate terminal
+uv run alembic revision --autogenerate -m "describe change"
+uv run ruff check . && uv run ruff format . && uv run mypy app && uv run pytest
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2   # production
+
+# frontend (frontend); Vite proxies /api → http://localhost:8000
+npm install
+npm run dev | lint | typecheck | test | build
+npx shadcn@latest add <component>                # only way to add UI primitives
+
+./scripts/backup-mysql.sh                        # daily in production
+```
+
+| Env var | Default | Meaning |
+|---|---|---|
+| `SARVAM_API_KEY` | none | Required unless mock |
+| `SARVAM_MOCK` | `1` | `1` = offline fixtures |
+| `DATABASE_URL` | `mysql+aiomysql://app:app@localhost:3306/zeno` | App user |
+| `ADMIN_DATABASE_URL` | `mysql+aiomysql://app_admin_ro:…@localhost:3306/zeno` | Views-only user |
+| `SESSION_TTL_DAYS` | `30` | |
+| `LOGIN_MAX_ATTEMPTS` | `5` | Failed logins per email per 15 min before lockout |
+| `TELEMETRY_SALT` | none | HMAC salt for `actor_id` |
+| `INTENT_MIN_CONFIDENCE` | `0.6` | Below → clarify, don't act |
+| `WAKE_PHRASE` | `Hey Zeno` | Wake phrase (locked, D2) |
+| `WAKE_PHRASE_VARIANTS` | `hey zeno,hey xeno,hey zino,hey zenno,hey jeno` | Comma-separated fuzzy matches (tune from real transcripts) |
+| `VOICE_SECONDS_PER_DAY` | `600` | Quota |
+| `CORS_ORIGINS` | empty | Same-origin by default |
+| `VITE_API_BASE` | `/api/v1` | Frontend (`globals.ts`) |

@@ -4,7 +4,7 @@ import { useApi } from '@/shared/hooks/use-api'
 import { useDay } from '@/shared/hooks/use-day'
 import { errorMessage } from '@/shared/lib/error-message'
 import { strings } from '@/shared/lib/strings'
-import type { CompanionResponse } from '@/shared/types/api'
+import type { CompanionResponse, Transcription } from '@/shared/types/api'
 
 const IDLE_MS = 10 * 60_000 // the server's COMPANION_IDLE_MINUTES
 
@@ -32,9 +32,12 @@ export function useCompanion() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [mock, setMock] = useState(false)
+  const [pending, setPending] = useState<string | null>(null)
+  const [transcribing, setTranscribing] = useState(false)
   const session = useRef<{ id: string; lastAt: number }>({ id: crypto.randomUUID(), lastAt: 0 })
 
-  useEffect(() => {
+  /** Asked again each time the panel opens: the server's setting can change under an open tab. */
+  const checkMode = useCallback(() => {
     api<{ mock: boolean }>('/health')
       .then((health) => setMock(health.mock))
       .catch(() => {})
@@ -97,43 +100,75 @@ export function useCompanion() {
     [request],
   )
 
-  const turn = useCallback(
-    async (path: string, body: unknown) => {
-      const result = await request(path, body)
-      if (!result) return
-      const { response, current } = result
+  const show = useCallback(
+    (response: CompanionResponse, current: boolean) => {
       const { batch_id: batch, executed } = response
       if (batch && executed.length) toast.applied(executed.length, () => void undo(batch))
       if (!current) return // closed while we waited
       const tookBack = response.outcome === 'executed' && !executed.length // "undo that"
       setThread((old) => [...(tookBack ? markUndone(old) : old), { response, undone: false }])
     },
-    [request, undo],
+    [undo],
   )
 
-  const sendText = useCallback(
-    (text: string) =>
-      turn('/companion/text', {
+  const turn = useCallback(
+    async (text: string, id: string) => {
+      setPending(text) // shown at once: a reply can take a few seconds
+      const result = await request('/companion/text', {
         request_id: crypto.randomUUID(),
-        session_id: sessionId(),
+        session_id: id,
         text,
-      }),
-    [turn, sessionId],
+      })
+      setPending(null)
+      if (result) show(result.response, result.current)
+    },
+    [request, show],
   )
 
+  const sendText = useCallback((text: string) => turn(text, sessionId()), [turn, sessionId])
+
+  /** In two steps, so the words are on screen while Zeno works on them. */
   const sendAudio = useCallback(
-    (clips: Blob[], seconds: number) => {
+    async (clips: Blob[], seconds: number) => {
       const form = new FormData()
       form.append('request_id', crypto.randomUUID())
-      form.append('session_id', sessionId())
       form.append('seconds', seconds.toFixed(1))
       clips.forEach((clip, i) => form.append('audio', clip, `speech-${i}`))
-      return turn('/companion/voice', form)
+      const id = sessionId()
+      setBusy(true)
+      setTranscribing(true)
+      setError(null)
+      try {
+        const heard = await api<Transcription>('/companion/transcribe', {
+          method: 'POST',
+          body: form,
+        })
+        if (heard.reply) return show(heard.reply, session.current.id === id)
+        if (heard.transcript) await turn(heard.transcript, id)
+      } catch (caught) {
+        setError(errorMessage(caught))
+      } finally {
+        setTranscribing(false)
+        setBusy(false)
+      }
     },
-    [turn, sessionId],
+    [api, sessionId, show, turn],
   )
 
   const fail = useCallback(() => setError(strings.companion.micDenied), [])
 
-  return { thread, error, busy, mock, sendText, sendAudio, undo, end, fail }
+  return {
+    thread,
+    pending,
+    transcribing,
+    error,
+    busy,
+    mock,
+    checkMode,
+    sendText,
+    sendAudio,
+    undo,
+    end,
+    fail,
+  }
 }
