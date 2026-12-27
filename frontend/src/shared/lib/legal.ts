@@ -1,7 +1,7 @@
 /**
  * Terms and privacy text. Every statement describes what the code does today: when behaviour
  * changes, change it here in the same commit. TODO(owner): legal review, the operator's name and
- * a contact address before public launch (AGENTS.md G9).
+ * a contact address before public launch.
  */
 
 export interface LegalSection {

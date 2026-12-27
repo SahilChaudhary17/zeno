@@ -1,4 +1,4 @@
-"""Onboarding contract (AGENTS.md §7.2). Mirrored in frontend/src/shared/types/api.ts."""
+"""Onboarding contract. Mirrored in frontend/src/shared/types/api.ts."""
 
 from datetime import time
 from typing import Annotated, Self

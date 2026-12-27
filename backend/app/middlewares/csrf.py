@@ -1,4 +1,4 @@
-"""CSRF header check (AGENTS.md §3 G6).
+"""CSRF header check.
 
 A cross-site page can't add a custom header without a CORS preflight, which we don't allow.
 """

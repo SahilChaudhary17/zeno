@@ -1,4 +1,4 @@
-"""Counts each Sarvam call for quotas and cost (AGENTS.md §9). Never holds content."""
+"""Counts each Sarvam call for quotas and cost. Never holds content."""
 
 from contextvars import ContextVar
 from time import perf_counter

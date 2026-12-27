@@ -18,7 +18,7 @@ from app.services.tools.registry import TOOLS
 
 TZ = "Europe/London"
 TODAY = datetime.now(ZoneInfo(TZ)).date()
-SPEC = Path(__file__).parents[2] / ".cursor" / "rules" / "tool-calling.mdc"
+SPEC = Path(__file__).parents[1] / "TOOLS.md"
 
 
 async def onboard(client: AsyncClient) -> None:

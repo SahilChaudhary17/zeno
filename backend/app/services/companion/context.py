@@ -1,4 +1,4 @@
-"""The snapshot the model sees: today and tomorrow, with handles instead of ids (§8.3.3 step 5)."""
+"""The snapshot the model sees: today and tomorrow, with handles instead of ids."""
 
 from datetime import date, datetime, timedelta
 from typing import Any

@@ -1,4 +1,4 @@
-"""Model output contract (AGENTS.md §8.3.2) and companion requests."""
+"""Model output contract and companion requests."""
 
 from typing import Annotated, Any, Literal
 

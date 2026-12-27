@@ -18,13 +18,9 @@ class Settings(BaseSettings):
     sarvam_mock: bool = True
     database_url: str = "postgresql://zeno:zeno@localhost:5432/zeno"
     database_url_unpooled: str | None = None  # for migrations, past Neon's pooler
-    admin_database_url: str | None = None
     session_ttl_days: int = 30
     login_max_attempts: int = 5
-    telemetry_salt: str | None = None
     intent_min_confidence: float = 0.6
-    wake_phrase: str = "Hey Zeno"
-    wake_phrase_variants: str = "hey zeno,hey xeno,hey zino,hey zenno,hey jeno"
     voice_seconds_per_day: int = 600
     companion_calls_per_minute: int = 20
     companion_idle_minutes: int = 10

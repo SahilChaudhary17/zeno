@@ -1,4 +1,4 @@
-"""Companion sessions: one message, or a run of follow-ups (AGENTS.md §8.3.3 step 6)."""
+"""Companion sessions: one message, or a run of follow-ups."""
 
 import uuid
 from datetime import timedelta

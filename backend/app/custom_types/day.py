@@ -125,6 +125,6 @@ class DaySnapshot(BaseModel):
     mood: Mood | None
     gratitude: list[GratitudeOut]
     closed: bool
-    score: int  # 0-100, §7.3
+    score: int  # 0-100
     streak: StreakOut
     history: list[HistoryDay]  # the last 7 days and the rest of this week

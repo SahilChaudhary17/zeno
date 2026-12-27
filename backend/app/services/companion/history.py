@@ -1,4 +1,4 @@
-"""A compact record of the session so far, for the model (AGENTS.md §8.3.3 step 6).
+"""A compact record of the session so far, for the model.
 
 Built from what the backend did, never from model replies about actions. Old handles are
 renumbered every turn, so each item is given this turn's handle for the same row.

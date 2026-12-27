@@ -1,4 +1,4 @@
-/** Keeps every screen on the palette in `index.css` (AGENTS.md §4.1). */
+/** Keeps every screen on the palette in `index.css`. */
 const sources = import.meta.glob<string>('/src/**/*.{ts,tsx}', {
   query: '?raw',
   import: 'default',

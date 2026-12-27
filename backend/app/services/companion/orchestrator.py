@@ -1,4 +1,4 @@
-"""One companion turn (AGENTS.md §8.3.3): session, triage, context, model, executor."""
+"""One companion turn: session, triage, context, model, executor."""
 
 import re
 from typing import Any
