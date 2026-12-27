@@ -17,7 +17,7 @@ export interface LegalText {
 }
 
 export const privacy: LegalText = {
-  updated: '27 December 2026',
+  updated: '28 December 2026',
   intro:
     'Zeno is an early version of a voice planner. This page says what it keeps, what leaves it and how to remove your data.',
   sections: [
@@ -44,6 +44,7 @@ export const privacy: LegalText = {
     {
       heading: 'Other services, cookies and logs',
       points: [
+        'Zeno runs on Vercel and keeps its database with Neon, both in the United States (US East). Both process your data on Zeno’s behalf.',
         'If you allow location for the weather, Zeno’s server rounds it to about 11 km and sends that to Open-Meteo. Your location is not saved.',
         'One essential cookie keeps you signed in, for up to 30 days. Your light or dark theme choice is kept in your browser.',
         'No advertising and no third-party trackers. Zeno does not collect usage analytics at present.',
@@ -70,7 +71,7 @@ export const privacy: LegalText = {
       heading: 'Age and contact',
       points: [
         'Zeno is for people aged 16 and over.',
-        'The hosting region and a contact address will be published here before Zeno opens to the public.',
+        'A contact address will be published here before Zeno opens to the public.',
       ],
     },
   ],

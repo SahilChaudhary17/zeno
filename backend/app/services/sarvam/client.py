@@ -82,6 +82,11 @@ TOPIC_QUESTIONS = {
 class SarvamError(Exception):
     """A Sarvam call failed. The turn is abandoned; nothing is written."""
 
+    def __init__(self, message: str, cause: Exception | None = None) -> None:
+        super().__init__(message)
+        # Out of credits or over the account's rate limit: trying again at once won't help.
+        self.busy = getattr(cause, "status_code", None) in (402, 429)
+
 
 @dataclass(frozen=True)
 class Transcript:
@@ -119,7 +124,7 @@ async def transcribe(audio: bytes, mime: str, *, seconds: int = 0) -> Transcript
     except Exception as error:
         log.warning("stt failed: %s", type(error).__name__)
         usage.record("stt", STT_MODEL, "transcribe", 0, "seconds", since=since, status="error")
-        raise SarvamError("speech to text failed") from error
+        raise SarvamError("speech to text failed", error) from error
     usage.record("stt", STT_MODEL, "transcribe", seconds, "seconds", since=since)
     return Transcript(result.transcript, result.language_code)
 
@@ -148,7 +153,7 @@ async def triage(text: str) -> dict[str, float]:
     except Exception as error:
         log.warning("triage failed: %s", type(error).__name__)
         usage.record("triage", TRIAGE_MODEL, "intent", 0, "chars", since=since, status="error")
-        raise SarvamError("intent triage failed") from error
+        raise SarvamError("intent triage failed", error) from error
 
 
 def turn_json(calls: list[tuple[str, str]], follow_up: str | None = None) -> str:
@@ -243,7 +248,7 @@ async def _calls(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) ->
     except Exception as error:
         log.warning("chat failed: %s", type(error).__name__)
         usage.record("chat", CHAT_MODEL, "turn", 0, "tokens", since=since, status="error")
-        raise SarvamError("chat failed") from error
+        raise SarvamError("chat failed", error) from error
     spent = result.usage
     tokens = (spent.prompt_tokens or 0) + (spent.completion_tokens or 0) if spent else 0
     usage.record("chat", CHAT_MODEL, "turn", tokens, "tokens", since=since)

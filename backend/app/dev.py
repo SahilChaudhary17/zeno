@@ -11,7 +11,6 @@ def _run(*args: str) -> None:
 
 
 def main() -> None:
-    _run("app.init_db")
     _run("alembic", "upgrade", "head")
     _run("uvicorn", "app.main:app", "--reload", "--port", "8000")
 

@@ -40,6 +40,12 @@ class RateLimitedError(AppError):
     message = "That's a lot at once. Wait a minute and try again."
 
 
+class SignupsFullError(AppError):
+    status_code = 429
+    code = "signups_full"
+    message = "Zeno has taken all the new accounts it can today. Please try again tomorrow."
+
+
 class CsrfError(AppError):
     status_code = 403
     code = "csrf_failed"

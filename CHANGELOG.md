@@ -5,11 +5,16 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 ## [Unreleased]
 
 ### Added
+- Zeno can be hosted on Vercel, with the frontend and API on one domain (web+api)
+- Daily limits across all users on new accounts, companion requests and voice time, so a busy day can't use up the AI balance (F1, api+web+db)
 - Real Privacy Policy and Terms pages describing what Zeno actually does, including what is sent to Sarvam (web)
 - Dictate a journal entry straight into the Journal page (F1, web)
 - Deleted accounts are permanently erased after 90 days (F10, api)
 
 ### Changed
+- The database is now Postgres (Neon) instead of MySQL; existing local data is not carried over (db)
+- When the AI service is out of credit or over its limit, Zeno says it is busy (F1, api)
+- The privacy page names the hosting providers and region (web)
 - Recordings can run up to 10 minutes, and a journal entry can be far longer (F1, api+web+db)
 - No limits on amounts or quantities such as money, water, steps or pages; money can't be negative (F2, api+web)
 - The daily voice quota resets at midnight UTC (F1, api)
@@ -20,6 +25,7 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 - Companion calls are limited per minute, and voice time is measured by the server from the audio itself and reserved before transcribing; the browser no longer reports a duration (F1, web+api+db)
 
 ### Fixed
+- Several requests at once from one account no longer fail with a server error (F8, api)
 - A short journal note is added to the day's entry instead of replacing it (F2, web+api)
 - Undoing an earlier entry can no longer delete later steps, sleep, mood, journal, review or preference values (F2, api)
 - Undo takes back streak credit, and explains itself instead of failing when the item was made again (F2, F8, api)
