@@ -19,7 +19,14 @@ export default function PeoplePageView() {
   const name = (id: number | null) => data?.people.find((p) => p.id === id)?.name
 
   return (
-    <PageShell title={t.title} subtitle={t.subtitle} ready={!!data} error={error} onRetry={refresh}>
+    <PageShell
+      scene="people"
+      title={t.title}
+      subtitle={t.subtitle}
+      ready={!!data}
+      error={error}
+      onRetry={refresh}
+    >
       {() =>
         data && (
           <div className="grid items-start gap-4 lg:grid-cols-2">

@@ -1,0 +1,393 @@
+/*
+ * The animated banner art (AGENTS.md §4.1). The sky follows the time of day, not the app theme,
+ * so its colours live here rather than in index.css. Original artwork.
+ */
+.scenery {
+  --sky-1: #2c639b;
+  --sky-2: #5b97c9;
+  --sky-3: #cfe6ee;
+  --hill-1: #e9c46a;
+  --hill-2: #7fbf8e;
+  --hill-3: #3f8f8a;
+  --hill-4: #2f5f86;
+  --leaf-a: #c8566f;
+  --leaf-b: #3f8f6c;
+  --leaf-c: #e79a4b;
+  --wall: #fbf0dc;
+  --roof: #b4486a;
+  --window: #7ea6c4;
+  --wood: #7a5141;
+  --water: #5aa9c8;
+  --cloud: #ffffff;
+  --snow: #ffffff;
+  --rain: #d6e6ff;
+  --sun: #ffd166;
+  --sun-glow: #fff0b8;
+  --moon: #f4efdc;
+  --flame: #ff9f45;
+  --shade: #241130;
+  background: linear-gradient(var(--sky-1), var(--sky-2) 52%, var(--sky-3));
+}
+
+.scenery[data-phase='dawn'] {
+  --sky-1: #7a4478;
+  --sky-2: #c47396;
+  --sky-3: #f8c6ae;
+  --hill-1: #eeb98a;
+  --hill-2: #df8d8c;
+  --hill-3: #b9648a;
+  --hill-4: #6f4a86;
+  --leaf-a: #a8456e;
+  --leaf-b: #4b8d7c;
+  --leaf-c: #e3a24f;
+}
+
+.scenery[data-phase='dusk'] {
+  --sky-1: #4a2560;
+  --sky-2: #a8466f;
+  --sky-3: #f0a060;
+  --hill-1: #e58a62;
+  --hill-2: #c25a72;
+  --hill-3: #8c3f74;
+  --hill-4: #4b2d6e;
+  --leaf-a: #e26d72;
+  --leaf-b: #5a4a86;
+  --leaf-c: #f2b25c;
+  --window: #ffd989;
+  --sun: #ff9b54;
+  --sun-glow: #ffc38a;
+  --cloud: #f6d3da;
+}
+
+.scenery[data-phase='night'] {
+  --sky-1: #0f1636;
+  --sky-2: #222c62;
+  --sky-3: #46508f;
+  --hill-1: #48559c;
+  --hill-2: #386490;
+  --hill-3: #2c4a75;
+  --hill-4: #1c2752;
+  --leaf-a: #7a62b8;
+  --leaf-b: #2f8f8a;
+  --leaf-c: #5a72c8;
+  --wall: #c9c6e0;
+  --roof: #7a4a86;
+  --window: #ffdd8a;
+  --wood: #4d3a50;
+  --water: #35578f;
+  --cloud: #56609a;
+  --snow: #dfe4ff;
+}
+
+/* Weather dims the sky; the overlay sits under the land. */
+.scenery-veil {
+  background: transparent;
+}
+.scenery[data-weather='cloudy'] .scenery-veil {
+  background: #8b90a84d;
+}
+.scenery[data-weather='rain'] .scenery-veil {
+  background: #27324f80;
+}
+.scenery[data-weather='snow'] .scenery-veil {
+  background: #c9d2ea40;
+}
+.scenery[data-weather='snow'] .hill {
+  stroke: var(--snow);
+  stroke-width: 3;
+}
+.dark .scenery {
+  filter: brightness(0.9);
+}
+
+/* Keeps white text readable over the light parts of the sky. */
+.scenery-scrim {
+  background: linear-gradient(100deg, #1a0f2e73, #1a0f2e26 45%, transparent 70%);
+}
+
+/* Paper cut-out: every layer throws a soft shadow on the one behind it. */
+.hill {
+  filter: drop-shadow(0 -4px 5px #1a0f2e38);
+}
+.hill-1 {
+  fill: var(--hill-1);
+}
+.hill-2 {
+  fill: var(--hill-2);
+}
+.hill-3 {
+  fill: var(--hill-3);
+}
+.hill-4 {
+  fill: var(--hill-4);
+}
+.leaf-a {
+  fill: var(--leaf-a);
+}
+.leaf-b {
+  fill: var(--leaf-b);
+}
+.leaf-c {
+  fill: var(--leaf-c);
+}
+.wall {
+  fill: var(--wall);
+}
+.roof {
+  fill: var(--roof);
+}
+.win {
+  fill: var(--window);
+}
+.wood {
+  fill: var(--wood);
+}
+.water {
+  fill: var(--water);
+}
+.snowcap {
+  fill: var(--snow);
+}
+.flame {
+  fill: var(--flame);
+}
+.glow {
+  fill: var(--sun-glow);
+}
+.ink {
+  fill: none;
+  stroke: var(--wood);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.line {
+  fill: none;
+  stroke: var(--wall);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.shade {
+  fill: var(--shade);
+  opacity: 0.16;
+}
+.scenery-sun {
+  background: var(--sun);
+  box-shadow:
+    0 0 0 12px color-mix(in srgb, var(--sun-glow) 35%, transparent),
+    0 0 60px 26px color-mix(in srgb, var(--sun-glow) 45%, transparent);
+}
+.scenery-moon {
+  background: radial-gradient(circle at 35% 35%, var(--moon) 60%, #d6d0ba);
+  box-shadow: 0 0 40px 14px color-mix(in srgb, var(--moon) 25%, transparent);
+}
+.scenery-rays {
+  background: repeating-conic-gradient(
+    color-mix(in srgb, var(--sun-glow) 80%, transparent) 0 7deg,
+    transparent 7deg 30deg
+  );
+  mask: radial-gradient(circle, transparent 50%, #000 52% 68%, transparent 70%);
+  animation: scene-spin 40s linear infinite;
+}
+.scenery-cloud {
+  fill: var(--cloud);
+}
+.scenery-star {
+  background: #ffffff;
+  animation: scene-twinkle 3s ease-in-out infinite;
+}
+.scenery-drop {
+  width: 1.5px;
+  height: 14px;
+  background: linear-gradient(transparent, var(--rain));
+  rotate: 14deg;
+}
+.scenery-flake {
+  border-radius: 9999px;
+  background: var(--snow);
+  animation: scene-sway 3s ease-in-out infinite alternate;
+}
+
+/* Phones see only the middle of the scene, so pull the landmark in. */
+@media (width < 48rem) {
+  .landmark {
+    transform: translateX(-70px);
+  }
+}
+
+/* Movement */
+.sway,
+.bob,
+.spin,
+.flicker,
+.flutter {
+  transform-box: fill-box;
+}
+.sway {
+  transform-origin: bottom center;
+  animation: scene-tilt 4s ease-in-out infinite alternate;
+}
+.swing {
+  animation: scene-tilt 3s ease-in-out infinite alternate;
+}
+.bob {
+  transform-origin: center;
+  animation: scene-bob 4s ease-in-out infinite alternate;
+}
+.spin {
+  transform-origin: center;
+  animation: scene-spin 9s linear infinite;
+}
+.flicker {
+  transform-origin: bottom center;
+  animation: scene-flicker 0.7s ease-in-out infinite alternate;
+}
+.flutter {
+  transform-origin: center;
+  animation: scene-flutter 0.45s ease-in-out infinite alternate;
+}
+.puff {
+  fill: var(--wall);
+  animation: scene-puff 4.5s ease-out infinite;
+}
+.ripple {
+  animation: scene-ripple 3.5s ease-in-out infinite alternate;
+}
+.ride {
+  animation: scene-ride 24s linear infinite;
+}
+.drift {
+  animation: scene-drift linear infinite;
+}
+.fall {
+  animation: scene-fall linear infinite;
+}
+.fly {
+  animation: scene-fly 38s linear infinite;
+}
+.float {
+  animation: scene-float 7s ease-in-out infinite alternate;
+}
+
+@keyframes scene-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes scene-tilt {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(4deg);
+  }
+}
+@keyframes scene-bob {
+  from {
+    transform: translateY(-3px) rotate(-2deg);
+  }
+  to {
+    transform: translateY(3px) rotate(2deg);
+  }
+}
+@keyframes scene-float {
+  from {
+    transform: translateY(-10px);
+  }
+  to {
+    transform: translateY(10px);
+  }
+}
+@keyframes scene-flicker {
+  from {
+    transform: scale(1, 0.85);
+  }
+  to {
+    transform: scale(0.9, 1.15);
+  }
+}
+@keyframes scene-flutter {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.4);
+  }
+}
+@keyframes scene-puff {
+  from {
+    transform: translate(0, 0) scale(0.6);
+    opacity: 0.85;
+  }
+  to {
+    transform: translate(26px, -48px) scale(1.8);
+    opacity: 0;
+  }
+}
+@keyframes scene-ripple {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(14px);
+  }
+}
+@keyframes scene-ride {
+  from {
+    transform: translateX(-190px);
+  }
+  to {
+    transform: translateX(190px);
+  }
+}
+@keyframes scene-drift {
+  from {
+    transform: translateX(-20%);
+  }
+  to {
+    transform: translateX(105%);
+  }
+}
+@keyframes scene-fly {
+  from {
+    transform: translate(-5%, 0);
+  }
+  50% {
+    transform: translate(50%, -18px);
+  }
+  to {
+    transform: translate(105%, 6px);
+  }
+}
+@keyframes scene-fall {
+  from {
+    transform: translateY(-8%);
+  }
+  to {
+    transform: translateY(108%);
+  }
+}
+@keyframes scene-sway {
+  from {
+    translate: -7px 0;
+  }
+  to {
+    translate: 7px 0;
+  }
+}
+@keyframes scene-twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scenery *,
+  .scenery {
+    animation: none !important;
+  }
+  /* Stopped rain and snow would pile up on the top edge. */
+  .scenery .fall {
+    display: none;
+  }
+}

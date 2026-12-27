@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.custom_types.account import SettingsUpdate
@@ -22,7 +22,7 @@ _CLEARABLE = ("daily_budget_minor", "monthly_budget_minor", "books_per_year")
 def _content_tables() -> list[type[Any]]:
     """Every user-owned content table, children before parents."""
     by_table = {m.class_.__tablename__: m.class_ for m in Base.registry.mappers}
-    skip = {"users", "sessions", "login_attempts", "settings"}
+    skip = {"users", "sessions", "login_attempts", "settings", "sarvam_usage"}
     return [
         by_table[t.name]
         for t in reversed(Base.metadata.sorted_tables)
@@ -80,6 +80,9 @@ async def delete_account(db: AsyncSession, user: User, password: str) -> None:
         raise WrongPasswordError
     for model in _content_tables():
         await db.execute(delete(model).where(model.user_id == user.id))
+    await db.execute(
+        update(models.SarvamUsage).where(models.SarvamUsage.user_id == user.id).values(user_id=None)
+    )
     await auth_queries.delete_login_attempts(db, user.email)
     await db.execute(delete(models.UserSettings).where(models.UserSettings.user_id == user.id))
     await db.execute(delete(models.UserSession).where(models.UserSession.user_id == user.id))

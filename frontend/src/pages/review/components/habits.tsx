@@ -28,7 +28,7 @@ export function Habits({ data, locale }: HabitsProps) {
                 role="img"
                 title={label}
                 aria-label={label}
-                className={cn('size-5 rounded', done ? 'bg-primary' : 'bg-muted')}
+                className={cn('size-5 rounded', done ? 'bg-primary-ink' : 'bg-muted')}
               />
             )
           })}

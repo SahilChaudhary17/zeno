@@ -24,6 +24,7 @@ export default function GoalsPageView() {
 
   return (
     <PageShell
+      scene="goals"
       title={t.title}
       subtitle={t.subtitle}
       ready={!!data}

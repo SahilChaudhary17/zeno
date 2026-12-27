@@ -37,7 +37,9 @@ def triage(text: str) -> dict[str, float]:
         scores["question"] = 0.95
         return scores
     if re.search(
-        r"\b(move|moved|push|add|remind|schedule|buy|delete|remove|cancel|late|plan)\b", t
+        r"\b(move|moved|push|add|remind|schedule|block|buy|need to|"
+        r"delete|remove|cancel|late|plan)\b",
+        t,
     ):
         scores["plan"] = 0.92
     if re.search(
@@ -127,12 +129,22 @@ def _planner(c: str, snap: dict[str, Any], iso: str) -> dict[str, Any] | str | N
 def _parse(clause: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
     """A call, a clarifying question, or None when the clause isn't understood."""
     c = clause.lower()
-    c = re.sub(r"^(hey zeno|and|also|i)\b[ ,]*", "", c).strip()
     today = date.fromisoformat(snap["today"])
     day = today + timedelta(days=1) if "tomorrow" in c else today
+    c = re.sub(r"^(?:(?:hey zeno|and|also|then|so|today|tomorrow|i)\b[ ,]*)+", "", c).strip()
     iso = day.isoformat()
     if found := _planner(c, snap, iso):
         return found
+    clock = r"(\d{1,2})(?::(\d\d))?\s*(am|pm)?"
+    if m := re.match(rf"(?:block|schedule) {clock} (?:to|-|till|until) {clock}(?: for (.+))?", c):
+        return _call(
+            "block.create",
+            title=(m[7] or "Focus").capitalize(),
+            date=iso,
+            start=_clock(m[1], m[2], m[3] or m[6]),
+            end=_clock(m[4], m[5], m[6]),
+            kind="focus",
+        )
 
     if m := re.search(rf"{_NUM}\s+(?:glass|glasses|cup|cups)\s+(?:of\s+)?water", c):
         return _call("water.add", glasses=_num(m[1]))
@@ -208,9 +220,9 @@ def _parse(clause: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
         end = f"{min(int(start[:2]) + 1, 23):02d}:{start[3:]}"
         title = m[1].replace("tomorrow", "").strip().capitalize()
         return _call("block.create", title=title, date=iso, start=start, end=end, kind="event")
-    if m := re.match(
-        r"(?:remind me to|add task|add a task to|todo|i need to)\s+(.+)", c
-    ) or re.match(r"((?:buy|call|email|send|pay|book)\s+.+)", c):
+    if m := re.match(r"(?:remind me to|add task|add a task to|todo|need to)\s+(.+)", c) or re.match(
+        r"((?:buy|call|email|send|pay|book)\s+.+)", c
+    ):
         title = re.sub(r"\s*\b(tomorrow|today)\b", "", m[1]).strip()
         return _call("task.create", title=title.capitalize(), date=iso)
     return None
@@ -227,20 +239,47 @@ def _answer(snap: dict[str, Any]) -> str:
     return " ".join(parts) or "Nothing left on your list today."
 
 
+def _follow_up(
+    text: str, history: list[dict[str, Any]], snap: dict[str, Any]
+) -> dict[str, Any] | None:
+    """ "make it 8" about the block this conversation last touched."""
+    m = re.match(
+        r"(?:actually )?(?:make|move) (?:it|that) (?:to )?(\d{1,2})(?::(\d\d))?\s*(am|pm)?", text
+    )
+    if not m:
+        return None
+    blocks = {b["ref"]: b for b in snap["blocks"]}
+    for entry in reversed(history):
+        for item in reversed(entry.get("done", [])):
+            ref = item.get("ref")
+            if isinstance(ref, str) and ref in blocks:
+                # A bare hour stays in the same half of the day as the block.
+                ampm = m[3] or ("pm" if blocks[ref]["start"] >= "12" else None)
+                return _call("block.update", block_ref=ref, start=_clock(m[1], m[2], ampm))
+    return None
+
+
 def complete(user_json: str) -> str:
     data = json.loads(user_json)
     snap, text = data["snapshot"], data["utterance"]
     if triage(text)["question"] > 0.5:
         return json.dumps({"type": "answer", "answer": _answer(snap)[:400]})
-    calls, questions = [], []
+    calls: list[dict[str, Any]] = []
+    questions: list[str] = []
+    if found := _follow_up(text.lower(), data.get("history", []), snap):
+        return json.dumps({"type": "tool_calls", "tool_calls": [found]})
     for clause in _clauses(text):
+        if re.search(r"\b(top priority|most important)\b", clause, re.I):
+            if calls and calls[-1]["tool"] == "task.create":
+                calls[-1]["args"]["top_three"] = True
+                continue
         result = _parse(clause, snap)
         if isinstance(result, str):
             questions.append(result)
         elif result:
             calls.append(result)
     if calls:
-        return json.dumps({"type": "tool_calls", "tool_calls": calls[:8]})
+        return json.dumps({"type": "tool_calls", "tool_calls": calls[:40]})
     if questions:
         return json.dumps({"type": "clarify", "question": questions[0][:200]})
     return json.dumps({"type": "unsupported"})

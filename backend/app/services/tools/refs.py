@@ -62,5 +62,9 @@ class RefMap:
             self.ids[handle] = row_id
         return handle
 
+    def lookup(self, prefix: str, row_id: int) -> str | None:
+        """The handle this turn already gave a row, if it is in the snapshot."""
+        return self._handles.get((prefix, row_id))
+
     def as_json(self) -> dict[str, Any]:
         return dict(self.ids)

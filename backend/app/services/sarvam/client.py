@@ -5,11 +5,13 @@ import logging
 import re
 from dataclasses import dataclass
 from functools import lru_cache
+from time import perf_counter
 from typing import Any
 
 from sarvamai import AsyncSarvamAI
 
 from app.configs.settings import get_settings
+from app.services.sarvam import usage
 from app.services.sarvam.mock import model as mock
 
 log = logging.getLogger("zeno.sarvam")
@@ -23,6 +25,8 @@ NAME_DOT = "__"
 REPLIES = ("clarify", "answer", "unsupported")
 # The model often makes one call for a sentence that asks for two things, so it is asked again.
 MAX_PASSES = 3
+LONG_PASSES = 6  # a brain dump
+LONG_WORDS = 40
 _ANYTHING_ELSE = (
     "Done. Compare with the message: if another request in it has no call yet, call that "
     "function now. If all are covered, reply without a call."
@@ -69,9 +73,11 @@ def _client() -> AsyncSarvamAI:
     return AsyncSarvamAI(api_subscription_key=key)
 
 
-async def transcribe(audio: bytes, mime: str) -> Transcript:
+async def transcribe(audio: bytes, mime: str, *, seconds: int = 0) -> Transcript:
     if is_mock():
+        usage.record("stt", STT_MODEL, "transcribe", seconds, "seconds", status="mock")
         return Transcript(mock.TRANSCRIPT, "en-IN")
+    since = perf_counter()
     try:
         result = await _client().speech_to_text.transcribe(
             file=("speech", audio, mime),
@@ -84,14 +90,18 @@ async def transcribe(audio: bytes, mime: str) -> Transcript:
         raise
     except Exception as error:
         log.warning("stt failed: %s", type(error).__name__)
+        usage.record("stt", STT_MODEL, "transcribe", 0, "seconds", since=since, status="error")
         raise SarvamError("speech to text failed") from error
+    usage.record("stt", STT_MODEL, "transcribe", seconds, "seconds", since=since)
     return Transcript(result.transcript, result.language_code)
 
 
 async def triage(text: str) -> dict[str, float]:
     """Probability for each intent. Independent questions, so one sentence can plan and log."""
     if is_mock():
+        usage.record("triage", TRIAGE_MODEL, "intent", len(text), "chars", status="mock")
         return mock.triage(text)
+    since = perf_counter()
     try:
         result = await _client().decisions.create(
             model=TRIAGE_MODEL,
@@ -99,11 +109,13 @@ async def triage(text: str) -> dict[str, float]:
             questions={k: {"type": "noul", "instructions": q} for k, q in INTENT_QUESTIONS.items()},
             request_options=_OPTIONS,
         )
+        usage.record("triage", TRIAGE_MODEL, "intent", len(text), "chars", since=since)
         return {key: float(result.answers[key].noul) for key in INTENT_QUESTIONS}
     except SarvamError:
         raise
     except Exception as error:
         log.warning("triage failed: %s", type(error).__name__)
+        usage.record("triage", TRIAGE_MODEL, "intent", 0, "chars", since=since, status="error")
         raise SarvamError("intent triage failed") from error
 
 
@@ -132,13 +144,14 @@ def turn_json(calls: list[tuple[str, str]]) -> str:
 async def _calls(
     messages: list[dict[str, Any]], tools: list[dict[str, Any]], choice: str
 ) -> list[Any]:
+    since = perf_counter()
     try:
         result = await _client().chat.completions_v2(
             model=CHAT_MODEL,
             messages=messages,
             reasoning_effort="low",
             temperature=0,
-            max_tokens=2048,
+            max_tokens=4096,
             tools=tools,
             tool_choice=choice,
             parallel_tool_calls=True,
@@ -148,9 +161,11 @@ async def _calls(
         raise
     except Exception as error:
         log.warning("chat failed: %s", type(error).__name__)
+        usage.record("chat", CHAT_MODEL, "turn", 0, "tokens", since=since, status="error")
         raise SarvamError("chat failed") from error
-    if usage := result.usage:
-        log.info("chat tokens in=%s out=%s", usage.prompt_tokens, usage.completion_tokens)
+    spent = result.usage
+    tokens = (spent.prompt_tokens or 0) + (spent.completion_tokens or 0) if spent else 0
+    usage.record("chat", CHAT_MODEL, "turn", tokens, "tokens", since=since)
     return result.choices[0].message.tool_calls or []
 
 
@@ -173,14 +188,22 @@ def is_one_request(text: str) -> bool:
     return short and text.isascii() and not _JOINERS.search(text.strip())
 
 
+def passes_for(text: str) -> int:
+    """How many chat requests a message may need."""
+    if is_one_request(text):
+        return 1
+    return LONG_PASSES if len(text.split()) > LONG_WORDS else MAX_PASSES
+
+
 async def complete(
-    system: str, user: str, tools: list[dict[str, Any]], *, one_request: bool = False
+    system: str, user: str, tools: list[dict[str, Any]], *, passes: int = MAX_PASSES
 ) -> str:
     """One turn from the chat model as `ModelTurn` JSON. `user` is the JSON turn context.
 
-    `one_request` skips the extra passes, so a simple command costs one chat request.
+    With one pass, a simple command costs one chat request.
     """
     if is_mock():
+        usage.record("chat", CHAT_MODEL, "turn", 0, "tokens", status="mock")
         return mock.complete(user)
     messages: list[dict[str, Any]] = [
         {"role": "system", "content": system},
@@ -189,7 +212,7 @@ async def complete(
     calls = await _calls(messages, tools, "required")
     found = [(c.function.name, c.function.arguments) for c in calls]
     seen = {_key(*call) for call in found}
-    for _ in range(0 if one_request else MAX_PASSES - 1):
+    for _ in range(passes - 1):
         if not calls or any(c.function.name in REPLIES for c in calls):
             break
         messages.append(

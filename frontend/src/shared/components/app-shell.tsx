@@ -2,6 +2,7 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardCheck,
+  Ellipsis,
   HeartPulse,
   History,
   House,
@@ -21,7 +22,7 @@ import {
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import {
   ActivityDrawer,
   CommandPaletteDialog,
@@ -41,6 +42,7 @@ import { DayProvider } from '@/shared/contexts/day-context'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { useDay } from '@/shared/hooks/use-day'
 import { useNow } from '@/shared/hooks/use-now'
+import { useWindowHeight } from '@/shared/hooks/use-window-height'
 import { errorMessage } from '@/shared/lib/error-message'
 import { todayIn } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
@@ -60,6 +62,10 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/settings', label: strings.nav.settings, icon: Settings },
 ]
 const TABS = 4 // the rest go under "More" on small screens
+const SIDEBAR_FIXED = 264
+const SIDEBAR_SLOT = 40
+const SIDE_LINK =
+  'flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground'
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
@@ -76,57 +82,16 @@ function ThemeToggle() {
   )
 }
 
-function DayScoreRing() {
-  const { day } = useDay()
-  const score = day?.score ?? null
-  const radius = 15
-  const circumference = 2 * Math.PI * radius
-  const dash = score === null ? 0 : (Math.min(Math.max(score, 0), 100) / 100) * circumference
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          aria-label={score === null ? strings.nav.dayScore : `${strings.nav.dayScore}: ${score}`}
-          className="relative flex size-9 items-center justify-center"
-        >
-          <svg viewBox="0 0 36 36" className="size-9 -rotate-90" aria-hidden="true">
-            <circle
-              cx="18"
-              cy="18"
-              r={radius}
-              fill="none"
-              strokeWidth="3"
-              className="stroke-muted"
-            />
-            {score !== null && (
-              <circle
-                cx="18"
-                cy="18"
-                r={radius}
-                fill="none"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeDasharray={`${dash} ${circumference}`}
-                className="stroke-primary transition-all duration-300"
-              />
-            )}
-          </svg>
-          <span className="absolute text-[10px] font-semibold tabular-nums">
-            {score === null ? '–' : score}
-          </span>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent side="right">
-        {score === null ? strings.nav.dayScore : `${strings.nav.dayScore}: ${score}/100`}
-      </TooltipContent>
-    </Tooltip>
-  )
-}
-
+/** The account button, ringed by today's score. */
 function AccountMenu() {
   const { user, logout, logoutAll } = useAuth()
+  const { day } = useDay()
   const [error, setError] = useState<string | null>(null)
+  const score = day?.score ?? null
+  const radius = 17
+  const circumference = 2 * Math.PI * radius
+  const dash = score === null ? 0 : (Math.min(Math.max(score, 0), 100) / 100) * circumference
+  const label = score === null ? strings.nav.dayScore : `${strings.nav.dayScore}: ${score}/100`
 
   function run(action: () => Promise<void>) {
     setError(null)
@@ -136,13 +101,48 @@ function AccountMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={strings.nav.account}>
-            <UserRound />
-          </Button>
+        <DropdownMenuTrigger
+          aria-label={`${strings.nav.account}. ${label}`}
+          title={label}
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
+            <circle
+              cx="20"
+              cy="20"
+              r={radius}
+              fill="none"
+              strokeWidth="3"
+              className="stroke-primary-ink/25"
+            />
+            {dash > 0 && (
+              <circle
+                cx="20"
+                cy="20"
+                r={radius}
+                fill="none"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={`${dash} ${circumference}`}
+                className="stroke-primary-ink transition-all duration-300"
+              />
+            )}
+          </svg>
+          <UserRound className="size-4" />
+          {score !== null && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -bottom-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 font-semibold text-primary-foreground tabular-nums"
+            >
+              {score}
+            </span>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end">
-          <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
+          <DropdownMenuLabel>
+            {user?.email}
+            <span className="block text-xs font-normal text-muted-foreground">{label}</span>
+          </DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => run(logout)}>{strings.nav.logout}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(logoutAll)}>
             {strings.nav.logoutAll}
@@ -153,6 +153,53 @@ function AccountMenu() {
         <p role="alert" className="max-w-14 text-center text-xs text-destructive">
           {error}
         </p>
+      )}
+    </>
+  )
+}
+
+/** How many pages fit in the sidebar; the last slot becomes "More" when they don't all fit. */
+function SideLinks() {
+  const height = useWindowHeight()
+  const { pathname } = useLocation()
+  // The sidebar's margins, padding and fixed buttons take SIDEBAR_FIXED px.
+  const slots = Math.floor((height - SIDEBAR_FIXED) / SIDEBAR_SLOT)
+  const shown = slots >= NAV.length ? NAV.length : Math.max(slots - 1, 1)
+  const rest = NAV.slice(shown)
+
+  return (
+    <>
+      {NAV.slice(0, shown).map(({ to, label, icon: Icon }) => (
+        <Tooltip key={to}>
+          <TooltipTrigger asChild>
+            <NavLink to={to} end aria-label={label} className={cn(SIDE_LINK)}>
+              <Icon className="size-4" />
+            </NavLink>
+          </TooltipTrigger>
+          <TooltipContent side="right">{label}</TooltipContent>
+        </Tooltip>
+      ))}
+      {rest.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={strings.nav.more}
+            title={strings.nav.more}
+            aria-current={rest.some((item) => item.to === pathname) ? 'page' : undefined}
+            className={cn(SIDE_LINK)}
+          >
+            <Ellipsis className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start">
+            {rest.map(({ to, label, icon: Icon }) => (
+              <DropdownMenuItem key={to} asChild>
+                <NavLink to={to}>
+                  <Icon />
+                  {label}
+                </NavLink>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
     </>
   )
@@ -178,7 +225,7 @@ function ShellInner() {
     <div className="min-h-svh md:pl-20">
       <nav
         aria-label={strings.nav.main}
-        className="fixed inset-y-3 left-3 z-20 hidden w-14 flex-col items-center gap-1 overflow-y-auto rounded-2xl border bg-card py-3 md:flex"
+        className="fixed inset-y-3 left-3 z-20 hidden w-14 flex-col items-center gap-1 rounded-2xl border bg-card py-3 md:flex"
       >
         <Tooltip>
           <TooltipTrigger asChild>
@@ -206,21 +253,7 @@ function ShellInner() {
           </TooltipTrigger>
           <TooltipContent side="right">{strings.nav.search} (Ctrl+K)</TooltipContent>
         </Tooltip>
-        {NAV.map(({ to, label, icon: Icon }) => (
-          <Tooltip key={to}>
-            <TooltipTrigger asChild>
-              <NavLink
-                to={to}
-                end
-                aria-label={label}
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
-              >
-                <Icon className="size-4" />
-              </NavLink>
-            </TooltipTrigger>
-            <TooltipContent side="right">{label}</TooltipContent>
-          </Tooltip>
-        ))}
+        <SideLinks />
         <div className="mt-auto flex flex-col items-center gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
@@ -237,7 +270,6 @@ function ShellInner() {
           </Tooltip>
           <ThemeToggle />
           <AccountMenu />
-          <DayScoreRing />
         </div>
       </nav>
 

@@ -80,18 +80,12 @@ export function Itinerary({ trip }: ItineraryProps) {
           fill="none"
           strokeWidth="6"
           strokeDasharray="14 10"
-          className="stroke-primary"
+          className="stroke-primary-ink"
         />
         {stops.map((s, i) => (
           <g key={s.id}>
-            <circle cx={s.x} cy={s.y} r="26" className="fill-primary" />
-            <text
-              x={s.x}
-              y={s.y + 10}
-              textAnchor="middle"
-              fontSize="28"
-              className="fill-primary-foreground"
-            >
+            <circle cx={s.x} cy={s.y} r="26" className="fill-primary-ink" />
+            <text x={s.x} y={s.y + 10} textAnchor="middle" fontSize="28" className="fill-card">
               {i + 1}
             </text>
           </g>

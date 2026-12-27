@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime, time
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.orm.base import Base
@@ -496,13 +496,29 @@ class Stop(_Owned, Base):
 # Agent audit (user-private).
 
 
+class CompanionSession(_Owned, Base):
+    """A run of related companion messages. Holds no message text."""
+
+    __tablename__ = "companion_sessions"
+    __table_args__ = (Index("ix_companion_sessions_user_id_public_id", "user_id", "public_id"),)
+
+    public_id: Mapped[str] = mapped_column(String(36))  # made by the browser
+    started_at: Mapped[datetime] = mapped_column(default=utcnow)
+    last_turn_at: Mapped[datetime] = mapped_column(default=utcnow)
+    ended_at: Mapped[datetime | None]
+    end_reason: Mapped[str | None] = mapped_column(String(10))  # closed|idle|limit|logout
+
+
 class CompanionTurn(_Owned, Base):
     __tablename__ = "companion_turns"
     __table_args__ = (UniqueConstraint("user_id", "request_id", name="uq_companion_turns_request"),)
 
     request_id: Mapped[str] = mapped_column(String(36))
     source: Mapped[str] = mapped_column(String(10))
-    transcript: Mapped[str | None] = mapped_column(String(2000))
+    session_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("companion_sessions.id", ondelete="CASCADE"), index=True
+    )  # None for button (UI) writes
+    transcript: Mapped[str | None] = mapped_column(Text)
     intent: Mapped[str | None] = mapped_column(String(12))
     confidence: Mapped[float | None]
     prompt_version: Mapped[str | None] = mapped_column(String(20))
@@ -529,6 +545,31 @@ class ToolExecution(_Owned, Base):
     summary: Mapped[str | None] = mapped_column(String(200))
     rejection_code: Mapped[str | None] = mapped_column(String(40))
     inverse_json: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+# Ops.
+
+
+class SarvamUsage(Base):
+    """One row per Sarvam call. Counts only; anonymised, not deleted, with the account."""
+
+    __tablename__ = "sarvam_usage"
+    __table_args__ = (Index("ix_sarvam_usage_user_id_created_at", "user_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    product: Mapped[str] = mapped_column(String(10))  # stt|triage|chat
+    model: Mapped[str] = mapped_column(String(40))
+    operation: Mapped[str] = mapped_column(String(20))
+    units: Mapped[int]
+    unit_type: Mapped[str] = mapped_column(String(10))  # seconds|chars|tokens
+    latency_ms: Mapped[int]
+    status: Mapped[str] = mapped_column(String(10))  # ok|error|mock
+    est_cost_minor: Mapped[int | None]
+    currency: Mapped[str | None] = mapped_column(String(3))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

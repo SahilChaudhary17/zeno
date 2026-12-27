@@ -30,6 +30,7 @@ export default function LifestylePageView() {
 
   return (
     <PageShell
+      scene="lifestyle"
       title={t.title}
       subtitle={t.subtitle}
       ready={!!data}

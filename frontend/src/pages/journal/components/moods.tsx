@@ -41,7 +41,7 @@ export function Moods({ data, locale }: MoodsProps) {
         <polyline
           points={points.join(' ')}
           fill="none"
-          className="stroke-primary"
+          className="stroke-primary-ink"
           strokeWidth="2"
         />
         {points.map((p) => (
@@ -50,7 +50,7 @@ export function Moods({ data, locale }: MoodsProps) {
             cx={p.split(',')[0]}
             cy={p.split(',')[1]}
             r="3"
-            className="fill-primary"
+            className="fill-primary-ink"
           />
         ))}
       </svg>

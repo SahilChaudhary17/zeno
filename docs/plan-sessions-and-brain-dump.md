@@ -1,6 +1,6 @@
 # Plan: companion sessions and the rest of F1
 
-Status: **proposed, waiting for the owner's approval**. Nothing here is built. Written 2026-12-27.
+Status: **approved and built** 2026-12-27, except B7 and Dictate, which need the real key. Changes from the owner: idle timeout **10 minutes**; spoken **"undo that"** is included; no past-conversations screen.
 
 ## Part A: conversation sessions
 
@@ -33,7 +33,7 @@ The name is `companion_sessions` because `sessions` is already the login table.
 | Follow-up | Same UUID. |
 | Popup closed with X | `POST /companion/sessions/{id}/end`; the next message starts a new session. |
 | Tab closed or reloaded | The same call with `fetch(..., {keepalive: true})`. Best effort. |
-| 15 minutes without a message | Treated as ended when the next message arrives. No background worker needed. |
+| 10 minutes without a message | Treated as ended when the next message arrives. No background worker needed. |
 | 30 turns | Ends, and a new one starts. |
 | Logout | Ends open sessions. |
 
@@ -95,7 +95,7 @@ If time runs short before Dec 30, cut B6 first, then Space and long-press from B
 ## Choices for the owner
 | Choice | Proposed |
 |---|---|
-| Idle timeout | 15 minutes |
+| Idle timeout | 10 minutes (decided) |
 | History given to the model | Compact, last 6 turns |
-| "Actually, make that 3 glasses" | Zeno asks you to Undo and say it again. A spoken "undo that" would be a new tool; not in this plan |
+| "Actually, make that 3 glasses" | Zeno asks you to say "undo that" and give the right amount. "Undo that" is matched by the backend, with no AI call |
 | Past conversations screen | Not in this plan |

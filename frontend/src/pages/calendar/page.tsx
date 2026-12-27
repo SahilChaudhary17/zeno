@@ -42,6 +42,7 @@ export default function CalendarPageView() {
 
   return (
     <PageShell
+      scene="calendar"
       title={t.title}
       subtitle={t.subtitle}
       ready={!!data}

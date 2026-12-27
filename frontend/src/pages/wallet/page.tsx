@@ -16,7 +16,14 @@ export default function WalletPageView() {
   const locale = user?.locale ?? 'en-US'
 
   return (
-    <PageShell title={t.title} subtitle={t.subtitle} ready={!!data} error={error} onRetry={refresh}>
+    <PageShell
+      scene="wallet"
+      title={t.title}
+      subtitle={t.subtitle}
+      ready={!!data}
+      error={error}
+      onRetry={refresh}
+    >
       {() =>
         data && (
           <div className="grid gap-4 lg:grid-cols-2">

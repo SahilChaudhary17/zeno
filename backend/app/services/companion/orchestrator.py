@@ -1,6 +1,6 @@
-"""One companion turn (AGENTS.md §8.3.3): triage, context, model, executor."""
+"""One companion turn (AGENTS.md §8.3.3): session, triage, context, model, executor."""
 
-from datetime import timedelta
+import re
 from typing import Any
 
 from pydantic import ValidationError
@@ -16,15 +16,21 @@ from app.custom_types.companion import (
     model_turn,
 )
 from app.custom_types.tools import CompanionResponse, Outcome, TurnMeta
-from app.orm.models import CompanionTurn, User
-from app.services.companion import context, prompt_builder
+from app.orm.models import CompanionTurn, ToolExecution, User
+from app.services.companion import context, history, prompt_builder, sessions
 from app.services.sarvam import client as sarvam
 from app.services.tools import executor
-from app.services.tools.context import now_utc
 from app.services.tools.registry import TOOLS
 
 ALSO_ALLOW = 0.5  # a second intent in the same sentence unlocks its tools too
-FOLLOW_UP = timedelta(minutes=2)
+MAX_TEXT = 4000
+# A direct command from the user, so no model is asked.
+UNDO = re.compile(
+    r"^(hey zeno[ ,]+)?(please[ ,]+)?"
+    r"(undo|revert|scratch)( that| it| this| the last( one| thing| change)?)?"
+    r"( please)?[ .!]*$",
+    re.IGNORECASE,
+)
 
 UNSUPPORTED = (
     "I can help with your plan, habits, health, reading, money and notes. I can't do that yet."
@@ -33,6 +39,8 @@ CHITCHAT = "Hi! Tell me what to plan, log or note."
 UNSURE = "Do you want to plan, log or note something?"
 NOT_UNDERSTOOD = "Sorry, I didn't catch that. Could you say it another way?"
 UNAVAILABLE = "I couldn't reach the AI service. Nothing was changed."
+TOO_LONG = "That was too long to take in one go. Nothing was changed. Try it in two parts."
+NOTHING_TO_UNDO = "There's nothing to undo in this conversation. Older changes are under Activity."
 
 
 def _plain(text: str) -> str:
@@ -40,26 +48,13 @@ def _plain(text: str) -> str:
     return " ".join(text.translate(str.maketrans("", "", "<>*_`#")).split())
 
 
-async def _previous(db: AsyncSession, user: User) -> CompanionTurn | None:
-    """The last turn, if it asked a question moments ago."""
-    turn = await db.scalar(
-        select(CompanionTurn)
-        .where(CompanionTurn.user_id == user.id, CompanionTurn.source == "llm")
-        .order_by(CompanionTurn.id.desc())
-        .limit(1)
-    )
-    if turn and turn.outcome == "clarify" and now_utc() - turn.created_at < FOLLOW_UP:
-        return turn
-    return None
-
-
 async def _ask_model(
-    system: str, user_message: str, tools: list[dict[str, Any]], *, one_request: bool
+    system: str, user_message: str, tools: list[dict[str, Any]], *, passes: int
 ) -> ModelTurn | None:
     """One retry with the validation error appended, then give up (no tool runs)."""
     message = user_message
     for _ in range(2):
-        raw = await sarvam.complete(system, message, tools, one_request=one_request)
+        raw = await sarvam.complete(system, message, tools, passes=passes)
         try:
             return model_turn.validate_json(raw)
         except ValidationError as error:
@@ -68,12 +63,34 @@ async def _ask_model(
     return None
 
 
+async def _undo(
+    db: AsyncSession, user: User, session_id: int, request_id: str, meta: TurnMeta
+) -> CompanionResponse | None:
+    """Revert the latest change made in this session, if there is one."""
+    batch_id = await db.scalar(
+        select(ToolExecution.batch_id)
+        .join(CompanionTurn, CompanionTurn.id == ToolExecution.turn_id)
+        .where(
+            CompanionTurn.session_id == session_id,
+            ToolExecution.user_id == user.id,
+            ToolExecution.status == "executed",
+        )
+        .order_by(ToolExecution.id.desc())
+        .limit(1)
+    )
+    if batch_id is None:
+        return None
+    return await executor.undo_executions(
+        db, user, request_id=request_id, batch_id=batch_id, meta=meta
+    )
+
+
 async def run_text(
-    db: AsyncSession, user: User, *, request_id: str, text: str
+    db: AsyncSession, user: User, *, request_id: str, text: str, session_id: str | None = None
 ) -> CompanionResponse:
     if (stored := await executor.stored_response(db, user.id, request_id)) is not None:
         return stored
-    meta = TurnMeta(transcript=text[:2000], prompt_version=prompt_builder.PROMPT_VERSION)
+    meta = TurnMeta(transcript=text[:MAX_TEXT], prompt_version=prompt_builder.PROMPT_VERSION)
 
     async def reply(outcome: Outcome, message: str) -> CompanionResponse:
         return await executor.record_reply(
@@ -85,7 +102,22 @@ async def run_text(
             request_id=request_id, outcome="failed", transcript=text, reply_text=UNAVAILABLE
         )
 
-    previous = await _previous(db, user)
+    if len(text) > MAX_TEXT:
+        return CompanionResponse(
+            request_id=request_id, outcome="failed", transcript=text, reply_text=TOO_LONG
+        )
+    session = await sessions.current(db, user, session_id)
+    meta.session_id = session.id
+
+    if UNDO.match(text.strip()):
+        try:
+            undone = await _undo(db, user, session.id, request_id, meta)
+        except executor.UndoRejectedError as error:
+            return await reply("failed", error.message)
+        return undone or await reply("answer", NOTHING_TO_UNDO)
+
+    past = await history.turns(db, session.id)
+    asked = bool(past) and past[-1].outcome == "clarify"
     try:
         scores = await sarvam.triage(text)
     except sarvam.SarvamError:
@@ -93,37 +125,31 @@ async def run_text(
     label = max(scores, key=lambda k: scores[k])
     meta.intent, meta.confidence = label, round(scores[label], 3)
 
-    # An answer to our own question ("the run", "12") has no intent of its own.
-    if previous is None:
-        if scores[label] < get_settings().intent_min_confidence:
-            return await reply("clarify", UNSURE)
-        if label == "unsupported":
-            return await reply("unsupported", UNSUPPORTED)
-        if label == "chitchat":
+    # A follow-up ("the run", "at 8 instead") has no clear intent of its own.
+    if not asked:
+        if label == "chitchat" and scores[label] >= get_settings().intent_min_confidence:
             return await reply("answer", CHITCHAT)
+        if not past:
+            if scores[label] < get_settings().intent_min_confidence:
+                return await reply("clarify", UNSURE)
+            if label == "unsupported":
+                return await reply("unsupported", UNSUPPORTED)
 
     labels = {k for k, v in scores.items() if v >= ALSO_ALLOW} | {label}
-    if previous is not None and previous.intent:
-        labels.add(previous.intent)
+    labels |= {t.intent for t in past[-2:] if t.intent}
     allowed = frozenset(
         name for name, spec in TOOLS.items() if "llm" in spec.sources and spec.intents & labels
     )
 
     snapshot, refs = await context.build(db, user)
     meta.ref_map = refs.as_json()
-    follow_up = None
-    if previous is not None:
-        follow_up = {
-            "user_said": previous.transcript or "",
-            "you_asked": previous.response_json.get("reply_text", ""),
-        }
     try:
         turn = await _ask_model(
             prompt_builder.system_prompt(),
-            prompt_builder.user_prompt(snapshot, text, follow_up),
+            prompt_builder.user_prompt(snapshot, text, await history.build(db, past, refs)),
             prompt_builder.tool_definitions(allowed),
             # An answer to our question may finish a request that held several.
-            one_request=previous is None and sarvam.is_one_request(text),
+            passes=sarvam.MAX_PASSES if asked else sarvam.passes_for(text),
         )
     except sarvam.SarvamError:
         return unavailable()

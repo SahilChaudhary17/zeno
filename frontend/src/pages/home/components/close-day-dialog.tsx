@@ -68,7 +68,7 @@ export function CloseDayDialog({ day, locale }: CloseDayDialogProps) {
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="size-4 text-primary" />
+            <Sparkles className="size-4 text-primary-ink" />
             {day.closed ? 'Your day postcard' : strings.home.closeDay}
           </DialogTitle>
           <DialogDescription>
