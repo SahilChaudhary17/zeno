@@ -1,27 +1,15 @@
-import { MoonStar, Sun, Sunrise, Sunset, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { Cloud, CloudRain, CloudSnow, Flame, Sun } from 'lucide-react'
+import { CloseDayDialog } from '@/pages/home/components/close-day-dialog'
 import { DayDial } from '@/pages/home/components/day-dial'
-import { Landscape } from '@/pages/home/components/landscape'
-import type { HomeData, Phase } from '@/pages/home/types/home'
-import { Button } from '@/shared/components/ui/button'
+import type { HomeData } from '@/pages/home/types/home'
+import { Scenery } from '@/shared/components/scenery/scenery'
 import { Progress } from '@/shared/components/ui/progress'
-import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
 import { formatDate } from '@/shared/lib/format'
+import { useSky } from '@/shared/hooks/use-sky'
+import { phaseAt } from '@/shared/lib/sky'
 import { strings } from '@/shared/lib/strings'
 
-const PHASES: [Phase, LucideIcon][] = [
-  ['dawn', Sunrise],
-  ['day', Sun],
-  ['dusk', Sunset],
-  ['night', MoonStar],
-]
-
-function phaseAt(minutes: number): Phase {
-  if (minutes >= 5 * 60 && minutes < 11 * 60) return 'dawn'
-  if (minutes >= 11 * 60 && minutes < 17 * 60) return 'day'
-  if (minutes >= 17 * 60 && minutes < 20 * 60) return 'dusk'
-  return 'night'
-}
+const WEATHER_ICONS = { clear: Sun, cloudy: Cloud, rain: CloudRain, snow: CloudSnow }
 
 function clock(minutes: number): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -29,8 +17,9 @@ function clock(minutes: number): string {
 }
 
 export function Hero({ day, user, now }: HomeData) {
-  const [preview, setPreview] = useState<Phase | null>(null)
-  const phase = preview ?? phaseAt(now)
+  const { report } = useSky()
+  const phase = phaseAt(now, report?.sunrise, report?.sunset)
+  const Weather = WEATHER_ICONS[report?.condition ?? 'clear']
   const topThree = day.tasks.filter((t) => t.top_three)
   const topLeft = topThree.filter((t) => !t.done).length
   const line = !topThree.length
@@ -61,21 +50,36 @@ export function Hero({ day, user, now }: HomeData) {
   ]
 
   return (
-    <section className="relative isolate flex flex-col items-center gap-6 overflow-hidden rounded-2xl p-6 text-white md:flex-row md:p-8">
-      <Landscape phase={phase} />
+    <section className="relative isolate flex flex-col items-center gap-6 overflow-hidden rounded-3xl p-6 pb-10 text-on-scene md:min-h-96 md:flex-row md:p-8">
+      <Scenery scene="home" phase={phase} weather={report?.condition ?? 'clear'} />
       <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
         <p className="text-xs font-semibold tracking-wide uppercase">
-          {strings.home.live} ·{' '}
+          {report ? (
+            // The link is the credit Open-Meteo's licence asks for next to its data.
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noreferrer"
+              title={strings.sky.credit}
+              className="hover:underline"
+            >
+              <Weather className="mr-1 inline size-3.5 align-[-2px]" />
+              {Math.round(report.temperature_c)}°C {strings.sky.names[report.condition]}
+            </a>
+          ) : (
+            strings.home.live
+          )}{' '}
+          ·{' '}
           {formatDate(day.date, user.locale, { weekday: 'short', day: 'numeric', month: 'short' })}{' '}
           · {clock(now)}
         </p>
-        <h1 className="text-4xl font-semibold text-balance md:text-5xl">
-          {strings.home.greeting[phaseAt(now)]}, {user.display_name}.
+        <h1 className="font-display text-4xl text-balance drop-shadow-md md:text-6xl">
+          {strings.home.greeting[phaseAt(now)]}, {user.nickname || user.display_name}.
         </h1>
         <p>{line}</p>
         <dl className="grid max-w-md grid-cols-3 gap-2">
           {counters.map((counter) => (
-            <div key={counter.label} className="rounded-xl border border-white/20 bg-white/10 p-3">
+            <div key={counter.label} className="rounded-xl bg-on-scene/15 p-3 backdrop-blur-md">
               <dt className="text-xs font-semibold uppercase">{counter.label}</dt>
               <dd className="flex items-baseline gap-1">
                 <span className="text-2xl font-semibold">{counter.value}</span>
@@ -85,38 +89,18 @@ export function Hero({ day, user, now }: HomeData) {
                 <Progress
                   value={counter.share * 100}
                   aria-label={counter.label}
-                  className="mt-2 h-1 bg-white/20 *:bg-white"
+                  className="mt-2 h-1 bg-on-scene/20 *:bg-on-scene"
                 />
               )}
             </div>
           ))}
         </dl>
         <div className="flex flex-wrap items-center gap-2">
-          <span title={strings.home.soon}>
-            <Button variant="secondary" className="rounded-full" disabled>
-              <MoonStar />
-              {strings.home.closeDay}
-            </Button>
+          <CloseDayDialog day={day} locale={user.locale} />
+          <span className="inline-flex items-center gap-1 rounded-full bg-on-scene/15 px-3 py-1.5 text-xs font-medium">
+            <Flame className="size-3.5 text-highlight" />
+            {day.streak.current}d streak · Score {day.score}
           </span>
-          <ToggleGroup
-            type="single"
-            size="sm"
-            value={phase}
-            onValueChange={(value) => setPreview((value as Phase) || null)}
-            aria-label={strings.home.phaseLabel}
-            className="rounded-full bg-white/10 p-0.5"
-          >
-            {PHASES.map(([name, Icon]) => (
-              <ToggleGroupItem
-                key={name}
-                value={name}
-                aria-label={strings.home.phase[name]}
-                className="rounded-full! text-white hover:bg-white/20 hover:text-white data-[state=on]:bg-white data-[state=on]:text-slate-900"
-              >
-                <Icon />
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
         </div>
       </div>
       <div className="w-full md:w-64">

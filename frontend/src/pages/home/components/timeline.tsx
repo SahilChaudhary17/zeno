@@ -1,9 +1,11 @@
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, ClockArrowDown, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { SectionCard } from '@/pages/home/components/section-card'
+import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
+import { ToolFormDialog } from '@/shared/components/tool-form-dialog'
 import { Button } from '@/shared/components/ui/button'
 import { useDaySnapshot } from '@/shared/hooks/use-day-snapshot'
+import { useTool } from '@/shared/hooks/use-tool'
 import { addDays, formatDate, formatDuration, mondayOf, toMinutes } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 import { cn } from '@/shared/lib/utils'
@@ -13,10 +15,10 @@ const FIRST_HOUR = 6
 const HOUR_HEIGHT = 44 // px
 const WAKING = 16 * 60 // 06:00 to 22:00
 const KIND: Record<Block['kind'], string> = {
-  focus: 'border-indigo-500 bg-indigo-500/10',
-  habit: 'border-emerald-500 bg-emerald-500/10',
-  free: 'border-amber-500 bg-amber-500/10',
-  event: 'border-rose-500 bg-rose-500/10',
+  focus: 'border-chart-1 bg-chart-1/10',
+  habit: 'border-chart-3 bg-chart-3/15',
+  free: 'border-chart-2 bg-chart-2/15',
+  event: 'border-chart-4 bg-chart-4/10',
 }
 
 const span = (b: Block) => toMinutes(b.end) - toMinutes(b.start)
@@ -31,7 +33,13 @@ function overlap(blocks: Block[], from: number, to: number) {
   )
 }
 
+function nowHhmm(minutes: number): string {
+  const clamped = Math.min(Math.max(minutes, 0), 23 * 60 + 59)
+  return `${String(Math.floor(clamped / 60)).padStart(2, '0')}:${String(clamped % 60).padStart(2, '0')}`
+}
+
 export function Timeline({ day, user, now }: HomeData) {
+  const { run, pending } = useTool()
   const [picked, setPicked] = useState<string | null>(null)
   const selected = picked ?? day.date
   const other = useDaySnapshot(selected)
@@ -57,6 +65,92 @@ export function Timeline({ day, user, now }: HomeData) {
       title={strings.home.yourDay}
       description={strings.home.blocksSummary(blocks.length, formatDuration(planned))}
       icon={CalendarClock}
+      action={
+        <div className="flex items-center gap-1.5">
+          {isToday && blocks.length > 0 && (
+            <ToolFormDialog
+              title={strings.forms.runningLate}
+              trigger={
+                <Button size="sm" variant="ghost">
+                  <ClockArrowDown className="size-4" />
+                  <span className="hidden sm:inline">{strings.forms.runningLate}</span>
+                </Button>
+              }
+              fields={[
+                {
+                  name: 'minutes',
+                  label: strings.forms.lateBy,
+                  type: 'number',
+                  initial: '30',
+                  min: 5,
+                  max: 180,
+                  required: true,
+                },
+              ]}
+              build={(v) => ({
+                tool: 'block.shift',
+                args: {
+                  date: selected,
+                  minutes: Number(v.minutes),
+                  from_time: nowHhmm(now),
+                },
+              })}
+            />
+          )}
+          <ToolFormDialog
+            title={strings.forms.addBlock}
+            trigger={
+              <Button size="sm" variant="outline">
+                <Plus />
+                {strings.home.add}
+              </Button>
+            }
+            fields={[
+              {
+                name: 'title',
+                label: strings.forms.blockTitle,
+                type: 'text',
+                maxLength: 80,
+                required: true,
+              },
+              {
+                name: 'start',
+                label: strings.forms.start,
+                type: 'time',
+                initial: '10:00',
+                required: true,
+              },
+              {
+                name: 'end',
+                label: strings.forms.end,
+                type: 'time',
+                initial: '11:00',
+                required: true,
+              },
+              {
+                name: 'kind',
+                label: strings.forms.kind,
+                type: 'select',
+                initial: 'focus',
+                options: Object.entries(strings.forms.blockKinds).map(([value, label]) => ({
+                  value,
+                  label,
+                })),
+              },
+            ]}
+            build={(v) => ({
+              tool: 'block.create',
+              args: {
+                title: String(v.title),
+                date: selected,
+                start: String(v.start),
+                end: String(v.end),
+                kind: String(v.kind),
+              },
+            })}
+          />
+        </div>
+      }
     >
       <div className="grid grid-cols-7 gap-1">
         {week.map((date) => (
@@ -92,22 +186,37 @@ export function Timeline({ day, user, now }: HomeData) {
             <div
               key={b.id}
               className={cn(
-                'absolute right-0 left-14 overflow-hidden rounded-md border-l-4 px-2 text-sm',
+                'group absolute right-0 left-14 flex items-start justify-between gap-1 overflow-hidden rounded-md border-l-4 px-2 py-0.5 text-sm',
                 KIND[b.kind],
               )}
               style={{
                 top: y(toMinutes(b.start)),
-                height: Math.max(y(toMinutes(b.end)) - y(toMinutes(b.start)), 20),
+                height: Math.max(y(toMinutes(b.end)) - y(toMinutes(b.start)), 24),
               }}
             >
-              <span className="font-medium">{b.title}</span>{' '}
-              <span className="text-xs text-muted-foreground">
-                {b.start}–{b.end}
-              </span>
+              <div className="min-w-0 truncate">
+                <span className="font-medium">{b.title}</span>{' '}
+                <span className="text-xs text-muted-foreground">
+                  {b.start}–{b.end}
+                </span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="size-5 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"
+                disabled={pending}
+                aria-label={`${strings.forms.deleteBlock}: ${b.title}`}
+                onClick={() => void run('block.delete', { block_ref: b.id })}
+              >
+                <Trash2 className="size-3" />
+              </Button>
             </div>
           ))}
           {isToday && now >= first * 60 && (
-            <div className="absolute right-0 left-12 h-0.5 bg-rose-500" style={{ top: y(now) }} />
+            <div
+              className="absolute right-0 left-12 h-0.5 bg-destructive"
+              style={{ top: y(now) }}
+            />
           )}
         </div>
       </div>
@@ -122,7 +231,7 @@ export function Timeline({ day, user, now }: HomeData) {
               <span
                 key={hour}
                 title={`${String(hour).padStart(2, '0')}:00 · ${formatDuration(busy)}`}
-                className={cn('flex-1 rounded-sm', busy ? 'bg-primary' : 'bg-muted')}
+                className={cn('flex-1 rounded-sm', busy ? 'bg-primary-ink' : 'bg-muted')}
                 style={{ height: `${Math.max((Math.min(busy, 60) / 60) * 100, 8)}%` }}
               />
             )

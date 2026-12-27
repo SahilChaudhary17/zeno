@@ -1,4 +1,6 @@
+import io
 import os
+import wave
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -8,11 +10,27 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
+from app.configs.settings import get_settings
 from app.main import app
 from app.orm.base import Base
 from app.orm.session import get_session
 
 Sessions = async_sessionmaker[AsyncSession]
+
+
+def wav(seconds: float) -> bytes:
+    """A real, silent recording of this length."""
+    out = io.BytesIO()
+    with wave.open(out, "wb") as clip:
+        clip.setparams((1, 2, 8000, 0, "NONE", "none"))
+        clip.writeframes(bytes(2 * round(8000 * seconds)))
+    return out.getvalue()
+
+
+@pytest.fixture(autouse=True)
+def mock_sarvam(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests never call Sarvam, whatever the local `.env` says."""
+    monkeypatch.setattr(get_settings(), "sarvam_mock", True)
 
 
 @pytest.fixture

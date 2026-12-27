@@ -34,6 +34,12 @@ class TooManyAttemptsError(AppError):
     message = "Too many failed logins. Try again in a few minutes."
 
 
+class RateLimitedError(AppError):
+    status_code = 429
+    code = "rate_limited"
+    message = "That's a lot at once. Wait a minute and try again."
+
+
 class CsrfError(AppError):
     status_code = 403
     code = "csrf_failed"
@@ -44,3 +50,33 @@ class AlreadyOnboardedError(AppError):
     status_code = 409
     code = "already_onboarded"
     message = "Onboarding is already complete."
+
+
+class UndoBlockedError(AppError):
+    status_code = 409
+    code = "undo_blocked"
+    message = "Can't undo; that item changed since."
+
+
+class BadAudioError(AppError):
+    status_code = 422
+    code = "bad_audio"
+    message = "That recording couldn't be used. Try a shorter one."
+
+
+class WrongPasswordError(AppError):
+    status_code = 403
+    code = "wrong_password"
+    message = "That password isn't right."
+
+
+class BadRangeError(AppError):
+    status_code = 422
+    code = "bad_range"
+    message = "The day has to end after it starts."
+
+
+class WeatherUnavailableError(AppError):
+    status_code = 502
+    code = "weather_unavailable"
+    message = "The weather service didn't answer."

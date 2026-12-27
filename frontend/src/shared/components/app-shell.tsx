@@ -2,7 +2,9 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardCheck,
+  Ellipsis,
   HeartPulse,
+  History,
   House,
   Menu,
   Moon,
@@ -11,6 +13,7 @@ import {
   Plus,
   Search,
   Settings,
+  Sparkles,
   Sun,
   UserRound,
   Users,
@@ -18,8 +21,14 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
-import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import {
+  ActivityDrawer,
+  CommandPaletteDialog,
+  QuickAddDialog,
+} from '@/shared/components/shell-dialogs'
+import { CompanionDock } from '@/shared/components/companion-dock'
 import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu,
@@ -29,8 +38,13 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
+import { DayProvider } from '@/shared/contexts/day-context'
 import { useAuth } from '@/shared/hooks/use-auth'
+import { useDay } from '@/shared/hooks/use-day'
+import { useNow } from '@/shared/hooks/use-now'
+import { useWindowHeight } from '@/shared/hooks/use-window-height'
 import { errorMessage } from '@/shared/lib/error-message'
+import { todayIn } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 import { cn } from '@/shared/lib/utils'
 
@@ -44,9 +58,14 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/reading', label: strings.nav.reading, icon: BookOpen },
   { to: '/journal', label: strings.nav.journal, icon: NotebookPen },
   { to: '/review', label: strings.nav.review, icon: ClipboardCheck },
+  { to: '/lifestyle', label: strings.nav.lifestyle, icon: Sparkles },
   { to: '/settings', label: strings.nav.settings, icon: Settings },
 ]
 const TABS = 4 // the rest go under "More" on small screens
+const SIDEBAR_FIXED = 264
+const SIDEBAR_SLOT = 40
+const SIDE_LINK =
+  'flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground'
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme()
@@ -63,9 +82,16 @@ function ThemeToggle() {
   )
 }
 
+/** The account button, ringed by today's score. */
 function AccountMenu() {
   const { user, logout, logoutAll } = useAuth()
+  const { day } = useDay()
   const [error, setError] = useState<string | null>(null)
+  const score = day?.score ?? null
+  const radius = 17
+  const circumference = 2 * Math.PI * radius
+  const dash = score === null ? 0 : (Math.min(Math.max(score, 0), 100) / 100) * circumference
+  const label = score === null ? strings.nav.dayScore : `${strings.nav.dayScore}: ${score}/100`
 
   function run(action: () => Promise<void>) {
     setError(null)
@@ -75,13 +101,51 @@ function AccountMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={strings.nav.account}>
-            <UserRound />
-          </Button>
+        <DropdownMenuTrigger
+          aria-label={`${strings.nav.account}. ${label}`}
+          title={label}
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" aria-hidden="true">
+            <circle
+              cx="20"
+              cy="20"
+              r={radius}
+              fill="none"
+              strokeWidth="3"
+              className="stroke-primary-ink/25"
+            />
+            {dash > 0 && (
+              <circle
+                cx="20"
+                cy="20"
+                r={radius}
+                fill="none"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={`${dash} ${circumference}`}
+                className="stroke-primary-ink transition-all duration-300"
+              />
+            )}
+          </svg>
+          <UserRound className="size-4" />
+          {score !== null && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1 -bottom-1 min-w-4 rounded-full bg-primary px-1 text-center text-[9px] leading-4 font-semibold text-primary-foreground tabular-nums"
+            >
+              {score}
+            </span>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent side="right" align="end">
-          <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
+          <DropdownMenuLabel>
+            {user?.email}
+            <span className="block text-xs font-normal text-muted-foreground">{label}</span>
+          </DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <Link to="/profile">{strings.nav.profile}</Link>
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(logout)}>{strings.nav.logout}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(logoutAll)}>
             {strings.nav.logoutAll}
@@ -97,50 +161,118 @@ function AccountMenu() {
   )
 }
 
-export function AppShell() {
+/** How many pages fit in the sidebar; the last slot becomes "More" when they don't all fit. */
+function SideLinks() {
+  const height = useWindowHeight()
+  const { pathname } = useLocation()
+  // The sidebar's margins, padding and fixed buttons take SIDEBAR_FIXED px.
+  const slots = Math.floor((height - SIDEBAR_FIXED) / SIDEBAR_SLOT)
+  const shown = slots >= NAV.length ? NAV.length : Math.max(slots - 1, 1)
+  const rest = NAV.slice(shown)
+
   return (
-    <div className="min-h-svh bg-muted/40 md:pl-20">
+    <>
+      {NAV.slice(0, shown).map(({ to, label, icon: Icon }) => (
+        <Tooltip key={to}>
+          <TooltipTrigger asChild>
+            <NavLink to={to} end aria-label={label} className={cn(SIDE_LINK)}>
+              <Icon className="size-4" />
+            </NavLink>
+          </TooltipTrigger>
+          <TooltipContent side="right">{label}</TooltipContent>
+        </Tooltip>
+      ))}
+      {rest.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={strings.nav.more}
+            title={strings.nav.more}
+            aria-current={rest.some((item) => item.to === pathname) ? 'page' : undefined}
+            className={cn(SIDE_LINK)}
+          >
+            <Ellipsis className="size-4" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start">
+            {rest.map(({ to, label, icon: Icon }) => (
+              <DropdownMenuItem key={to} asChild>
+                <NavLink to={to}>
+                  <Icon />
+                  {label}
+                </NavLink>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </>
+  )
+}
+
+function ShellInner() {
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [activityOpen, setActivityOpen] = useState(false)
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen((prev) => !prev)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  return (
+    <div className="min-h-svh md:pl-20">
       <nav
         aria-label={strings.nav.main}
-        className="fixed inset-y-3 left-3 z-20 hidden w-14 flex-col items-center gap-1 overflow-y-auto rounded-2xl border bg-card py-3 md:flex"
+        className="fixed inset-y-3 left-3 z-20 hidden w-14 flex-col items-center gap-1 rounded-2xl border bg-card py-3 md:flex"
       >
-        {/* Quick add and search are not built yet. */}
-        <Button
-          size="icon"
-          className="shrink-0 rounded-full"
-          aria-label={strings.nav.quickAdd}
-          disabled
-        >
-          <Plus />
-        </Button>
-        <Button variant="ghost" size="icon" aria-label={strings.nav.search} disabled>
-          <Search />
-        </Button>
-        {NAV.map(({ to, label, icon: Icon }) => (
-          <Tooltip key={to}>
-            <TooltipTrigger asChild>
-              <NavLink
-                to={to}
-                end
-                aria-label={label}
-                className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
-              >
-                <Icon className="size-4" />
-              </NavLink>
-            </TooltipTrigger>
-            <TooltipContent side="right">{label}</TooltipContent>
-          </Tooltip>
-        ))}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="icon"
+              className="shrink-0 rounded-full"
+              aria-label={strings.nav.quickAdd}
+              onClick={() => setQuickAddOpen(true)}
+            >
+              <Plus />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{strings.nav.quickAdd}</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={strings.nav.search}
+              onClick={() => setSearchOpen(true)}
+            >
+              <Search />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{strings.nav.search} (Ctrl+K)</TooltipContent>
+        </Tooltip>
+        <SideLinks />
         <div className="mt-auto flex flex-col items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Activity"
+                onClick={() => setActivityOpen(true)}
+              >
+                <History />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Activity &amp; Undo</TooltipContent>
+          </Tooltip>
           <ThemeToggle />
           <AccountMenu />
-          <span
-            title={strings.nav.dayScore}
-            aria-label={strings.nav.dayScore}
-            className="flex size-9 items-center justify-center rounded-full border-2 text-xs text-muted-foreground"
-          >
-            –
-          </span>
         </div>
       </nav>
 
@@ -163,6 +295,14 @@ export function AppShell() {
             {label}
           </NavLink>
         ))}
+        <Button
+          size="icon"
+          className="rounded-full"
+          aria-label={strings.nav.quickAdd}
+          onClick={() => setQuickAddOpen(true)}
+        >
+          <Plus />
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
             className={cn(
@@ -173,6 +313,14 @@ export function AppShell() {
             {strings.nav.more}
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="end">
+            <DropdownMenuItem onSelect={() => setSearchOpen(true)}>
+              <Search />
+              {strings.nav.search}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setActivityOpen(true)}>
+              <History />
+              Activity &amp; Undo
+            </DropdownMenuItem>
             {NAV.slice(TABS).map(({ to, label, icon: Icon }) => (
               <DropdownMenuItem key={to} asChild>
                 <NavLink to={to}>
@@ -186,6 +334,29 @@ export function AppShell() {
         <ThemeToggle />
         <AccountMenu />
       </nav>
+
+      <QuickAddDialog open={quickAddOpen} onOpenChange={setQuickAddOpen} />
+      <CommandPaletteDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        navItems={NAV.map(({ to, label }) => ({ to, label }))}
+        onQuickAdd={() => setQuickAddOpen(true)}
+        onOpenActivity={() => setActivityOpen(true)}
+      />
+      <ActivityDrawer open={activityOpen} onOpenChange={setActivityOpen} />
+      <CompanionDock />
     </div>
+  )
+}
+
+export function AppShell() {
+  const { user } = useAuth()
+  const now = useNow(15_000)
+
+  if (!user) return null
+  return (
+    <DayProvider date={todayIn(user.timezone, now)}>
+      <ShellInner />
+    </DayProvider>
   )
 }

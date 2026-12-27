@@ -15,20 +15,24 @@ export class ApiRequestError extends Error {
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   body?: unknown
+  keepalive?: boolean // still sent while the page is closing
 }
 
-async function apiFetch<T>(path: string, { method = 'GET', body }: RequestOptions = {}) {
+async function apiFetch<T>(path: string, { method = 'GET', body, keepalive }: RequestOptions = {}) {
   const headers: Record<string, string> = {}
   if (method !== 'GET') headers['X-Zeno-CSRF'] = '1'
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  // The browser sets the multipart boundary itself for FormData.
+  const form = body instanceof FormData
+  if (body !== undefined && !form) headers['Content-Type'] = 'application/json'
 
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
+      keepalive,
       headers,
       credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: form ? body : body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
     throw new ApiRequestError('network_error', 'Network error', 0)

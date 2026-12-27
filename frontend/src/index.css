@@ -2,70 +2,138 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn/ui theme tokens (neutral). next-themes sets `.dark` (from the OS unless toggled). */
+/*
+ * Zeno design system (AGENTS.md §4.1). Light: blush pinks on off-white. Dark: navy,
+ * steel blue and sand. Every colour in the app is a token from this file; the default Tailwind
+ * palette is switched off, and `shared/lib/design-system.test.ts` rejects raw colours.
+ * next-themes sets `.dark` (from the OS unless toggled).
+ */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --radius: 0.75rem;
+  color-scheme: light;
+  --background: #f9f5f6;
+  --foreground: #43222f;
+  --card: #ffffffa6;
+  --card-foreground: #43222f;
+  --primary: #f2bed1;
+  --primary-foreground: #43222f;
+  --primary-ink: #9c3d63;
+  --secondary: #f8e8ee;
+  --secondary-foreground: #43222f;
+  --muted: #f8e8ee;
+  --muted-foreground: #765563;
+  --accent: #fdcedf;
+  --accent-foreground: #43222f;
+  --border: #f0dde4;
+  --input: #e6c9d5;
+  --ring: #b4577a;
+  --scrollbar: #b4577a66;
+  --destructive: #b3263e;
+  --destructive-foreground: #fff7f9;
+  --success: #2f7358;
+  --warning: #855712;
+  --info: #46679a;
+  --highlight: #d9698f;
+  --highlight-foreground: #2c141e;
+  --overlay: #43222f59;
+  --chart-1: #b4577a;
+  --chart-2: #dd8fab;
+  --chart-3: #5e8c7e;
+  --chart-4: #8f3458;
+  --chart-5: #7e74a8;
+  --popover: #fffcfd;
+  --popover-foreground: #43222f;
+
+  /* Text and marks on the banner sky (art colours: scenery/scenery.css) */
+  --on-scene: #ffffff;
+  --scene-ink: #2e1a33;
+  --scene-shade: #1a0f2e;
+  --edge: #ffffffd9;
+  --shadow-soft: 0 8px 30px #9c3d6314;
+  --page-glow-a: #fdcedf73;
+  --page-glow-b: #f8e8ee;
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
   color-scheme: dark;
+  --background: #1b3c53;
+  --foreground: #f4efea;
+  --card: #234c6a;
+  --card-foreground: #f4efea;
+  --primary: #d2c1b6;
+  --primary-foreground: #1b3c53;
+  --primary-ink: #d2c1b6;
+  --secondary: #456882;
+  --secondary-foreground: #ffffff;
+  --muted: #2e5674;
+  --muted-foreground: #c6d3de;
+  --accent: #456882;
+  --accent-foreground: #ffffff;
+  --border: #3c6281;
+  --input: #456882;
+  --ring: #d2c1b6;
+  --scrollbar: #d2c1b666;
+  --destructive: #ffb4b4;
+  --destructive-foreground: #1b3c53;
+  --success: #93dbbf;
+  --warning: #f2c879;
+  --info: #abd6f7;
+  --highlight: #e8b98f;
+  --highlight-foreground: #1b3c53;
+  --overlay: #0a1924b3;
+  --chart-1: #d2c1b6;
+  --chart-2: #f2c879;
+  --chart-3: #93dbbf;
+  --chart-4: #f2a7a7;
+  --chart-5: #abd6f7;
+  --popover: var(--card);
+  --popover-foreground: var(--card-foreground);
+  --on-scene: #ffffff;
+  --scene-ink: #2e1a33;
+  --scene-shade: #1a0f2e;
+  --edge: #ffffff12;
+  --shadow-soft: 0 8px 30px #0a192440;
+  --page-glow-a: #45688240;
+  --page-glow-b: #234c6a80;
 }
 
 @theme inline {
+  --color-*: initial;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-overlay: var(--overlay);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-on-scene: var(--on-scene);
+  --color-scene-ink: var(--scene-ink);
+  --color-scene-shade: var(--scene-shade);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -78,5 +146,37 @@
   }
   body {
     @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(60rem 40rem at 85% -5%, var(--page-glow-a), transparent 70%),
+      radial-gradient(50rem 40rem at -10% 100%, var(--page-glow-b), transparent 70%);
+    background-attachment: fixed;
   }
+}
+
+/* Soft glass: surfaces are told apart by blur and shadow, not by an outline. Unlayered, so it
+   wins over the `border` and `shadow-*` utilities the components already carry. */
+.bg-card {
+  border-color: var(--edge);
+  box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(18px) saturate(1.3);
+}
+
+/* Thin scrollbars that show while the pointer is over the area. The space is always reserved, so
+   content doesn't jump sideways when it grows. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover,
+*:focus-within {
+  scrollbar-color: var(--scrollbar) transparent;
+}
+html,
+.overflow-y-auto,
+.overflow-auto {
+  scrollbar-gutter: stable;
+}
+/* Menus and dialogs lock the page; with the gutter reserved they must not add padding for it. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
 }

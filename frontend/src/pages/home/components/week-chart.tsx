@@ -1,6 +1,6 @@
 import { ChartColumn } from 'lucide-react'
 import { Bar, BarChart, XAxis } from 'recharts'
-import { SectionCard } from '@/pages/home/components/section-card'
+import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/shared/components/ui/chart'
 import { addDays, formatDate, mondayOf } from '@/shared/lib/format'
@@ -25,11 +25,16 @@ export function WeekChart({ day, user }: Omit<HomeData, 'now'>) {
       icon={ChartColumn}
     >
       <ChartContainer
-        config={{ minutes: { label: strings.home.focusMinutes, color: 'var(--primary)' } }}
+        config={{ minutes: { label: strings.home.focusMinutes, color: 'var(--primary-ink)' } }}
         className="h-44 w-full"
       >
         <BarChart data={data} accessibilityLayer>
-          <XAxis dataKey="label" tickLine={false} axisLine={false} />
+          <XAxis
+            dataKey="label"
+            tickLine={false}
+            axisLine={false}
+            tick={{ fill: 'var(--muted-foreground)' }}
+          />
           <ChartTooltip content={<ChartTooltipContent />} />
           <Bar dataKey="minutes" fill="var(--color-minutes)" radius={6} />
         </BarChart>

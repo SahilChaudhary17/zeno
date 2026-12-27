@@ -11,14 +11,17 @@ from app.orm.models import (
     Block,
     Book,
     Day,
+    DayClose,
     Event,
     Expense,
     FocusSession,
+    Gratitude,
     Habit,
     HabitLog,
     Note,
     StepsEntry,
     Task,
+    UserStreak,
     WaterLog,
 )
 
@@ -101,7 +104,7 @@ async def day_rows(db: AsyncSession, user_id: int, start: date, end: date) -> Se
 async def current_book(db: AsyncSession, user_id: int) -> Book | None:
     query = (
         select(Book)
-        .where(Book.user_id == user_id, Book.is_current.is_(True))
+        .where(Book.user_id == user_id, Book.is_current.is_(True), Book.deleted_at.is_(None))
         .order_by(Book.id.desc())
         .limit(1)
     )
@@ -118,10 +121,19 @@ async def spent_minor(db: AsyncSession, user_id: int, day: date, currency: str) 
     return int(await db.scalar(query) or 0)
 
 
+async def expenses(db: AsyncSession, user_id: int, day: date) -> Sequence[Expense]:
+    query = (
+        select(Expense)
+        .where(Expense.user_id == user_id, Expense.date == day, Expense.deleted_at.is_(None))
+        .order_by(Expense.id)
+    )
+    return (await db.scalars(query)).all()
+
+
 async def unpaid_bills(db: AsyncSession, user_id: int) -> Sequence[Bill]:
     query = (
         select(Bill)
-        .where(Bill.user_id == user_id, Bill.paid_at.is_(None))
+        .where(Bill.user_id == user_id, Bill.paid_at.is_(None), Bill.deleted_at.is_(None))
         .order_by(Bill.due_date, Bill.id)
         .limit(10)
     )
@@ -144,5 +156,37 @@ async def recent_notes(db: AsyncSession, user_id: int) -> Sequence[Note]:
         .where(Note.user_id == user_id, Note.deleted_at.is_(None))
         .order_by(Note.created_at.desc(), Note.id.desc())
         .limit(10)
+    )
+    return (await db.scalars(query)).all()
+
+
+async def gratitude(db: AsyncSession, user_id: int, day: date) -> Sequence[Gratitude]:
+    query = (
+        select(Gratitude)
+        .where(Gratitude.user_id == user_id, Gratitude.date == day)
+        .order_by(Gratitude.id)
+    )
+    return (await db.scalars(query)).all()
+
+
+async def day_closed(db: AsyncSession, user_id: int, day: date) -> bool:
+    query = select(DayClose.id).where(DayClose.user_id == user_id, DayClose.date == day)
+    return await db.scalar(query) is not None
+
+
+async def streak_row(db: AsyncSession, user_id: int) -> UserStreak | None:
+    return await db.get(UserStreak, user_id)
+
+
+async def events_between(db: AsyncSession, user_id: int, start: date, end: date) -> Sequence[Event]:
+    query = (
+        select(Event)
+        .where(
+            Event.user_id == user_id,
+            Event.date >= start,
+            Event.date <= end,
+            Event.deleted_at.is_(None),
+        )
+        .order_by(Event.date, Event.start, Event.id)
     )
     return (await db.scalars(query)).all()

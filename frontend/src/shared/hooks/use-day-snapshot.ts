@@ -27,5 +27,5 @@ export function useDaySnapshot(date: string) {
   }, [api, date, attempt])
 
   const refresh = useCallback(() => setAttempt((n) => n + 1), [])
-  return { day, error, refresh }
+  return { day, error, refresh, version: attempt }
 }

@@ -166,3 +166,11 @@ async def test_countries(client: AsyncClient) -> None:
     res = await client.get("/api/v1/auth/countries")
     assert {"code": "US", "currency": "USD"} in res.json()
     assert {"code": "BG", "currency": "EUR"} in res.json()
+
+
+async def test_nickname_is_set_and_cleared(client: AsyncClient) -> None:
+    await client.post("/api/v1/auth/signup", json=SIGNUP)
+    res = await client.patch("/api/v1/me/settings", json={"nickname": " Lex "})
+    assert res.json()["user"]["nickname"] == "Lex"
+    res = await client.patch("/api/v1/me/settings", json={"nickname": ""})
+    assert res.json()["user"]["nickname"] is None

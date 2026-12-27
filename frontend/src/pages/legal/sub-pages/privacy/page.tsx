@@ -1,6 +1,7 @@
-import { LegalPlaceholder } from '@/shared/components/legal-placeholder'
+import { LegalDocument } from '@/shared/components/legal-document'
+import { privacy } from '@/shared/lib/legal'
 import { strings } from '@/shared/lib/strings'
 
-export default function PrivacyPage() {
-  return <LegalPlaceholder title={strings.legal.privacy} />
+export default function Privacy() {
+  return <LegalDocument title={strings.legal.privacy} text={privacy} />
 }

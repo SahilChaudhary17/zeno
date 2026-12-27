@@ -13,6 +13,7 @@ from app.errors.exceptions import EmailTakenError, InvalidCredentialsError, TooM
 from app.orm import auth_queries as queries
 from app.orm.models import LoginAttempt, User, UserSession, UserSettings, utcnow
 from app.services.auth.passwords import hash_password, verify_password
+from app.services.companion import sessions as companion_sessions
 
 LOGIN_WINDOW = timedelta(minutes=15)
 
@@ -81,7 +82,7 @@ async def login(db: AsyncSession, data: LoginRequest) -> AuthResult:
     await _register_attempt(db, data.email)
     user = await queries.get_user_by_email(db, data.email)
     valid = await verify_password(data.password, user.password_hash if user else None)
-    if user is None or not valid:
+    if user is None or not valid or user.deleted_at:
         raise InvalidCredentialsError
     await queries.delete_login_attempts(db, data.email)
     user.last_active_at = utcnow()
@@ -105,10 +106,18 @@ async def get_user_settings(db: AsyncSession, user: User) -> UserSettings:
 
 
 async def logout(db: AsyncSession, token: str) -> None:
+    await companion_sessions.end_for_token(db, _token_hash(token))
     await queries.revoke_session(db, _token_hash(token), utcnow())
     await db.commit()
 
 
+async def revoke_other_sessions(db: AsyncSession, user: User, keep_token: str) -> None:
+    """Sign out everywhere but here. The caller commits."""
+    await companion_sessions.end_all(db, user.id)
+    await queries.revoke_user_sessions(db, user.id, utcnow(), keep=_token_hash(keep_token))
+
+
 async def logout_all(db: AsyncSession, user: User) -> None:
+    await companion_sessions.end_all(db, user.id)
     await queries.revoke_user_sessions(db, user.id, utcnow())
     await db.commit()

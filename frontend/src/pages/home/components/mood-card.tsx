@@ -1,7 +1,8 @@
 import { Smile } from 'lucide-react'
-import { SectionCard } from '@/pages/home/components/section-card'
+import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
+import { useTool } from '@/shared/hooks/use-tool'
 import { addDays, formatDate } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 import { cn } from '@/shared/lib/utils'
@@ -9,13 +10,14 @@ import type { Mood } from '@/shared/types/api'
 
 const MOODS: Mood[] = ['rough', 'low', 'okay', 'good']
 const SHADE: Record<Mood, string> = {
-  rough: 'h-2 bg-rose-500',
-  low: 'h-4 bg-amber-500',
-  okay: 'h-6 bg-sky-500',
-  good: 'h-8 bg-emerald-500',
+  rough: 'h-2 bg-destructive',
+  low: 'h-4 bg-warning',
+  okay: 'h-6 bg-info',
+  good: 'h-8 bg-success',
 }
 
 export function MoodCard({ day, user }: Omit<HomeData, 'now'>) {
+  const { run, pending } = useTool()
   const week = Array.from({ length: 7 }, (_, i) => addDays(day.date, i - 6))
 
   return (
@@ -24,9 +26,14 @@ export function MoodCard({ day, user }: Omit<HomeData, 'now'>) {
         type="single"
         variant="outline"
         value={day.mood ?? ''}
-        disabled
+        disabled={pending}
         aria-label={strings.home.mood}
         className="w-full"
+        onValueChange={(value) => {
+          if (value && value !== day.mood) {
+            void run('mood.set', { value, date: day.date })
+          }
+        }}
       >
         {MOODS.map((mood) => (
           <ToggleGroupItem key={mood} value={mood} className="flex-1">

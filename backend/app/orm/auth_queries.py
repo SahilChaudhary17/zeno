@@ -22,6 +22,7 @@ async def get_user_for_token(db: AsyncSession, token_hash: str, now: datetime) -
             UserSession.token_hash == token_hash,
             UserSession.revoked_at.is_(None),
             UserSession.expires_at > now,
+            User.deleted_at.is_(None),
         )
     )
 
@@ -34,12 +35,15 @@ async def revoke_session(db: AsyncSession, token_hash: str, now: datetime) -> No
     )
 
 
-async def revoke_user_sessions(db: AsyncSession, user_id: int, now: datetime) -> None:
-    await db.execute(
-        update(UserSession)
-        .where(UserSession.user_id == user_id, UserSession.revoked_at.is_(None))
-        .values(revoked_at=now)
+async def revoke_user_sessions(
+    db: AsyncSession, user_id: int, now: datetime, *, keep: str | None = None
+) -> None:
+    query = update(UserSession).where(
+        UserSession.user_id == user_id, UserSession.revoked_at.is_(None)
     )
+    if keep is not None:
+        query = query.where(UserSession.token_hash != keep)
+    await db.execute(query.values(revoked_at=now))
 
 
 async def count_login_attempts(db: AsyncSession, email: str, since: datetime) -> int:

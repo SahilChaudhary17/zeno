@@ -23,7 +23,6 @@ export function TargetsFields({ answers, currency }: TargetsFieldsProps) {
             name="water"
             type="number"
             min={1}
-            max={30}
             defaultValue={answers.water_glasses ?? 8}
             required
           />
@@ -35,7 +34,6 @@ export function TargetsFields({ answers, currency }: TargetsFieldsProps) {
             name="steps"
             type="number"
             min={0}
-            max={100000}
             defaultValue={answers.steps ?? 8000}
             required
           />
@@ -48,7 +46,6 @@ export function TargetsFields({ answers, currency }: TargetsFieldsProps) {
           name="budget"
           type="number"
           min={1 / scale}
-          max={10_000_000 / scale}
           step={1 / scale}
           defaultValue={budget === undefined ? '' : budget / scale}
         />
@@ -65,7 +62,6 @@ export function TargetsFields({ answers, currency }: TargetsFieldsProps) {
             name="pages"
             type="number"
             min={1}
-            max={5000}
             defaultValue={answers.book?.total_pages}
           />
         </Field>
