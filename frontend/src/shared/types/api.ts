@@ -155,3 +155,9 @@ export interface ActivityItem {
   source: 'llm' | 'ui'
   created_at: string
 }
+
+/** `reply` is set instead of `transcript` when the turn stops at speech to text. */
+export interface Transcription {
+  transcript: string | null
+  reply: CompanionResponse | null
+}

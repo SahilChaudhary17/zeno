@@ -4,6 +4,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
 
+from app.custom_types.tools import CompanionResponse
+
 RequestId = Annotated[str, StringConstraints(min_length=8, max_length=36)]
 
 
@@ -45,3 +47,10 @@ class CompanionTextRequest(_Strict):
     request_id: RequestId
     session_id: RequestId | None = None
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class TranscribeResponse(BaseModel):
+    """What was heard. `reply` is set instead when the turn stops here."""
+
+    transcript: str | None = None
+    reply: CompanionResponse | None = None

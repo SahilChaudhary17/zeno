@@ -278,7 +278,7 @@ _add(
     "Add an event, trip or birthday.",
     events.EventCreateArgs,
     events.event_create,
-    "Added {title} on {date}",
+    "Added {title} on {when}",
     intents=("plan",),
 )
 _add(
@@ -432,7 +432,7 @@ _add(
     "Move or rename a calendar event.",
     events.EventUpdateArgs,
     events.event_update,
-    "Updated {title} ({date})",
+    "Updated {title} ({when})",
     intents=("plan",),
 )
 _add(

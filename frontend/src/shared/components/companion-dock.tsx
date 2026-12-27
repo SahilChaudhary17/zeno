@@ -1,5 +1,6 @@
-import { Loader2, Send, Sparkles, Square, Undo2, X } from 'lucide-react'
+import { Loader2, Mic, Send, Sparkles, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { CompanionChat } from '@/shared/components/companion-chat'
 import { DayPanel, NoteForm } from '@/shared/components/day-panel'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
@@ -29,15 +30,16 @@ export function CompanionDock() {
   const { user } = useAuth()
   const { day } = useDay()
   const now = useNow(15_000)
-  const { thread, error, busy, mock, sendText, sendAudio, undo, end, fail } = useCompanion()
+  const companion = useCompanion()
+  const { thread, pending, transcribing, error, busy, mock, checkMode } = companion
+  const { sendText, sendAudio, undo, end, fail } = companion
   const { recording, start, stop, cancel } = useVoiceRecorder(sendAudio, fail)
   const { locate } = useSky()
   const press = useRef<{ timer: number; long: boolean }>({ timer: 0, long: false })
-  const bottom = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    bottom.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [thread, busy, open])
+    if (open) checkMode()
+  }, [open, checkMode])
 
   useEffect(() => {
     const isTalkKey = (event: KeyboardEvent) =>
@@ -108,12 +110,16 @@ export function CompanionDock() {
     window.addEventListener('pointercancel', release)
   }
 
+  /** The closed button only opens the panel: Zeno listens when the mic is tapped or held. */
   function tap() {
     if (press.current.long) return // the release of a long press
-    showChat()
-    if (recording) return stop()
-    // The first use asks for the microphone and, for the banner weather, the location.
+    // The first use asks for the location, for the banner weather.
     locate()
+    if (recording) {
+      showChat()
+      return stop()
+    }
+    if (!open) return showChat()
     void start()
   }
 
@@ -126,19 +132,29 @@ export function CompanionDock() {
           variant={recording ? 'destructive' : 'default'}
           className={cn(
             'shrink-0 touch-none rounded-full select-none',
-            open ? 'size-10' : 'size-14 shadow-lg',
+            open ? 'size-9' : 'size-14 shadow-lg',
             recording && 'ring-4 ring-destructive/30 motion-safe:animate-pulse',
           )}
-          aria-label={recording ? t.stop : t.open}
+          aria-label={recording ? t.stop : open ? t.talk : t.open}
           disabled={busy}
           onPointerDown={pressStart}
           onContextMenu={(event) => event.preventDefault()}
           onClick={tap}
         >
-          {busy ? <Loader2 className="animate-spin" /> : recording ? <Square /> : <Sparkles />}
+          {busy ? (
+            <Loader2 className="animate-spin" />
+          ) : recording ? (
+            <Square />
+          ) : open ? (
+            <Mic />
+          ) : (
+            <Sparkles />
+          )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="left">{recording ? t.stop : t.holdHint}</TooltipContent>
+      <TooltipContent side="left">
+        {recording ? t.stop : open ? t.holdHint : t.openHint}
+      </TooltipContent>
     </Tooltip>
   )
 
@@ -174,71 +190,19 @@ export function CompanionDock() {
             <>
               {mock && <p className="mb-2 rounded-lg bg-muted p-2 text-xs">{t.mock}</p>}
 
-              <div
-                aria-live="polite"
-                className="mb-3 min-h-0 flex-1 space-y-3 overflow-y-auto text-sm"
-              >
-                {!thread.length && !busy && !recording && !error && (
-                  <p className="text-muted-foreground">{t.hint}</p>
-                )}
-                {thread.map(({ response, undone }) => (
-                  <div key={response.request_id} className="space-y-1">
-                    {response.transcript && (
-                      <p className="ml-8 w-fit justify-self-end rounded-xl bg-secondary px-3 py-1.5 text-secondary-foreground">
-                        {response.transcript}
-                      </p>
-                    )}
-                    {response.executed.length > 0 ? (
-                      <ul className="space-y-1">
-                        {response.executed.map((item) => (
-                          <li
-                            key={item.execution_id}
-                            className={cn(
-                              'rounded-lg bg-muted px-2 py-1',
-                              undone && 'line-through',
-                            )}
-                          >
-                            {item.summary}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="font-medium">{response.reply_text}</p>
-                    )}
-                    {response.executed.length > 0 &&
-                      response.rejected.map((item, index) => (
-                        <p key={index} className="text-destructive">
-                          {item.reason}
-                        </p>
-                      ))}
-                    {response.batch_id &&
-                      (undone ? (
-                        <p className="text-muted-foreground">{t.undone}</p>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void undo(response.batch_id as string)}
-                        >
-                          <Undo2 />
-                          {t.undo}
-                        </Button>
-                      ))}
-                  </div>
-                ))}
-                {recording && (
-                  <p className="font-medium text-primary-ink">{held ? t.holding : t.listening}</p>
-                )}
-                {busy && (
-                  <p className="flex items-center gap-2 text-muted-foreground">
-                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                    {t.thinking}
-                  </p>
-                )}
-                {error && <p className="text-destructive">{error}</p>}
-                <div ref={bottom} />
-              </div>
+              <CompanionChat
+                thread={thread}
+                pending={pending}
+                busy={busy}
+                transcribing={transcribing && !pending}
+                listening={recording ? (held ? t.holding : t.listening) : null}
+                error={error}
+                onPick={(suggestion) => {
+                  cancel() // picked instead of talking
+                  void sendText(suggestion)
+                }}
+                onUndo={(batchId) => void undo(batchId)}
+              />
 
               <form onSubmit={submit} className="flex gap-2">
                 <Input

@@ -126,18 +126,19 @@ async def test_invalid_model_output_runs_nothing(
     assert res["outcome"] == "failed" and res["executed"] == []
 
 
-async def test_voice_runs_the_same_turn(client: AsyncClient) -> None:
+async def test_voice_is_transcribed_then_runs_as_text(client: AsyncClient) -> None:
     await onboard(client)
     res = await client.post(
-        "/api/v1/companion/voice",
+        "/api/v1/companion/transcribe",
         data={"request_id": str(uuid.uuid4())},
         files={"audio": ("a.webm", b"fake", "audio/webm")},
     )
-    body = res.json()
-    assert res.status_code == 200 and body["outcome"] == "executed", body
-    assert body["transcript"] and len(body["executed"]) == 2
+    heard = res.json()
+    assert res.status_code == 200 and heard["transcript"] and heard["reply"] is None, heard
+    body = await say(client, heard["transcript"])
+    assert body["outcome"] == "executed" and len(body["executed"]) == 2, body
     bad = await client.post(
-        "/api/v1/companion/voice",
+        "/api/v1/companion/transcribe",
         data={"request_id": str(uuid.uuid4())},
         files={"audio": ("a.txt", b"x", "text/plain")},
     )
@@ -339,7 +340,7 @@ async def test_long_voice_in_segments_and_daily_quota(
 
     async def voice(seconds: int) -> dict[str, Any]:
         res = await client.post(
-            "/api/v1/companion/voice",
+            "/api/v1/companion/transcribe",
             data={"request_id": str(uuid.uuid4()), "seconds": str(seconds)},
             files=[("audio", ("a", b"one", "audio/webm")), ("audio", ("b", b"two", "audio/webm"))],
         )
@@ -348,7 +349,8 @@ async def test_long_voice_in_segments_and_daily_quota(
 
     first = await voice(580)
     assert first["transcript"].count("glasses") == 2, first
-    assert (await voice(30))["outcome"] == "quota_exceeded"
+    assert (await say(client, first["transcript"]))["executed"]
+    assert (await voice(30))["reply"]["outcome"] == "quota_exceeded"
     usage = await rows(db, SarvamUsage)
     assert {u.product for u in usage} == {"stt", "triage", "chat"}
     res = await client.request("DELETE", "/api/v1/privacy/account", json={"password": PASSWORD})
@@ -427,3 +429,17 @@ def test_tools_are_offered_by_topic() -> None:
     assert "water.add" in allowed({}, "log", {"log"}, set())  # no topic: by intent
     assert {"task.complete", "block.create"} <= allowed({}, "log", {"log"}, {"schedule"})
     assert not allowed({"topic_health": 0.9}, "question", {"question"}, {"health"})
+
+
+async def test_a_meeting_lasts_half_an_hour_and_keeps_its_length_when_moved(
+    client: AsyncClient,
+) -> None:
+    await onboard(client)
+    tomorrow = str(date.fromisoformat((await day(client))["date"]) + timedelta(days=1))
+    made = await run(
+        client, "event.create", title="Ravi", date=tomorrow, kind="other", start="17:00"
+    )
+    assert made["executed"][0]["summary"] == f"Added Ravi on {tomorrow}, 17:00–17:30", made
+    event = (await day(client))["events"][0]
+    moved = await run(client, "event.update", event_ref=event["id"], start="18:15")
+    assert moved["executed"][0]["summary"].endswith("18:15–18:45)"), moved
