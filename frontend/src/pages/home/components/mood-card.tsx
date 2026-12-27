@@ -10,10 +10,10 @@ import type { Mood } from '@/shared/types/api'
 
 const MOODS: Mood[] = ['rough', 'low', 'okay', 'good']
 const SHADE: Record<Mood, string> = {
-  rough: 'h-2 bg-rose-500',
-  low: 'h-4 bg-amber-500',
-  okay: 'h-6 bg-sky-500',
-  good: 'h-8 bg-emerald-500',
+  rough: 'h-2 bg-destructive',
+  low: 'h-4 bg-warning',
+  okay: 'h-6 bg-info',
+  good: 'h-8 bg-success',
 }
 
 export function MoodCard({ day, user }: Omit<HomeData, 'now'>) {

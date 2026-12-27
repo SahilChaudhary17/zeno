@@ -1,5 +1,7 @@
 import json
 import uuid
+from datetime import date, timedelta
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -8,6 +10,8 @@ from httpx import AsyncClient
 from test_tools import day, onboard, run, undo
 
 from app.configs.settings import get_settings
+from app.custom_types.companion import model_turn
+from app.services.companion import prompt_builder
 from app.services.sarvam import client as sarvam
 
 
@@ -28,7 +32,7 @@ async def say(client: AsyncClient, text: str, request_id: str | None = None) -> 
 def model_says(monkeypatch: pytest.MonkeyPatch, *replies: str) -> None:
     queue = list(replies)
 
-    async def fake(system: str, user: str) -> str:
+    async def fake(system: str, user: str, tools: list, **_: Any) -> str:
         return queue.pop(0)
 
     monkeypatch.setattr(sarvam, "complete", fake)
@@ -141,3 +145,82 @@ async def test_mock_understands_a_time_then_moves_it(client: AsyncClient) -> Non
     assert (await say(client, "gym at 7pm"))["executed"][0]["tool"] == "block.create"
     assert (await say(client, "move gym to 8pm"))["executed"][0]["tool"] == "block.update"
     assert (await day(client))["blocks"][0]["start"] == "20:00"
+
+
+def test_function_calls_become_a_model_turn() -> None:
+    turn = sarvam.turn_json([("water__add", '{"glasses": 2}'), ("clarify", '{"question": "?"}')])
+    assert json.loads(turn) == {
+        "type": "tool_calls",
+        "tool_calls": [{"tool": "water.add", "args": {"glasses": 2}}],
+    }
+    assert json.loads(sarvam.turn_json([("clarify", '{"question": "Which one?"}')])) == {
+        "type": "clarify",
+        "question": "Which one?",
+    }
+    for bad in ([], [("water__add", "{oops")]):
+        with pytest.raises(ValueError):
+            model_turn.validate_json(sarvam.turn_json(bad))
+
+
+def test_only_allowed_tools_are_offered() -> None:
+    offered = prompt_builder.tool_definitions(frozenset({"water.add"}))
+    names = [t["function"]["name"] for t in offered]
+    assert names == ["water__add", "clarify", "answer", "unsupported"]
+
+
+async def test_model_times_are_local_clock(client: AsyncClient, db: Sessions, monkeypatch) -> None:
+    await onboard(client)
+    day_after = (date.today() + timedelta(days=2)).isoformat()
+    args = {"text": "call mum", "date": day_after, "time": "09:00:00.000Z"}
+    model_says(monkeypatch, calls(("reminder.create", args)))
+    res = await say(client, "remind me to call mum at 9")
+    assert res["outcome"] == "executed", res
+    assert "09:00" in res["executed"][0]["summary"]
+
+
+async def test_model_is_asked_for_the_rest_without_repeats(monkeypatch) -> None:
+    def call(name: str, args: str) -> Any:
+        return SimpleNamespace(id=name + args, function=SimpleNamespace(name=name, arguments=args))
+
+    passes = [
+        [call("water__add", '{"glasses": 2}')],
+        [call("event__create", '{"title": "Call", "start": "05:00"}')],
+        [call("water__add", '{ "glasses": 2 }'), call("event__create", '{"title": "call"}')],
+    ]
+
+    async def fake(messages: list, tools: list, choice: str) -> list:
+        return passes.pop(0)
+
+    monkeypatch.setattr(sarvam, "_calls", fake)
+    monkeypatch.setattr(sarvam, "is_mock", lambda: False)
+    turn = json.loads(await sarvam.complete("system", "user", []))
+    assert [c["tool"] for c in turn["tool_calls"]] == ["water.add", "event.create"]
+
+
+async def test_a_single_request_costs_one_chat_call(monkeypatch) -> None:
+    asked = []
+
+    async def fake(messages: list, tools: list, choice: str) -> list:
+        asked.append(choice)
+        function = SimpleNamespace(name="water__add", arguments='{"glasses": 2}')
+        return [SimpleNamespace(id="1", function=function)]
+
+    monkeypatch.setattr(sarvam, "_calls", fake)
+    monkeypatch.setattr(sarvam, "is_mock", lambda: False)
+    await sarvam.complete("system", "user", [], one_request=True)
+    assert asked == ["required"]
+
+
+@pytest.mark.parametrize(
+    ("text", "one"),
+    [
+        ("Add two glasses of water.", True),
+        ("drank water and call mum", False),
+        ("Gym moved to 7. Lunch was 12 bucks", False),
+        ("read 20 pages, spent 5", False),
+        ("I want to finish the deck call the dentist book the flight buy milk today", False),
+        ("दो गिलास पानी पिया", False),
+    ],
+)
+def test_which_messages_are_one_request(text: str, one: bool) -> None:
+    assert sarvam.is_one_request(text) is one

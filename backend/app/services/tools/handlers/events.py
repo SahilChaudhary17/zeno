@@ -9,7 +9,7 @@ from pydantic import model_validator
 from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
 from app.orm.models import Event, Reminder
 from app.services.tools.context import ToolContext
-from app.services.tools.handlers._common import create, soft_delete, update
+from app.services.tools.handlers._common import LocalTime, create, soft_delete, update
 
 EventCategory = Literal["work", "me", "family", "health", "money", "trips"]
 
@@ -23,8 +23,8 @@ class EventCreateArgs(ToolArgs):
     title: text(80)  # type: ignore[valid-type]
     date: Date
     kind: Literal["trip", "birthday", "other"]
-    start: Time | None = None
-    end: Time | None = None
+    start: LocalTime | None = None
+    end: LocalTime | None = None
     category: EventCategory | None = None
 
 
@@ -32,8 +32,8 @@ class EventUpdateArgs(ToolArgs):
     event_ref: Ref
     title: text(80) | None = None  # type: ignore[valid-type]
     date: Date | None = None
-    start: Time | None = None
-    end: Time | None = None
+    start: LocalTime | None = None
+    end: LocalTime | None = None
     category: EventCategory | None = None
 
     @model_validator(mode="after")
@@ -50,7 +50,7 @@ class EventDeleteArgs(ToolArgs):
 class ReminderCreateArgs(ToolArgs):
     text: text(120)  # type: ignore[valid-type]
     date: Date
-    time: Time
+    time: LocalTime
 
 
 async def event_create(ctx: ToolContext, args: EventCreateArgs) -> HandlerResult:

@@ -15,10 +15,10 @@ const FIRST_HOUR = 6
 const HOUR_HEIGHT = 44 // px
 const WAKING = 16 * 60 // 06:00 to 22:00
 const KIND: Record<Block['kind'], string> = {
-  focus: 'border-indigo-500 bg-indigo-500/10',
-  habit: 'border-emerald-500 bg-emerald-500/10',
-  free: 'border-amber-500 bg-amber-500/10',
-  event: 'border-rose-500 bg-rose-500/10',
+  focus: 'border-chart-1 bg-chart-1/10',
+  habit: 'border-chart-3 bg-chart-3/15',
+  free: 'border-chart-2 bg-chart-2/15',
+  event: 'border-chart-4 bg-chart-4/10',
 }
 
 const span = (b: Block) => toMinutes(b.end) - toMinutes(b.start)
@@ -213,7 +213,7 @@ export function Timeline({ day, user, now }: HomeData) {
             </div>
           ))}
           {isToday && now >= first * 60 && (
-            <div className="absolute right-0 left-12 h-0.5 bg-rose-500" style={{ top: y(now) }} />
+            <div className="absolute right-0 left-12 h-0.5 bg-destructive" style={{ top: y(now) }} />
           )}
         </div>
       </div>

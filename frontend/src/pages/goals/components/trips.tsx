@@ -53,7 +53,7 @@ export function Trips({ data, locale }: TripsProps) {
                 empty={t.nothingPacked}
               />
             ) : (
-              <div className="flex aspect-[5/3] flex-col items-center justify-center gap-1 rounded-lg bg-gradient-to-br from-amber-200 to-sky-300 text-slate-900">
+              <div className="flex aspect-[5/3] flex-col items-center justify-center gap-1 rounded-lg bg-gradient-to-br from-highlight/40 to-primary/25 text-foreground">
                 <span className="text-4xl font-bold">{daysBetween(data.today, trip.date)}</span>
                 <span className="text-sm">{relativeDay(data.today, trip.date, locale)}</span>
                 <span className="text-sm">

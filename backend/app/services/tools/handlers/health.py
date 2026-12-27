@@ -1,5 +1,4 @@
 from datetime import date as Date
-from datetime import time as Time
 from typing import Annotated, Literal
 
 from pydantic import Field
@@ -19,7 +18,7 @@ from app.orm.models import (
 )
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
-from app.services.tools.handlers._common import create, soft_delete, update
+from app.services.tools.handlers._common import LocalTime, create, soft_delete, update
 
 WATER_DAILY_CAP = 30
 FOCUS_DAILY_CAP = 960
@@ -110,8 +109,8 @@ class StepsAddArgs(ToolArgs):
 
 class SleepLogArgs(ToolArgs):
     date: Date
-    bed: Time
-    wake: Time
+    bed: LocalTime
+    wake: LocalTime
 
 
 class FoodAddArgs(ToolArgs):

@@ -4,13 +4,21 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 
 ## [Unreleased]
 
+### Changed
+- One colour palette across the app, in light and dark, with a matching icon (F0, web)
+
 ### Added
 - Talk or type to Zeno from any page: one sentence can log, plan and take notes, with Undo (F1–F3, web+api)
+- Zeno uses the AI's native tool calling, handles several actions in one sentence, and no longer reads "add water" as planning (F2, api)
 - Offline demo mode for the companion when no AI key is set (F1, api)
 - Health, Wallet, Calendar, Goals, Reading, Journal, Weekly review and People pages replace the "coming soon" screens, with Undo on changes (web+api)
 - Lifestyle page: yoga and breathing, running, garden, study and travel (web+api)
 - Settings page: targets, budgets and theme, password change, data download and account deletion (F10, web+api)
 - Zeno can act on the new pages (groceries, chores, goals, savings, sleep, plants and more) and can plan the day; 84 tools in all; migration 0004 (F2, api)
+
+### Fixed
+- A simple command now makes one AI chat request instead of two (F2, api)
+- Times understood by Zeno are kept as your local time instead of UTC (F2, api)
 
 ### Security
 - A reference to one kind of item can no longer act on another kind with the same id (api)

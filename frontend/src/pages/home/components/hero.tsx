@@ -61,7 +61,7 @@ export function Hero({ day, user, now }: HomeData) {
   ]
 
   return (
-    <section className="relative isolate flex flex-col items-center gap-6 overflow-hidden rounded-2xl p-6 text-white md:flex-row md:p-8">
+    <section className="relative isolate flex flex-col items-center gap-6 overflow-hidden rounded-2xl p-6 text-on-scene md:flex-row md:p-8">
       <Landscape phase={phase} />
       <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
         <p className="text-xs font-semibold tracking-wide uppercase">
@@ -75,7 +75,7 @@ export function Hero({ day, user, now }: HomeData) {
         <p>{line}</p>
         <dl className="grid max-w-md grid-cols-3 gap-2">
           {counters.map((counter) => (
-            <div key={counter.label} className="rounded-xl border border-white/20 bg-white/10 p-3">
+            <div key={counter.label} className="rounded-xl border border-on-scene/20 bg-on-scene/10 p-3">
               <dt className="text-xs font-semibold uppercase">{counter.label}</dt>
               <dd className="flex items-baseline gap-1">
                 <span className="text-2xl font-semibold">{counter.value}</span>
@@ -85,7 +85,7 @@ export function Hero({ day, user, now }: HomeData) {
                 <Progress
                   value={counter.share * 100}
                   aria-label={counter.label}
-                  className="mt-2 h-1 bg-white/20 *:bg-white"
+                  className="mt-2 h-1 bg-on-scene/20 *:bg-on-scene"
                 />
               )}
             </div>
@@ -93,8 +93,8 @@ export function Hero({ day, user, now }: HomeData) {
         </dl>
         <div className="flex flex-wrap items-center gap-2">
           <CloseDayDialog day={day} locale={user.locale} />
-          <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium">
-            <Flame className="size-3.5 text-amber-300" />
+          <span className="inline-flex items-center gap-1 rounded-full bg-on-scene/15 px-3 py-1.5 text-xs font-medium">
+            <Flame className="size-3.5 text-highlight" />
             {day.streak.current}d streak · Score {day.score}
           </span>
           <ToggleGroup
@@ -103,14 +103,14 @@ export function Hero({ day, user, now }: HomeData) {
             value={phase}
             onValueChange={(value) => setPreview((value as Phase) || null)}
             aria-label={strings.home.phaseLabel}
-            className="rounded-full bg-white/10 p-0.5"
+            className="rounded-full bg-on-scene/10 p-0.5"
           >
             {PHASES.map(([name, Icon]) => (
               <ToggleGroupItem
                 key={name}
                 value={name}
                 aria-label={strings.home.phase[name]}
-                className="rounded-full! text-white hover:bg-white/20 hover:text-white data-[state=on]:bg-white data-[state=on]:text-slate-900"
+                className="rounded-full! text-on-scene hover:bg-on-scene/20 hover:text-on-scene data-[state=on]:bg-on-scene data-[state=on]:text-scene-ink"
               >
                 <Icon />
               </ToggleGroupItem>

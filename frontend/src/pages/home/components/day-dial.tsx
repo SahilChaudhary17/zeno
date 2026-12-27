@@ -19,7 +19,7 @@ export function DayDial({ day, now }: Pick<HomeData, 'day' | 'now'>) {
           cy="120"
           r={RADIUS}
           fill="none"
-          stroke="white"
+          stroke="var(--on-scene)"
           strokeOpacity="0.18"
           strokeWidth="20"
         />
@@ -33,7 +33,7 @@ export function DayDial({ day, now }: Pick<HomeData, 'day' | 'now'>) {
               cy="120"
               r={RADIUS}
               fill="none"
-              stroke={b.id === current?.id ? '#fbbf24' : 'white'}
+              stroke={b.id === current?.id ? 'var(--highlight)' : 'var(--on-scene)'}
               strokeOpacity="0.85"
               strokeWidth="14"
               pathLength={1440}
@@ -50,7 +50,7 @@ export function DayDial({ day, now }: Pick<HomeData, 'day' | 'now'>) {
           y1="14"
           x2="120"
           y2="42"
-          stroke="#fbbf24"
+          stroke="var(--highlight)"
           strokeWidth="3"
           strokeLinecap="round"
           transform={`rotate(${(now / 1440) * 360} 120 120)`}
@@ -64,7 +64,7 @@ export function DayDial({ day, now }: Pick<HomeData, 'day' | 'now'>) {
               y={120 - 112 * Math.cos(angle)}
               textAnchor="middle"
               dominantBaseline="central"
-              fill="white"
+              fill="var(--on-scene)"
               fontSize="10"
             >
               {String(hour).padStart(2, '0')}

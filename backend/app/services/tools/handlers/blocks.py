@@ -14,6 +14,7 @@ from app.orm.models import Block
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
 from app.services.tools.handlers._common import (
+    LocalTime,
     add_minutes,
     create,
     hhmm,
@@ -27,8 +28,8 @@ BlockKind = Literal["focus", "habit", "free", "event"]
 class BlockCreateArgs(ToolArgs):
     title: text(80)  # type: ignore[valid-type]
     date: Date
-    start: Time
-    end: Time
+    start: LocalTime
+    end: LocalTime
     kind: BlockKind
 
 
@@ -36,8 +37,8 @@ class BlockUpdateArgs(ToolArgs):
     block_ref: Ref
     title: text(80) | None = None  # type: ignore[valid-type]
     date: Date | None = None
-    start: Time | None = None
-    end: Time | None = None
+    start: LocalTime | None = None
+    end: LocalTime | None = None
 
     @model_validator(mode="after")
     def _something(self) -> "BlockUpdateArgs":
@@ -53,7 +54,7 @@ class BlockDeleteArgs(ToolArgs):
 class BlockShiftArgs(ToolArgs):
     date: Date
     minutes: int
-    from_time: Time
+    from_time: LocalTime
 
     @model_validator(mode="after")
     def _range(self) -> "BlockShiftArgs":

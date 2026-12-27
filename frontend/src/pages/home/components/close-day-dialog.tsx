@@ -99,7 +99,7 @@ export function CloseDayDialog({ day, locale }: CloseDayDialogProps) {
         {day.gratitude.length > 0 && (
           <div className="rounded-lg border p-3">
             <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Heart className="size-3.5 text-rose-500" />
+              <Heart className="size-3.5 text-chart-4" />
               Grateful for today
             </p>
             <ul className="flex flex-col gap-1 text-sm">
