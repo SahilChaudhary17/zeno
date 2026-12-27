@@ -21,7 +21,7 @@ export function BookRow({ book }: BookRowProps) {
             className="min-w-0 flex-1 truncate rounded text-left hover:underline"
           >
             {book.title}
-            {book.rating && <span className="ml-2 text-amber-500">{'★'.repeat(book.rating)}</span>}
+            {book.rating && <span className="ml-2 text-warning">{'★'.repeat(book.rating)}</span>}
           </button>
         }
         title={book.title}

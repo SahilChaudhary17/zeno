@@ -47,7 +47,7 @@ export function Breathing({ today }: BreathingProps) {
         <div
           aria-hidden="true"
           className={cn(
-            'size-32 rounded-full bg-sky-400/40 transition-transform ease-in-out',
+            'size-32 rounded-full bg-primary/30 transition-transform ease-in-out',
             inhaling ? 'scale-100 duration-[4000ms]' : 'scale-50 duration-[6000ms]',
           )}
         />

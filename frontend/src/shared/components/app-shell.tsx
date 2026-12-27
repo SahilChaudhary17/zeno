@@ -175,7 +175,7 @@ function ShellInner() {
   }, [])
 
   return (
-    <div className="min-h-svh bg-muted/40 md:pl-20">
+    <div className="min-h-svh md:pl-20">
       <nav
         aria-label={strings.nav.main}
         className="fixed inset-y-3 left-3 z-20 hidden w-14 flex-col items-center gap-1 overflow-y-auto rounded-2xl border bg-card py-3 md:flex"

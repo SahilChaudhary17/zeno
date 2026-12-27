@@ -1,6 +1,7 @@
 """One companion turn (AGENTS.md §8.3.3): triage, context, model, executor."""
 
 from datetime import timedelta
+from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -52,16 +53,18 @@ async def _previous(db: AsyncSession, user: User) -> CompanionTurn | None:
     return None
 
 
-async def _ask_model(system: str, user_message: str) -> ModelTurn | None:
+async def _ask_model(
+    system: str, user_message: str, tools: list[dict[str, Any]], *, one_request: bool
+) -> ModelTurn | None:
     """One retry with the validation error appended, then give up (no tool runs)."""
     message = user_message
     for _ in range(2):
-        raw = await sarvam.complete(system, message)
+        raw = await sarvam.complete(system, message, tools, one_request=one_request)
         try:
-            return model_turn.validate_json(raw.strip().removeprefix("```json").strip("` \n"))
+            return model_turn.validate_json(raw)
         except ValidationError as error:
             first = error.errors()[0]["msg"]
-            message = f"{user_message}\n\nYour last reply was invalid: {first}. Reply with JSON."
+            message = f"{user_message}\n\nYour last reply was invalid: {first}. Call a function."
     return None
 
 
@@ -116,8 +119,11 @@ async def run_text(
         }
     try:
         turn = await _ask_model(
-            prompt_builder.system_prompt(allowed),
+            prompt_builder.system_prompt(),
             prompt_builder.user_prompt(snapshot, text, follow_up),
+            prompt_builder.tool_definitions(allowed),
+            # An answer to our question may finish a request that held several.
+            one_request=previous is None and sarvam.is_one_request(text),
         )
     except sarvam.SarvamError:
         return unavailable()

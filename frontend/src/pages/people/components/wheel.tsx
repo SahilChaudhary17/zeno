@@ -27,7 +27,7 @@ export function Wheel({ data }: WheelProps) {
     setPicked(names[winner])
   }
   const stops = names
-    .map((_, i) => `hsl(${(i * 360) / names.length} 60% 70%) ${i * slice}deg ${(i + 1) * slice}deg`)
+    .map((_, i) => `color-mix(in oklab, var(--chart-${(i % 5) + 1}) 40%, var(--card)) ${i * slice}deg ${(i + 1) * slice}deg`)
     .join(', ')
 
   return (
@@ -45,7 +45,7 @@ export function Wheel({ data }: WheelProps) {
             {names.map((name, i) => (
               <span
                 key={name + i}
-                className="absolute inset-0 flex justify-center pt-3 text-xs font-medium text-slate-900"
+                className="absolute inset-0 flex justify-center pt-3 text-xs font-medium text-foreground"
                 style={{ transform: `rotate(${i * slice + slice / 2}deg)` }}
               >
                 {name}

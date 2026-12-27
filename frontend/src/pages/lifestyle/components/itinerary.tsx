@@ -70,7 +70,7 @@ export function Itinerary({ trip }: ItineraryProps) {
         role="img"
         aria-label={t.map}
         onClick={place}
-        className="aspect-square w-full cursor-crosshair rounded-lg border bg-emerald-500/10"
+        className="aspect-square w-full cursor-crosshair rounded-lg border bg-success/10"
       >
         {Array.from({ length: 9 }, (_, i) => (i + 1) * 100).map((v) => (
           <path key={v} d={`M${v} 0V${SIZE}M0 ${v}H${SIZE}`} className="stroke-border" />

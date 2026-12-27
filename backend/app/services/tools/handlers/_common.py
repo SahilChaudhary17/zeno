@@ -1,12 +1,26 @@
 """Shared handler helpers."""
 
 from datetime import date, datetime, time, timedelta
-from typing import Any
+from typing import Annotated, Any
+
+from pydantic import AfterValidator, WithJsonSchema
 
 from app.custom_types.tools import HandlerResult
 from app.orm.base import Base
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
+
+
+def _wall_clock(value: time) -> time:
+    """Times are the user's local clock. Models like to add a `Z`, which would mean UTC."""
+    return value.replace(tzinfo=None, second=0, microsecond=0)
+
+
+LocalTime = Annotated[
+    time,
+    AfterValidator(_wall_clock),
+    WithJsonSchema({"type": "string", "description": "Local time, 24 hour, HH:MM"}),
+]
 
 
 def add_minutes(value: time, minutes: int) -> time | None:

@@ -47,7 +47,7 @@ export function TaskRow({ task }: { task: Task }) {
         aria-label={task.top_three ? strings.forms.dropTop : strings.forms.makeTop}
         onClick={() => void run('task.update', { task_ref: task.id, top_three: !task.top_three })}
       >
-        <Star className={cn('size-3.5', task.top_three && 'fill-amber-400 text-amber-500')} />
+        <Star className={cn('size-3.5', task.top_three && 'fill-highlight text-highlight')} />
       </Button>
       <Button
         variant="ghost"

@@ -17,7 +17,7 @@ export function Mountain({ goals }: MountainProps) {
       viewBox="0 0 600 200"
       role="img"
       aria-label={`${t.mountain}: ${goals.map((g) => `${g.name} ${t.percent(g.percent)}`).join(', ')}`}
-      className="w-full rounded-xl border bg-gradient-to-b from-sky-100 to-card dark:from-slate-800"
+      className="w-full rounded-xl border bg-gradient-to-b from-secondary to-card"
     >
       <path d="M0 200 L150 110 L230 140 L420 30 L600 200 Z" className="fill-primary/20" />
       <path d="M420 30 L385 62 L410 56 L425 68 L440 56 L458 66 Z" className="fill-card" />

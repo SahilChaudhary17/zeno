@@ -66,7 +66,7 @@ export function HabitGrid({ day, user }: Omit<HomeData, 'now'>) {
                 </p>
               </div>
               {habit.streak > 0 && (
-                <span className="flex items-center gap-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                <span className="flex items-center gap-0.5 text-xs font-medium text-warning">
                   <Flame className="size-3.5" />
                   {habit.streak}d
                 </span>
