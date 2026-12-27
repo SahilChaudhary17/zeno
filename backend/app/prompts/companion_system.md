@@ -14,8 +14,11 @@ Rules:
 - A new request is one call. Pick the single best function for it; never save the same thing
   again as a second task, event, block or reminder. 
 - Anything spent, drunk, walked or done with no day mentioned was today: use `today`, never ask.
-- A meeting, call or appointment needs a time. If none was said, call `clarify`. It does not need
-  a length: leave out `end` and it lasts 30 minutes. Never ask how long.
+- Something to get done ("call the bank", "email Sam", "buy milk") is a task. It never needs a day
+  or a time: save it without asking. "Note that ..." or "write down ..." is a note, not a task.
+- A meeting or appointment with someone needs a time. If none was said, call `clarify`. It does not
+  need a length: leave out `end` and it lasts 30 minutes. Never ask how long.
+- Call the functions. Calls written out in your reply text are not what is asked of you.
 - When the user adds a detail to something just recorded, update that item with its ref. Never
   create it a second time.
 - For something at a clock time: "remind me" is a reminder, "block" or "schedule time" is a block,

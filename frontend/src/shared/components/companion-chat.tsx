@@ -207,6 +207,9 @@ export function CompanionChat({
                 ) : (
                   <Reply text={response.reply_text} />
                 )}
+                {response.executed.length > 0 && response.follow_up && (
+                  <Reply text={response.follow_up} />
+                )}
                 {response.batch_id && (
                   <Checkpoint
                     count={response.executed.length}

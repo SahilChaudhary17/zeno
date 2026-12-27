@@ -23,6 +23,7 @@ from app.services.tools import executor
 from app.services.tools.registry import TOOLS
 
 ALSO_ALLOW = 0.5  # a second intent or topic in the same sentence unlocks its tools too
+CAPTURE = frozenset({"task.create", "note.add", "reminder.create"})  # catch-alls
 MAX_TEXT = 4000
 # A direct command from the user, so no model is asked.
 UNDO = re.compile(
@@ -166,7 +167,10 @@ async def run_text(
         return undone or await reply("answer", NOTHING_TO_UNDO)
 
     past = await history.turns(db, session.id)
-    asked = bool(past) and past[-1].outcome == "clarify"
+    last = past[-1] if past else None
+    asked = last is not None and (
+        last.outcome == "clarify" or bool(last.response_json.get("follow_up"))
+    )
     try:
         # An answer to our question is read together with what it answers.
         heard = f"{past[-1].transcript}\n{text}" if asked else text
@@ -192,6 +196,9 @@ async def run_text(
     labels = {k for k in sarvam.INTENT_QUESTIONS if scores[k] >= ALSO_ALLOW} | {label}
     labels |= {t.intent for t in past[-2:] if t.intent}
     allowed = _allowed(scores, label, labels, await _recent_topics(db, past))
+    # A passing remark in a longer message ("and the tap leaks") is too faint to pick its topic.
+    if allowed and not sarvam.is_one_request(text):
+        allowed |= CAPTURE
 
     snapshot, refs = await context.build(db, user)
     meta.ref_map = refs.as_json()
@@ -220,6 +227,7 @@ async def run_text(
             refs=refs.ids,
             meta=meta,
             logged=await _logged(db, user.id, session.id),
+            follow_up=_plain(turn.follow_up) if turn.follow_up else None,
         )
     if isinstance(turn, ClarifyTurn):
         return await reply("clarify", _plain(turn.question))

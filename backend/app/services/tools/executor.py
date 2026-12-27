@@ -88,6 +88,7 @@ async def execute(
     refs: dict[str, int] | None = None,
     meta: TurnMeta | None = None,
     logged: frozenset[str] = frozenset(),
+    follow_up: str | None = None,
 ) -> CompanionResponse:
     """Run a batch. Rejections are reported per call; any crash rolls the whole batch back."""
     if (stored := await stored_response(db, user.id, request_id)) is not None:
@@ -234,12 +235,15 @@ async def execute(
             )
         )
 
+    if failed:
+        follow_up = None
     response = CompanionResponse(
         request_id=request_id,
         outcome=outcome,
         transcript=meta.transcript,
         intent=meta.intent_out(),
-        reply_text=reply,
+        reply_text=f"{reply} {follow_up}" if follow_up else reply,
+        follow_up=follow_up,
         executed=items,
         rejected=rejected,
         batch_id=batch_id if items else None,
