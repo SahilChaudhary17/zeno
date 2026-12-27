@@ -129,10 +129,9 @@ export function useCompanion() {
 
   /** In two steps, so the words are on screen while Zeno works on them. */
   const sendAudio = useCallback(
-    async (clips: Blob[], seconds: number) => {
+    async (clips: Blob[]) => {
       const form = new FormData()
       form.append('request_id', crypto.randomUUID())
-      form.append('seconds', seconds.toFixed(1))
       clips.forEach((clip, i) => form.append('audio', clip, `speech-${i}`))
       const id = sessionId()
       setBusy(true)

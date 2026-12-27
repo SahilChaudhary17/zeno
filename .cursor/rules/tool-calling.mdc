@@ -117,7 +117,7 @@ Conventions: `date` = `YYYY-MM-DD` in the user's timezone, allowed window **toda
 | `mood.set` | `value` (`rough`/`low`/`okay`/`good`), `date` | none | 1 | restore previous | "Mood noted" |
 | `gratitude.add` | `text` ≤200, `date` | ≤ 3 per date (`gratitude_full`) | 1 | delete | "Added to grateful-for" |
 | `day.close` | `date` | once per date (`already_closed`); UI only | 1 | delete | "Day closed" |
-| `journal.write` | `text` ≤2000, `date` | one per date (overwrites, previous kept for undo) | 1 | restore previous | "Journal saved" |
+| `journal.write` | `text` ≤2000, `date`, `mode?` `append` (default) or `replace` | one entry per date, ≤2000 in total; previous text kept for undo | 1 | restore previous | "Journal saved" |
 | `steps.add` | `count` | Add steps walked today. | 1 | restore previous | "Added {count} steps ({total} today)" |
 | `sleep.log` | `date`, `bed`, `wake` | Record a night: bed time and wake time, dated the morning. | 1 | restore previous | "Sleep logged: {hours}" |
 | `food.add` | `group`, `date` | Count one portion of a food group. | 1 | restore previous | "Added a portion of {group}" |

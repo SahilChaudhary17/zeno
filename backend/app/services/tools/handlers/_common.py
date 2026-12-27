@@ -50,10 +50,26 @@ async def soft_delete(
     return HandlerResult(summary, inverse)
 
 
-async def create(ctx: ToolContext, row: Base, table: str, summary: dict[str, Any]) -> HandlerResult:
+_BOOKKEEPING = frozenset({"id", "user_id", "created_at", "updated_at"})
+
+
+async def create(
+    ctx: ToolContext,
+    row: Base,
+    table: str,
+    summary: dict[str, Any],
+    *,
+    reused: bool = False,
+) -> HandlerResult:
+    """Add a row; undo removes it. `reused`: later calls write into this same row (the day's
+    steps, mood, journal), so undo is refused once it holds something else."""
     ctx.db.add(row)
     await ctx.db.flush()
-    return HandlerResult(summary, [undo.delete_op(table, row.id)])  # type: ignore[attr-defined]
+    expect = None
+    if reused:
+        columns = (c.name for c in row.__table__.columns if c.name not in _BOOKKEEPING)
+        expect = {name: getattr(row, name) for name in columns}
+    return HandlerResult(summary, [undo.delete_op(table, row.id, expect)])  # type: ignore[attr-defined]
 
 
 async def update(

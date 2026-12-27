@@ -28,6 +28,7 @@ alwaysApply: false
 ### 5.3 Added dependencies log
 | Package | Where | Why |
 |---|---|---|
+| `av` (PyAV, bundles FFmpeg) | backend | Decodes each recording to measure its length, so the voice quota never relies on the browser. Check the bundled FFmpeg licence before public launch |
 | `cryptography` | backend | MySQL 8 default auth (`caching_sha2_password`); `aiomysql` can't log in without it |
 | `recharts` | frontend | Behind the shadcn chart component (§5.1) |
 | `cn` | frontend | shadcn's class-merge package, imported by generated `ui/` components |
@@ -74,5 +75,6 @@ npx shadcn@latest add <component>                # only way to add UI primitives
 | `WAKE_PHRASE` | `Hey Zeno` | Wake phrase (locked, D2) |
 | `WAKE_PHRASE_VARIANTS` | `hey zeno,hey xeno,hey zino,hey zenno,hey jeno` | Comma-separated fuzzy matches (tune from real transcripts) |
 | `VOICE_SECONDS_PER_DAY` | `600` | Quota |
+| `COMPANION_CALLS_PER_MINUTE` | `20` | Per user, text and transcribe counted separately |
 | `CORS_ORIGINS` | empty | Same-origin by default |
 | `VITE_API_BASE` | `/api/v1` | Frontend (`globals.ts`) |

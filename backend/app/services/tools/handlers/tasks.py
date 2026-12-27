@@ -80,7 +80,8 @@ async def task_update(ctx: ToolContext, args: TaskUpdateArgs) -> HandlerResult:
     cols = ("title", "date", "top_three", "estimate_minutes", "category")
     before = {c: getattr(row, c) for c in cols}
     day = ctx.check_date(args.date) if args.date else row.date
-    if args.top_three and (not row.top_three or day != row.date):
+    top = row.top_three if args.top_three is None else args.top_three
+    if top and (not row.top_three or day != row.date):
         if await _top_count(ctx, day, ignore=row.id) >= TOP_THREE:
             raise Rejection("rule_violation:top_three_full", "Your top three is already full")
     row.title = args.title or row.title

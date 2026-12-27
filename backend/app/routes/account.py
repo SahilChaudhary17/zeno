@@ -4,7 +4,7 @@ from fastapi import APIRouter, Response, status
 
 from app.custom_types.account import AccountDelete, PasswordChange, SettingsUpdate
 from app.custom_types.auth import MeResponse, SettingsOut, UserOut
-from app.middlewares.auth import CurrentUser, DbSession, clear_session_cookie
+from app.middlewares.auth import CurrentUser, DbSession, SessionToken, clear_session_cookie
 from app.services.auth import service as auth
 from app.services.privacy import service
 
@@ -21,8 +21,10 @@ async def update_settings(data: SettingsUpdate, db: DbSession, user: CurrentUser
 
 
 @router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
-async def change_password(data: PasswordChange, db: DbSession, user: CurrentUser) -> None:
-    await service.change_password(db, user, data.current_password, data.new_password)
+async def change_password(
+    data: PasswordChange, db: DbSession, user: CurrentUser, token: SessionToken = None
+) -> None:
+    await service.change_password(db, user, data.current_password, data.new_password, token or "")
 
 
 @router.get("/privacy/export")

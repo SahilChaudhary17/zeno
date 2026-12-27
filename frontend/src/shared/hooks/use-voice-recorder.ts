@@ -12,7 +12,7 @@ const SPEECH_LEVEL = 0.02
  * time limit, or (unless the button is being held) after a long silence.
  */
 export function useVoiceRecorder(
-  onAudio: (clips: Blob[], seconds: number) => void,
+  onAudio: (clips: Blob[]) => void,
   onDenied: () => void,
 ) {
   const [recording, setRecording] = useState(false)
@@ -50,7 +50,7 @@ export function useVoiceRecorder(
       const analyser = audio.createAnalyser()
       audio.createMediaStreamSource(stream).connect(analyser)
       const samples = new Float32Array(analyser.fftSize)
-      const clips: { blob: Blob; spoken: boolean; ms: number }[] = []
+      const clips: { blob: Blob; spoken: boolean }[] = []
       const startedAt = performance.now()
       let heardAt: number | null = null
       let send = true
@@ -64,7 +64,7 @@ export function useVoiceRecorder(
         recorder.onstop = () => {
           if (chunks.length) {
             const blob = new Blob(chunks, { type: recorder.mimeType })
-            clips.push({ blob, spoken: part.spoken, ms: performance.now() - from })
+            clips.push({ blob, spoken: part.spoken })
           }
           if (!part.last) return
           stream.getTracks().forEach((track) => track.stop())
@@ -74,13 +74,7 @@ export function useVoiceRecorder(
           // Silent clips cost voice time; keep them only if nothing was heard at all.
           const spoken = clips.filter((c) => c.spoken)
           const kept = spoken.length ? spoken : clips
-          if (send && kept.length) {
-            const seconds = kept.reduce((sum, c) => sum + c.ms, 0) / 1000
-            onAudio(
-              kept.map((c) => c.blob),
-              seconds,
-            )
-          }
+          if (send && kept.length) onAudio(kept.map((c) => c.blob))
         }
         recorder.start()
         return part

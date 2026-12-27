@@ -55,3 +55,5 @@ alwaysApply: false
 - 2026-12-27: Account deletion is a soft delete (owner). Data is kept and there is no restore screen yet.
 | 2026-12-27 | The model is offered tools by topic (Prism questions + what the session just changed), not by intent; `expense.update` and `water.remove` for corrections | 74 tools cost ~13k tokens a request and made the model ask instead of act |
 | 2026-12-27 | Calls `sarvam-105b` writes out as text are read, for offered tools only, and validated like native calls | About 4 in 10 long messages came back that way and were lost. `tool_choice="required"` is not an option: it turns reasoning off |
+| 2026-12-27 | `journal.write` appends unless `mode=replace`; only the Journal page's full-entry editor and an explicit rewrite replace | A short note from Close the day or voice wiped the day's entry |
+| 2026-12-27 | Voice quota and calls per minute (20) are taken in `rate_limits` before the Sarvam call, for the length the server measures by decoding each clip (PyAV); the client sends no duration and there is no minimum | A client-supplied duration or a size estimate can be gamed; only decoding says what will be billed |

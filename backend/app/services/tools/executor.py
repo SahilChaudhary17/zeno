@@ -3,8 +3,10 @@
 The only code path that writes user content on behalf of the UI or the model.
 """
 
-from datetime import date
+from collections import Counter
+from datetime import UTC, date, datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -328,7 +330,10 @@ async def undo_executions(
             for row in rows:  # newest first, so later changes unwind before earlier ones
                 await undo.apply_ops(db, user.id, row.inverse_json or [])
                 row.status = "undone"
-    except undo.UndoConflictError as error:
+            zone = ZoneInfo(user.timezone)
+            taken = Counter(r.created_at.replace(tzinfo=UTC).astimezone(zone).date() for r in rows)
+            await streaks.remove_activity(db, user.id, taken, datetime.now(zone).date())
+    except (undo.UndoConflictError, IntegrityError) as error:  # or the row was made again
         raise UndoRejectedError("Can't undo; that item changed since.") from error
 
     summaries = ["Undid: " + "; ".join(r.summary or r.tool for r in reversed(rows)) + "."]

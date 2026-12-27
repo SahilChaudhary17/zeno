@@ -1,15 +1,12 @@
 """Counts each Sarvam call for quotas and cost (AGENTS.md §9). Never holds content."""
 
 from contextvars import ContextVar
-from datetime import UTC, datetime
 from time import perf_counter
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.orm.models import SarvamUsage, User
+from app.orm.models import SarvamUsage
 
 _calls: ContextVar[list[dict[str, Any]] | None] = ContextVar("sarvam_calls", default=None)
 
@@ -43,6 +40,10 @@ def record(
         )
 
 
+def any_succeeded() -> bool:
+    return any(call["status"] != "error" for call in _calls.get() or [])
+
+
 async def save(db: AsyncSession, user_id: int) -> None:
     """Call after the turn is done: whatever it did not commit is dropped first."""
     calls = _calls.get()
@@ -51,17 +52,3 @@ async def save(db: AsyncSession, user_id: int) -> None:
         db.add_all(SarvamUsage(user_id=user_id, **c) for c in calls)
         await db.commit()
         calls.clear()
-
-
-async def voice_seconds_today(db: AsyncSession, user: User) -> int:
-    zone = ZoneInfo(user.timezone)
-    midnight = datetime.now(zone).replace(hour=0, minute=0, second=0, microsecond=0)
-    used = await db.scalar(
-        select(func.sum(SarvamUsage.units)).where(
-            SarvamUsage.user_id == user.id,
-            SarvamUsage.product == "stt",
-            SarvamUsage.status != "error",
-            SarvamUsage.created_at >= midnight.astimezone(UTC).replace(tzinfo=None),
-        )
-    )
-    return int(used or 0)

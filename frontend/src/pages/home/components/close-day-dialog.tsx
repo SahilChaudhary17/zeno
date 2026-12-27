@@ -35,25 +35,22 @@ export function CloseDayDialog({ day, locale }: CloseDayDialogProps) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    // Each field is cleared once it is saved. A failure stops here, keeping the rest to retry.
     if (gratitude.trim() && gratitudeSlotsLeft > 0) {
-      await run('gratitude.add', { text: gratitude.trim(), date: day.date }, true)
+      if (!(await run('gratitude.add', { text: gratitude.trim(), date: day.date }, true))) return
+      setGratitude('')
     }
     if (journal.trim()) {
-      await run('journal.write', { text: journal.trim(), date: day.date }, true)
+      // Appended: the box starts empty and must not replace what is already written.
+      if (!(await run('journal.write', { text: journal.trim(), date: day.date }, true))) return
+      setJournal('')
     }
     if (tomorrowTask.trim()) {
-      await run(
-        'task.create',
-        { title: tomorrowTask.trim(), date: addDays(day.date, 1), top_three: true },
-        true,
-      )
+      const task = { title: tomorrowTask.trim(), date: addDays(day.date, 1), top_three: true }
+      if (!(await run('task.create', task, true))) return
+      setTomorrowTask('')
     }
-    if (!day.closed) {
-      await run('day.close', { date: day.date })
-    }
-    setGratitude('')
-    setJournal('')
-    setTomorrowTask('')
+    if (!day.closed && !(await run('day.close', { date: day.date }))) return
     setOpen(false)
   }
 
