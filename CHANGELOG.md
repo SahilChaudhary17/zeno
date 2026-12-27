@@ -4,7 +4,18 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 
 ## [Unreleased]
 
+### Security
+- Changing your password now signs out every other device (F10, api)
+- Companion calls are limited per minute, and voice time is measured by the server from the audio itself and reserved before transcribing; the browser no longer reports a duration (F1, web+api+db)
+
 ### Fixed
+- A short journal note is added to the day's entry instead of replacing it (F2, web+api)
+- Undoing an earlier entry can no longer delete later steps, sleep, mood, journal, review or preference values (F2, api)
+- Undo takes back streak credit, and explains itself instead of failing when the item was made again (F2, F8, api)
+- Close the day keeps what you typed when a save fails (F8, web)
+- A book finished by logging pages is no longer the current book (F2, api)
+- Moving a task to another day respects that day's top three (F2, api)
+- Download my data marks deleted items as deleted (F10, api)
 - Long messages: actions the AI wrote out as text are no longer thrown away, a question about one item is no longer dropped, and passing remarks can still become notes or tasks (F1, api)
 - "Call the bank" is saved as a to-do without asking for a time (F1, api)
 

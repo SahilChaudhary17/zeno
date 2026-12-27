@@ -101,7 +101,8 @@ async def _set_pref(
 ) -> HandlerResult:
     row = await ctx.db.scalar(select(Pref).where(Pref.user_id == ctx.uid, Pref.key == key))
     if row is None:
-        return await create(ctx, Pref(user_id=ctx.uid, key=key, value_json=value), "prefs", summary)
+        pref = Pref(user_id=ctx.uid, key=key, value_json=value)
+        return await create(ctx, pref, "prefs", summary, reused=True)
     return await update(ctx, row, "prefs", summary, value_json=value)
 
 

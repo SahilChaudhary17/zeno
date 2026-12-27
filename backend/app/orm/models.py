@@ -553,6 +553,19 @@ class ToolExecution(_Owned, Base):
 # Ops.
 
 
+class RateLimit(Base):
+    """One counter per user, bucket and window. Counts only."""
+
+    __tablename__ = "rate_limits"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    bucket: Mapped[str] = mapped_column(String(20), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(primary_key=True)  # naive UTC
+    count: Mapped[int] = mapped_column(default=0)
+
+
 class SarvamUsage(Base):
     """One row per Sarvam call. Counts only; anonymised, not deleted, with the account."""
 

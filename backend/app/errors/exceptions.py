@@ -34,6 +34,12 @@ class TooManyAttemptsError(AppError):
     message = "Too many failed logins. Try again in a few minutes."
 
 
+class RateLimitedError(AppError):
+    status_code = 429
+    code = "rate_limited"
+    message = "That's a lot at once. Wait a minute and try again."
+
+
 class CsrfError(AppError):
     status_code = 403
     code = "csrf_failed"

@@ -311,12 +311,14 @@ _add(
 )
 _add(
     "journal.write",
-    "Save the day's journal entry; replaces that day's text.",
+    "Write in the day's journal. Adds to that day's text; use mode=replace only when the "
+    "user asks to rewrite the entry.",
     notes.JournalWriteArgs,
     notes.journal_write,
     "Journal saved",
     intents=("note",),
     max_per_turn=1,
+    version=2,
 )
 _add(
     "day.close",

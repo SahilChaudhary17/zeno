@@ -9,6 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "aiomysql>=0.3.2",
     "alembic>=1.20.1",
+    "av>=19.1.0",
     "cryptography>=51.0.1",
     "fastapi>=0.168.4",
     "httpx>=0.29.0",

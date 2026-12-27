@@ -1,4 +1,5 @@
 from datetime import date as Date
+from typing import Literal
 
 from sqlalchemy import func, select
 
@@ -20,9 +21,13 @@ class GratitudeAddArgs(ToolArgs):
     date: Date
 
 
+JOURNAL_MAX = 2000
+
+
 class JournalWriteArgs(ToolArgs):
-    text: text(2000)  # type: ignore[valid-type]
+    text: text(JOURNAL_MAX)  # type: ignore[valid-type]
     date: Date
+    mode: Literal["append", "replace"] = "append"
 
 
 class GratitudeRefArgs(ToolArgs):
@@ -62,16 +67,15 @@ async def journal_write(ctx: ToolContext, args: JournalWriteArgs) -> HandlerResu
         select(JournalEntry).where(JournalEntry.user_id == ctx.uid, JournalEntry.date == args.date)
     )
     if row is None:
-        return await create(
-            ctx,
-            JournalEntry(user_id=ctx.uid, date=args.date, text=args.text),
-            "journal_entries",
-            {},
-        )
+        entry = JournalEntry(user_id=ctx.uid, date=args.date, text=args.text)
+        return await create(ctx, entry, "journal_entries", {}, reused=True)
+    new = args.text if args.mode == "replace" else f"{row.text}\n{args.text}"
+    if len(new) > JOURNAL_MAX:
+        raise Rejection("rule_violation:journal_full", "That day's journal entry is full")
     before = {"text": row.text, "updated_at": row.updated_at}
-    row.text, row.updated_at = args.text, ctx.now
+    row.text, row.updated_at = new, ctx.now
     await ctx.db.flush()
-    after = {"text": args.text, "updated_at": ctx.now}
+    after = {"text": new, "updated_at": ctx.now}
     return HandlerResult({}, [undo.update_op("journal_entries", row.id, before, after)])
 
 

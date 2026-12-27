@@ -111,6 +111,12 @@ async def logout(db: AsyncSession, token: str) -> None:
     await db.commit()
 
 
+async def revoke_other_sessions(db: AsyncSession, user: User, keep_token: str) -> None:
+    """Sign out everywhere but here. The caller commits."""
+    await companion_sessions.end_all(db, user.id)
+    await queries.revoke_user_sessions(db, user.id, utcnow(), keep=_token_hash(keep_token))
+
+
 async def logout_all(db: AsyncSession, user: User) -> None:
     await companion_sessions.end_all(db, user.id)
     await queries.revoke_user_sessions(db, user.id, utcnow())

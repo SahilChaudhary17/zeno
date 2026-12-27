@@ -94,9 +94,8 @@ async def reading_log_pages(ctx: ToolContext, args: ReadingLogArgs) -> HandlerRe
         ),
     ]
     if book.current_page == book.total_pages:
-        inverse += (
-            await update(ctx, book, "books", {}, status="read", finished_on=args.date)
-        ).inverse
+        finished = {"status": "read", "finished_on": args.date, "is_current": False}
+        inverse += (await update(ctx, book, "books", {}, **finished)).inverse
         inverse.reverse()  # undo the status before the page count
     return HandlerResult({"pages": args.pages, "title": book.title}, inverse)
 

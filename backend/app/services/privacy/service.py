@@ -11,9 +11,10 @@ from app.errors.exceptions import BadRangeError, WrongPasswordError
 from app.orm import auth_queries
 from app.orm.base import Base
 from app.orm.models import User, utcnow
+from app.services.auth import service as auth_service
 from app.services.auth.passwords import hash_password, verify_password
 from app.services.companion import sessions as companion_sessions
-from app.services.pages.common import out
+from app.services.pages.common import out, plain
 
 _USER_FIELDS = ("display_name", "nickname", "timezone", "telemetry_consent")
 _TIME_FIELDS = ("close_day_time", "quiet_start", "quiet_end")
@@ -23,7 +24,7 @@ _CLEARABLE = ("daily_budget_minor", "monthly_budget_minor", "books_per_year")
 def _content_tables() -> list[type[Any]]:
     """Every user-owned content table, children before parents."""
     by_table = {m.class_.__tablename__: m.class_ for m in Base.registry.mappers}
-    skip = {"users", "sessions", "login_attempts", "settings", "sarvam_usage"}
+    skip = {"users", "sessions", "login_attempts", "settings", "sarvam_usage", "rate_limits"}
     return [
         by_table[t.name]
         for t in reversed(Base.metadata.sorted_tables)
@@ -52,18 +53,26 @@ async def update_settings(db: AsyncSession, user: User, data: SettingsUpdate) ->
     await db.commit()
 
 
-async def change_password(db: AsyncSession, user: User, current: str, new: str) -> None:
+async def change_password(db: AsyncSession, user: User, current: str, new: str, token: str) -> None:
     if not await verify_password(current, user.password_hash):
         raise WrongPasswordError
     user.password_hash = await hash_password(new)
+    await auth_service.revoke_other_sessions(db, user, token)
     await db.commit()
+
+
+def _exported(row: Base) -> dict[str, Any]:
+    """Deleted rows are still held, so they are included, and marked as deleted."""
+    if not hasattr(row, "deleted_at"):
+        return out(row)
+    return out(row, deleted_at=plain(row.deleted_at))
 
 
 async def export(db: AsyncSession, user: User) -> dict[str, Any]:
     data: dict[str, Any] = {}
     for model in _content_tables():
         rows = await db.scalars(select(model).where(model.user_id == user.id))
-        data[model.__tablename__] = [out(r) for r in rows]
+        data[model.__tablename__] = [_exported(r) for r in rows]
     settings = await auth_queries.get_settings_row(db, user.id)
     account = out(user)
     account.pop("password_hash")

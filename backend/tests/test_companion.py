@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from conftest import Sessions
+from conftest import Sessions, wav
 from httpx import AsyncClient
 from sqlalchemy import select, update
 from test_auth import PASSWORD
@@ -17,11 +17,6 @@ from app.orm.models import CompanionSession, CompanionTurn, Expense, SarvamUsage
 from app.services.companion import orchestrator, prompt_builder
 from app.services.sarvam import client as sarvam
 from app.services.tools.context import now_utc
-
-
-@pytest.fixture(autouse=True)
-def mock_sarvam(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(get_settings(), "sarvam_mock", True)
 
 
 async def say(client: AsyncClient, text: str, request_id: str | None = None) -> dict[str, Any]:
@@ -131,7 +126,7 @@ async def test_voice_is_transcribed_then_runs_as_text(client: AsyncClient) -> No
     res = await client.post(
         "/api/v1/companion/transcribe",
         data={"request_id": str(uuid.uuid4())},
-        files={"audio": ("a.webm", b"fake", "audio/webm")},
+        files={"audio": ("a.wav", wav(2), "audio/wav")},
     )
     heard = res.json()
     assert res.status_code == 200 and heard["transcript"] and heard["reply"] is None, heard
@@ -336,21 +331,22 @@ async def test_brain_dump_in_mock(client: AsyncClient) -> None:
 async def test_long_voice_in_segments_and_daily_quota(
     client: AsyncClient, db: Sessions, monkeypatch
 ) -> None:
+    monkeypatch.setattr(get_settings(), "voice_seconds_per_day", 60)
     await onboard(client)
 
     async def voice(seconds: int) -> dict[str, Any]:
         res = await client.post(
             "/api/v1/companion/transcribe",
-            data={"request_id": str(uuid.uuid4()), "seconds": str(seconds)},
-            files=[("audio", ("a", b"one", "audio/webm")), ("audio", ("b", b"two", "audio/webm"))],
+            data={"request_id": str(uuid.uuid4())},
+            files=[("audio", ("a", wav(seconds), "audio/wav"))] * 2,
         )
         assert res.status_code == 200, res.text
         return res.json()
 
-    first = await voice(580)
+    first = await voice(29)
     assert first["transcript"].count("glasses") == 2, first
     assert (await say(client, first["transcript"]))["executed"]
-    assert (await voice(30))["reply"]["outcome"] == "quota_exceeded"
+    assert (await voice(2))["reply"]["outcome"] == "quota_exceeded"
     usage = await rows(db, SarvamUsage)
     assert {u.product for u in usage} == {"stt", "triage", "chat"}
     res = await client.request("DELETE", "/api/v1/privacy/account", json={"password": PASSWORD})

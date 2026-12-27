@@ -34,5 +34,5 @@ async def review_save(ctx: ToolContext, args: ReviewSaveArgs) -> HandlerResult:
     summary = {"week": monday.isoformat()}
     if row is None:
         row = Review(user_id=ctx.uid, week_start=monday, **values)
-        return await create(ctx, row, "reviews", summary)
+        return await create(ctx, row, "reviews", summary, reused=True)
     return await update(ctx, row, "reviews", summary, **values)

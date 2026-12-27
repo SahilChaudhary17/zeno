@@ -18,7 +18,8 @@ export function EntryForm({ date, initial }: EntryFormProps) {
       className="flex flex-col gap-2"
       onSubmit={(e) => {
         e.preventDefault()
-        void run('journal.write', { text, date })
+        // The box holds the whole entry, so this is an edit of it, not an addition.
+        void run('journal.write', { text, date, mode: 'replace' })
       }}
     >
       <label className="text-sm font-medium" htmlFor="entry">

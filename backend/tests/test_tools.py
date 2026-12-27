@@ -266,7 +266,9 @@ async def test_reading_pages_and_past_end(client: AsyncClient, db: Sessions) -> 
         "rule_violation:past_end",
     )
     ok = await run(client, "reading.log_pages", book_ref=book_id, pages=10, date=str(TODAY))
-    assert (await day(client))["book"]["current_page"] == 100
+    assert (await day(client))["book"] is None  # finished, so no longer the current book
+    async with db() as session:
+        assert (await session.get_one(Book, book_id)).current_page == 100
     await undo(client, batch_id=ok["batch_id"])
     assert (await day(client))["book"]["current_page"] == 90
 

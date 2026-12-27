@@ -86,7 +86,7 @@ async def steps_set(ctx: ToolContext, args: StepsSetArgs) -> HandlerResult:
     summary = {"count": args.count}
     if row is None:
         row = StepsEntry(user_id=ctx.uid, date=args.date, count=args.count)
-        return await create(ctx, row, "steps_entries", summary)
+        return await create(ctx, row, "steps_entries", summary, reused=True)
     before = row.count
     row.count = args.count
     await ctx.db.flush()
@@ -112,7 +112,7 @@ async def mood_set(ctx: ToolContext, args: MoodSetArgs) -> HandlerResult:
     row = await ctx.db.scalar(select(Day).where(Day.user_id == ctx.uid, Day.date == args.date))
     if row is None:
         row = Day(user_id=ctx.uid, date=args.date, mood=args.value)
-        return await create(ctx, row, "days", {})
+        return await create(ctx, row, "days", {}, reused=True)
     before = row.mood
     row.mood = args.value
     await ctx.db.flush()
@@ -177,7 +177,7 @@ async def steps_add(ctx: ToolContext, args: StepsAddArgs) -> HandlerResult:
     summary = {"count": args.count, "total": total}
     if row is None:
         row = StepsEntry(user_id=ctx.uid, date=ctx.today, count=total)
-        return await create(ctx, row, "steps_entries", summary)
+        return await create(ctx, row, "steps_entries", summary, reused=True)
     return await update(ctx, row, "steps_entries", summary, count=total)
 
 
@@ -193,7 +193,7 @@ async def sleep_log(ctx: ToolContext, args: SleepLogArgs) -> HandlerResult:
     summary = {"hours": f"{minutes // 60}h {minutes % 60:02d}m"}
     if row is None:
         row = SleepLog(user_id=ctx.uid, date=args.date, bed=args.bed, wake=args.wake)
-        return await create(ctx, row, "sleep_logs", summary)
+        return await create(ctx, row, "sleep_logs", summary, reused=True)
     return await update(ctx, row, "sleep_logs", summary, bed=args.bed, wake=args.wake)
 
 
