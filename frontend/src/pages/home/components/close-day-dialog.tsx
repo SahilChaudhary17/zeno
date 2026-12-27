@@ -127,7 +127,7 @@ export function CloseDayDialog({ day, locale }: CloseDayDialogProps) {
             <textarea
               id="close-journal"
               rows={3}
-              maxLength={2000}
+              maxLength={12_000}
               placeholder="What went well today? What got in the way?"
               value={journal}
               onChange={(e) => setJournal(e.target.value)}

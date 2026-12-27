@@ -18,8 +18,8 @@ alwaysApply: false
 | GET | `/pages/{health,wallet,calendar,goals,reading,journal,review,people,lifestyle}` | read-only page data (`services/pages/`), own data only; calendar takes `start`, `end`; review takes `weeks_back` 0 or 1 |
 | POST | `/onboarding/complete` | `OnboardingRequest` → `MeResponse`; skipped fields take defaults; `409 already_onboarded` on repeat |
 | GET | `/day/{date}` | `DaySnapshot` (`custom_types/day.py`): the user's own day, plus tomorrow's blocks, overdue tasks, unpaid bills, upcoming events, recent notes and a 7-day history |
-| POST | `/companion/transcribe` (multipart: `audio` (1–16 WebM, MP4, Ogg or WAV clips of ≤ 30 s), `request_id`); the server measures the length. `422 bad_audio` if a clip can't be decoded or is too long | `{transcript, reply}`: the words, or a `CompanionResponse` in `reply` when the turn stops here (quota, nothing heard, too long, AI down). `429 rate_limited` past the per-minute limit, here and on `/companion/text` |
-| POST | `/companion/text` (`{text ≤ 4000, request_id, session_id?}`; typed or transcribed) | `CompanionResponse` |
+| POST | `/companion/transcribe` (multipart: `audio` (1–60 WebM, MP4, Ogg or WAV clips of ≤ 30 s), `request_id`); the server measures the length. `422 bad_audio` if a clip can't be decoded or is too long | `{transcript, reply}`: the words, or a `CompanionResponse` in `reply` when the turn stops here (quota, nothing heard, too long, AI down). `429 rate_limited` past the per-minute limit, here and on `/companion/text` |
+| POST | `/companion/text` (`{text ≤ 12000, request_id, session_id?}`; typed or transcribed) | `CompanionResponse` |
 | POST | `/companion/sessions/{id}/end` | `204`; closes the conversation |
 | POST | `/companion/wake-check` (multipart) | `{matched: bool}` |
 | POST | `/companion/undo` (`{batch_id}` or `{execution_ids}`) | `CompanionResponse` |

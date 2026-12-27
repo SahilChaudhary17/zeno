@@ -41,7 +41,6 @@ export function Shelf({ data }: ShelfProps) {
               type: 'number',
               required: true,
               min: 1,
-              max: 5000,
             },
             {
               name: 'status',

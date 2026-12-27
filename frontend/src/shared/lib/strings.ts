@@ -223,6 +223,9 @@ export const strings = {
     emptyShelf: 'Nothing here yet.',
   },
   journal: {
+    dictate: 'Dictate',
+    stopDictating: 'Stop',
+    transcribing: 'Writing it down…',
     title: 'Journal',
     subtitle: 'Gratitude, mood and what happened',
     grateful: 'Grateful for',
@@ -519,7 +522,7 @@ export const strings = {
     export: 'Download my data',
     delete: 'Delete account',
     deleteHint:
-      'Closes your account and signs you out everywhere. You won’t be able to log in again.',
+      'Closes your account and signs you out everywhere. You won’t be able to log in again, and your data is permanently erased after 90 days.',
     confirmPassword: 'Your password',
     deleteConfirm: 'Delete my account',
   },
@@ -592,7 +595,7 @@ export const strings = {
     quietStart: 'Quiet from',
     quietEnd: 'Quiet until',
     micExplainer:
-      'Zeno needs your microphone so you can speak to it. Audio is used to understand you and is never stored.',
+      'Zeno needs your microphone so you can speak to it. Your speech is sent to Sarvam AI to be turned into text. Zeno does not store the audio; see the Privacy Policy for what Sarvam does with it.',
     micAllow: 'Allow microphone',
     micAllowed: 'Microphone allowed',
     micDenied: 'Microphone blocked. You can allow it later in your browser settings.',
@@ -800,7 +803,7 @@ export const strings = {
   legal: {
     terms: 'Terms of Service',
     privacy: 'Privacy Policy',
-    placeholder: 'This page is still being written. It will be published before launch.',
+    updated: (date: string) => `Last updated ${date}`,
     back: 'Back to Zeno',
   },
   errors: {

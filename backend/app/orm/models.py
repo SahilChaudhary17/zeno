@@ -260,7 +260,7 @@ class JournalEntry(_Owned, Base):
     __table_args__ = (UniqueConstraint("user_id", "date", name="uq_journal_entries_user_id_date"),)
 
     date: Mapped[date]
-    text: Mapped[str] = mapped_column(String(2000))
+    text: Mapped[str] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

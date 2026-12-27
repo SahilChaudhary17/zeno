@@ -57,3 +57,8 @@ alwaysApply: false
 | 2026-12-27 | Calls `sarvam-105b` writes out as text are read, for offered tools only, and validated like native calls | About 4 in 10 long messages came back that way and were lost. `tool_choice="required"` is not an option: it turns reasoning off |
 | 2026-12-27 | `journal.write` appends unless `mode=replace`; only the Journal page's full-entry editor and an explicit rewrite replace | A short note from Close the day or voice wiped the day's entry |
 | 2026-12-27 | Voice quota and calls per minute (20) are taken in `rate_limits` before the Sarvam call, for the length the server measures by decoding each clip (PyAV); the client sends no duration and there is no minimum | A client-supplied duration or a size estimate can be gamed; only decoding says what will be billed |
+| 2026-12-27 | Deleted accounts are erased after 90 days by a daily task inside the API (owner). Replaces keeping them indefinitely | Privacy promise; it must not depend on the worker being started |
+| 2026-12-27 | No product limits on amounts or quantities (owner); top three and three gratitudes stay, being the features themselves | Real values (e.g. rupee amounts) were being refused |
+| 2026-12-27 | Quota days are UTC; planner days stay the user's local calendar date | A timezone change could reset the voice quota; a task's "today" must still be the user's |
+| 2026-12-27 | No database connection is held during a Sarvam call: the turn commits before triage and before chat | About 15 simultaneous talkers could exhaust the pool and stall every request |
+| 2026-12-27 | Recordings up to 10 minutes; the Journal page dictates straight into the box without the model | Long entries were cut at 3 minutes, and a model may shorten what it retypes |

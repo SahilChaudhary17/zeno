@@ -24,7 +24,7 @@ from app.services.tools.registry import TOOLS
 
 ALSO_ALLOW = 0.5  # a second intent or topic in the same sentence unlocks its tools too
 CAPTURE = frozenset({"task.create", "note.add", "reminder.create"})  # catch-alls
-MAX_TEXT = 4000
+MAX_TEXT = 12_000  # about ten minutes of speech
 # A direct command from the user, so no model is asked.
 UNDO = re.compile(
     r"^(hey zeno[ ,]+)?(please[ ,]+)?"
@@ -174,6 +174,7 @@ async def run_text(
     try:
         # An answer to our question is read together with what it answers.
         heard = f"{past[-1].transcript}\n{text}" if asked else text
+        await db.commit()  # hand the connection back: a model call can take seconds
         scores = await sarvam.triage(heard)
     except sarvam.SarvamError:
         return unavailable()
@@ -202,10 +203,12 @@ async def run_text(
 
     snapshot, refs = await context.build(db, user)
     meta.ref_map = refs.as_json()
+    earlier = await history.build(db, past, refs)
+    await db.commit()  # as above
     try:
         turn = await _ask_model(
             prompt_builder.system_prompt(),
-            prompt_builder.user_prompt(snapshot, text, await history.build(db, past, refs)),
+            prompt_builder.user_prompt(snapshot, text, earlier),
             prompt_builder.tool_definitions(allowed),
             # An answer to our question may finish a request that held several.
             passes=sarvam.MAX_PASSES if asked else sarvam.passes_for(text),

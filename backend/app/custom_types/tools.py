@@ -26,6 +26,11 @@ class ToolArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+# Not product limits: they stop a number outgrowing its database column or the browser.
+MAX_MONEY = 10**13  # minor units
+MAX_COUNT = 1_000_000
+
+
 class Rejection(Exception):  # noqa: N818 - reads better at raise sites
     """A call that breaks a rule. Reported to the user, never fixed up."""
 

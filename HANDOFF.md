@@ -2,23 +2,24 @@
 Last updated: 2026-12-27 23:30 IST · Tool: Claude Code · Branch: feature/brain-dump · Last commit: c1067c6 feat: update follow-up handling in companion responses and improve chat UI
 
 ## Now
-- Active feature: review fixes before the wake phrase (F4)
-- Goal of current step: owner checks and approves the ten code-review fixes
-- State: fixed, uncommitted; affected tests, ruff, mypy, eslint and tsc pass. Not checked in a browser. Migration 0008 applied to the local DB.
+- Active feature: review and design fixes before the wake phrase (F4)
+- Goal of current step: owner checks and approves them
+- State: uncommitted. Migrations 0008 and 0009 applied to the local DB. Not checked in a browser; Safari untested.
 
 ## Done this session
-- [x] Code review of the branch against `main`; all ten findings fixed (`backend/app/services/{tools,limits,streaks,privacy,auth}`, `routes/companion.py`, `close-day-dialog.tsx`, `entry-form.tsx`)
-- [x] `tests/conftest.py` forces `SARVAM_MOCK` for every test (some new tests had reached the real API)
+- [x] Ten review fixes; server-measured voice length (PyAV); UTC quota day; no amount limits; 10-minute recordings and journal dictation
+- [x] No DB connection held during Sarvam calls; 90-day erasure; real privacy and terms pages
 
 ## Next steps (in order)
-1. Owner approves the fixes; commit when asked. Owner also to pick from the design audit (spend cap, timezone quota reset, reminder wording, DB connection held during model calls, mock default).
+1. Owner approves; commit when asked.
 2. F4 wake phrase, only after that approval (owner's instruction).
 3. Then F6, F5, F9 + F7, hosting. Submission is Dec 30.
 
 ## Blockers / questions for the human
 - Approve the fixes before F4 starts.
-- Streak rule: keep 3 actions (A), any 1 action (B), or 3 to earn and lose only at 0 (C)?
-- Hosting is still undecided (D3); mic and PWA install need HTTPS.
+- Sarvam model training is switched off for Zeno's account (owner, 2026-12-27); the privacy page says so.
+- Operator name, contact address and hosting region for the legal pages; legal review.
+- Still open from the design audit: "I'll remind you" while reminders never fire; `SARVAM_MOCK` defaults on; retries can log twice; unsupported languages are still acted on. Signup limits wait for OAuth (owner).
 
 ## Gotchas learned
 - Voice length is decoded server-side (`services/audio/duration.py`, PyAV). `python -m uv` works; `uv sync` needs `--inexact --no-install-project` while the dev server runs.

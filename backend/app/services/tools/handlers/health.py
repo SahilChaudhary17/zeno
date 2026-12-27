@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 from sqlalchemy import func, select
 
-from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
+from app.custom_types.tools import MAX_COUNT, HandlerResult, Ref, Rejection, ToolArgs, text
 from app.orm.models import (
     Day,
     FocusSession,
@@ -20,16 +20,15 @@ from app.services.tools import undo
 from app.services.tools.context import ToolContext
 from app.services.tools.handlers._common import LocalTime, create, soft_delete, update
 
-WATER_DAILY_CAP = 30
 FOCUS_DAILY_CAP = 960
 
 
 class WaterAddArgs(ToolArgs):
-    glasses: Annotated[int, Field(ge=1, le=10)]
+    glasses: Annotated[int, Field(ge=1, le=MAX_COUNT)]
 
 
 class StepsSetArgs(ToolArgs):
-    count: Annotated[int, Field(ge=0, le=100_000)]
+    count: Annotated[int, Field(ge=0, le=MAX_COUNT)]
     date: Date
 
 
@@ -45,13 +44,6 @@ class MoodSetArgs(ToolArgs):
 
 async def water_add(ctx: ToolContext, args: WaterAddArgs) -> HandlerResult:
     today = ctx.today
-    total = await ctx.db.scalar(
-        select(func.coalesce(func.sum(WaterLog.glasses), 0)).where(
-            WaterLog.user_id == ctx.uid, WaterLog.date == today
-        )
-    )
-    if int(total or 0) + args.glasses > WATER_DAILY_CAP:
-        raise Rejection("rule_violation:daily_cap", f"Water is capped at {WATER_DAILY_CAP} a day")
     row = WaterLog(user_id=ctx.uid, date=today, glasses=args.glasses)
     return await create(ctx, row, "water_logs", {"glasses": args.glasses})
 
@@ -122,11 +114,10 @@ async def mood_set(ctx: ToolContext, args: MoodSetArgs) -> HandlerResult:
 
 Muscle = Literal["legs", "core", "back", "chest", "arms", "shoulders", "full"]
 FoodGroup = Literal["vegetables", "fruit", "grains", "protein", "dairy"]
-STEPS_CAP = 100_000
 
 
 class StepsAddArgs(ToolArgs):
-    count: Annotated[int, Field(ge=1, le=20_000)]
+    count: Annotated[int, Field(ge=1, le=MAX_COUNT)]
 
 
 class SleepLogArgs(ToolArgs):
@@ -143,8 +134,8 @@ class FoodAddArgs(ToolArgs):
 class WorkoutAddArgs(ToolArgs):
     exercise: text(60)  # type: ignore[valid-type]
     muscle: Muscle
-    sets: Annotated[int, Field(ge=1, le=10)]
-    reps: Annotated[int, Field(ge=1, le=100)]
+    sets: Annotated[int, Field(ge=1, le=100)]
+    reps: Annotated[int, Field(ge=1, le=MAX_COUNT)]
     date: Date
 
 
@@ -172,8 +163,8 @@ async def steps_add(ctx: ToolContext, args: StepsAddArgs) -> HandlerResult:
         select(StepsEntry).where(StepsEntry.user_id == ctx.uid, StepsEntry.date == ctx.today)
     )
     total = (row.count if row else 0) + args.count
-    if total > STEPS_CAP:
-        raise Rejection("rule_violation:daily_cap", "That's more steps than a day holds")
+    if total > MAX_COUNT:
+        raise Rejection("rule_violation:too_much", "That number is too large to store")
     summary = {"count": args.count, "total": total}
     if row is None:
         row = StepsEntry(user_id=ctx.uid, date=ctx.today, count=total)

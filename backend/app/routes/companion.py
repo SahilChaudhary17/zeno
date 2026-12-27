@@ -16,7 +16,7 @@ from app.services.sarvam import usage
 
 router = APIRouter()
 
-MAX_SEGMENTS = 16
+MAX_SEGMENTS = 60  # ten minutes of speech, cut at pauses
 MAX_SEGMENT_BYTES = 2_000_000  # well over 30 s of browser opus, Sarvam's REST limit
 QUOTA = "You've used today's voice time. You can still type, and voice is back tomorrow."
 
@@ -77,7 +77,7 @@ async def companion_transcribe(
         )
 
     seconds_used = sum(seconds for _, _, seconds in clips)
-    charged = await limits.reserve_voice(db, user, seconds_used)
+    charged = await limits.reserve_voice(db, user_id, seconds_used)
     if charged is None:
         return stop(QUOTA, "quota_exceeded")
 

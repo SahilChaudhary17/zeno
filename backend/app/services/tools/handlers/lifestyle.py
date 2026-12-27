@@ -9,7 +9,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, model_validator
 from sqlalchemy import func, select
 
-from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
+from app.custom_types.tools import MAX_MONEY, HandlerResult, Ref, Rejection, ToolArgs, text
 from app.orm.models import Event, Practice, Pref, Stop, Subject
 from app.services.tools.context import ToolContext
 from app.services.tools.handlers._common import create, soft_delete, update
@@ -93,7 +93,7 @@ class RouteArgs(ToolArgs):
 
 class TripBudgetArgs(ToolArgs):
     event_ref: Ref
-    amount_minor: Annotated[int, Field(ge=0, le=100_000_000)]
+    amount_minor: Annotated[int, Field(ge=0, le=MAX_MONEY)]
 
 
 async def _set_pref(

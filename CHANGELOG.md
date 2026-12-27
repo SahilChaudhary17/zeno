@@ -4,6 +4,17 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 
 ## [Unreleased]
 
+### Added
+- Real Privacy Policy and Terms pages describing what Zeno actually does, including what is sent to Sarvam (web)
+- Dictate a journal entry straight into the Journal page (F1, web)
+- Deleted accounts are permanently erased after 90 days (F10, api)
+
+### Changed
+- Recordings can run up to 10 minutes, and a journal entry can be far longer (F1, api+web+db)
+- No limits on amounts or quantities such as money, water, steps or pages; money can't be negative (F2, api+web)
+- The daily voice quota resets at midnight UTC (F1, api)
+- Many people can talk to Zeno at once without stalling the rest of the app (F1, api)
+
 ### Security
 - Changing your password now signs out every other device (F10, api)
 - Companion calls are limited per minute, and voice time is measured by the server from the audio itself and reserved before transcribing; the browser no longer reports a duration (F1, web+api+db)

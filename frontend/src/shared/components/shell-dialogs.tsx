@@ -161,7 +161,6 @@ export function QuickAddDialog({
                 id="qa-glasses"
                 type="number"
                 min={1}
-                max={10}
                 value={glasses}
                 onChange={(e) => setGlasses(e.target.value)}
                 required

@@ -91,13 +91,13 @@ async def test_same_request_id_executes_once(client: AsyncClient, db: Sessions) 
     assert (await day(client))["water"]["value"] == 1
 
 
-async def test_water_cap_and_undo(client: AsyncClient) -> None:
+async def test_water_has_no_daily_cap_and_undo(client: AsyncClient) -> None:
     await onboard(client)
-    for _ in range(3):
-        await run(client, "water.add", glasses=10)
-    rejected(await run(client, "water.add", glasses=1), "rule_violation:daily_cap")
-    res = await run(client, "water.add", glasses=0)
-    rejected(res, "invalid_args")
+    await run(client, "water.add", glasses=30)
+    extra = await run(client, "water.add", glasses=15)
+    rejected(await run(client, "water.add", glasses=0), "invalid_args")
+    assert (await day(client))["water"]["value"] == 45
+    assert (await undo(client, batch_id=extra["batch_id"])).status_code == 200
     assert (await day(client))["water"]["value"] == 30
 
 

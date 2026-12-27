@@ -6,9 +6,10 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.custom_types.auth import known_timezone
+from app.custom_types.tools import MAX_COUNT, MAX_MONEY
 
 _Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-_Amount = Annotated[int, Field(ge=1, le=1_000_000_000)]
+_Amount = Annotated[int, Field(ge=1, le=MAX_MONEY)]
 Lifestyle = Literal["yoga", "athlete", "garden", "student", "travel"]
 
 
@@ -22,8 +23,8 @@ class SettingsUpdate(BaseModel):
     nickname: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None
     timezone: Annotated[str, AfterValidator(known_timezone)] | None = None
     telemetry_consent: bool | None = None
-    water_glasses: Annotated[int, Field(ge=1, le=30)] | None = None
-    steps: Annotated[int, Field(ge=0, le=100_000)] | None = None
+    water_glasses: Annotated[int, Field(ge=1, le=MAX_COUNT)] | None = None
+    steps: Annotated[int, Field(ge=0, le=MAX_COUNT)] | None = None
     daily_budget_minor: _Amount | None = None
     monthly_budget_minor: _Amount | None = None
     books_per_year: Annotated[int, Field(ge=1, le=365)] | None = None

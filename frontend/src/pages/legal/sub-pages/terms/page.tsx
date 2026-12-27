@@ -1,6 +1,7 @@
-import { LegalPlaceholder } from '@/shared/components/legal-placeholder'
+import { LegalDocument } from '@/shared/components/legal-document'
+import { terms } from '@/shared/lib/legal'
 import { strings } from '@/shared/lib/strings'
 
-export default function TermsPage() {
-  return <LegalPlaceholder title={strings.legal.terms} />
+export default function Terms() {
+  return <LegalDocument title={strings.legal.terms} text={terms} />
 }

@@ -4,9 +4,8 @@ A unit is taken before the work it pays for, in one conditional UPDATE, so paral
 can't all pass the same check.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.configs.settings import get_settings
 from app.errors.exceptions import RateLimitedError
-from app.orm.models import RateLimit, User, utcnow
+from app.orm.models import RateLimit, utcnow
 
 
 def _key(user_id: int, bucket: str, window: datetime) -> tuple[Any, ...]:
@@ -59,18 +58,16 @@ async def check_calls(db: AsyncSession, user_id: int, bucket: str) -> None:
         raise RateLimitedError
 
 
-def _local_midnight(user: User) -> datetime:
-    midnight = datetime.now(ZoneInfo(user.timezone)).replace(
-        hour=0, minute=0, second=0, microsecond=0
-    )
-    return midnight.astimezone(UTC).replace(tzinfo=None)
+def _utc_midnight() -> datetime:
+    """The quota day is UTC, so changing the profile's timezone can't start a new one."""
+    return utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-async def reserve_voice(db: AsyncSession, user: User, seconds: int) -> datetime | None:
+async def reserve_voice(db: AsyncSession, user_id: int, seconds: int) -> datetime | None:
     """Take voice time from today. Returns the day charged, or None if not enough is left."""
-    day = _local_midnight(user)
+    day = _utc_midnight()
     limit = get_settings().voice_seconds_per_day
-    return day if await _take(db, user.id, "voice", day, seconds, limit) else None
+    return day if await _take(db, user_id, "voice", day, seconds, limit) else None
 
 
 async def refund_voice(db: AsyncSession, user_id: int, day: datetime, seconds: int) -> None:
