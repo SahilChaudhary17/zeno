@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 from sqlalchemy import select
 
-from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
+from app.custom_types.tools import MAX_COUNT, HandlerResult, Ref, Rejection, ToolArgs, text
 from app.orm.models import Book, ReadingLog
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
@@ -15,13 +15,13 @@ Status = Literal["reading", "want", "read"]
 
 class BookSetCurrentArgs(ToolArgs):
     title: text(120)  # type: ignore[valid-type]
-    total_pages: Annotated[int, Field(ge=1, le=5000)]
+    total_pages: Annotated[int, Field(ge=1, le=MAX_COUNT)]
     current_page: Annotated[int, Field(ge=0)] | None = None
 
 
 class ReadingLogArgs(ToolArgs):
     book_ref: Ref
-    pages: Annotated[int, Field(ge=1, le=500)]
+    pages: Annotated[int, Field(ge=1, le=MAX_COUNT)]
     date: Date
 
 
@@ -102,14 +102,14 @@ async def reading_log_pages(ctx: ToolContext, args: ReadingLogArgs) -> HandlerRe
 
 class BookAddArgs(ToolArgs):
     title: text(120)  # type: ignore[valid-type]
-    total_pages: Annotated[int, Field(ge=1, le=5000)]
+    total_pages: Annotated[int, Field(ge=1, le=MAX_COUNT)]
     status: Status = "want"
 
 
 class BookUpdateArgs(ToolArgs):
     book_ref: Ref
     status: Status | None = None
-    current_page: Annotated[int, Field(ge=0, le=5000)] | None = None
+    current_page: Annotated[int, Field(ge=0, le=MAX_COUNT)] | None = None
     rating: Annotated[int, Field(ge=1, le=5)] | None = None
     notes: text(1000) | None = None  # type: ignore[valid-type]
 

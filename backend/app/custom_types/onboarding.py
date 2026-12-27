@@ -13,6 +13,7 @@ from pydantic import (
 )
 
 from app.custom_types.auth import known_timezone
+from app.custom_types.tools import MAX_COUNT, MAX_MONEY
 
 DEFAULT_WATER_GLASSES = 8
 DEFAULT_STEPS = 8000
@@ -25,7 +26,7 @@ class BookIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: _Title
-    total_pages: int = Field(ge=1, le=5000)
+    total_pages: int = Field(ge=1, le=MAX_COUNT)
     current_page: int = Field(default=0, ge=0)
 
     @model_validator(mode="after")
@@ -42,9 +43,9 @@ class OnboardingRequest(BaseModel):
 
     display_name: _Name
     timezone: Annotated[str, AfterValidator(known_timezone)]
-    water_glasses: int = Field(default=DEFAULT_WATER_GLASSES, ge=1, le=30)
-    steps: int = Field(default=DEFAULT_STEPS, ge=0, le=100_000)
-    daily_budget_minor: int | None = Field(default=None, ge=1, le=10_000_000)
+    water_glasses: int = Field(default=DEFAULT_WATER_GLASSES, ge=1, le=MAX_COUNT)
+    steps: int = Field(default=DEFAULT_STEPS, ge=0, le=MAX_COUNT)
+    daily_budget_minor: int | None = Field(default=None, ge=1, le=MAX_MONEY)
     book: BookIn | None = None
     close_day_time: time = time(21, 0)
     quiet_start: time = time(22, 0)

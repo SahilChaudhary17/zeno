@@ -4,14 +4,14 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
+from app.custom_types.tools import MAX_MONEY, HandlerResult, Ref, Rejection, ToolArgs, text
 from app.orm.models import Bill, Expense, Jar, utcnow
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
 from app.services.tools.handlers._common import create, soft_delete, update
 
 Category = Literal["food", "transport", "shopping", "bills", "health", "entertainment", "other"]
-Amount = Annotated[int, Field(ge=1, le=10_000_000)]
+Amount = Annotated[int, Field(ge=1, le=MAX_MONEY)]
 
 
 def money(minor: int, currency: str) -> str:
@@ -150,8 +150,8 @@ async def jar_create(ctx: ToolContext, args: JarCreateArgs) -> HandlerResult:
 async def jar_deposit(ctx: ToolContext, args: JarDepositArgs) -> HandlerResult:
     row = await ctx.owned(Jar, args.jar_ref)
     total = row.saved_minor + args.amount_minor
-    if total > 1_000_000_000:
-        raise Rejection("rule_violation:too_much", "That's more than a jar can hold")
+    if total > MAX_MONEY:
+        raise Rejection("rule_violation:too_much", "That number is too large to store")
     summary = {"amount": money(args.amount_minor, ctx.user.currency), "name": row.name}
     return await update(ctx, row, "jars", summary, saved_minor=total)
 

@@ -61,7 +61,6 @@ export function StatCards({ day, user }: Omit<HomeData, 'now'>) {
                 type: 'number',
                 initial: String(steps.value),
                 min: 0,
-                max: 100000,
                 required: true,
               },
             ]}
@@ -111,7 +110,6 @@ export function StatCards({ day, user }: Omit<HomeData, 'now'>) {
                 type: 'number',
                 initial: book ? String(book.total_pages) : '',
                 min: 1,
-                max: 5000,
                 required: true,
               },
               {
@@ -120,7 +118,6 @@ export function StatCards({ day, user }: Omit<HomeData, 'now'>) {
                 type: 'number',
                 initial: book ? String(book.current_page) : '0',
                 min: 0,
-                max: 5000,
               },
             ]}
             build={(v) => ({

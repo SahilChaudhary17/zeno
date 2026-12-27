@@ -47,7 +47,7 @@ model_turn: TypeAdapter[ModelTurn] = TypeAdapter(ModelTurn)
 class CompanionTextRequest(_Strict):
     request_id: RequestId
     session_id: RequestId | None = None
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=12_000)]
 
 
 class TranscribeResponse(BaseModel):

@@ -213,7 +213,7 @@ export function CompanionDock() {
                   }}
                   placeholder={t.placeholder}
                   aria-label={t.placeholder}
-                  maxLength={4000}
+                  maxLength={12_000}
                   autoFocus
                 />
                 <Button

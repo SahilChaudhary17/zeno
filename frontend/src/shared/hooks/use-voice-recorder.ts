@@ -4,17 +4,14 @@ const SILENCE_MS = 4000 // this long without speech ends a hands-free recording
 const PAUSE_MS = 700 // a breath: a safe place to cut
 const MIN_SEGMENT_MS = 12_000
 const MAX_SEGMENT_MS = 25_000 // Sarvam's REST transcription takes up to 30 s
-const MAX_MS = 180_000
+const MAX_MS = 600_000
 const SPEECH_LEVEL = 0.02
 
 /**
  * Records speech as a series of short, complete clips, cut at pauses. It ends when stopped, at the
  * time limit, or (unless the button is being held) after a long silence.
  */
-export function useVoiceRecorder(
-  onAudio: (clips: Blob[]) => void,
-  onDenied: () => void,
-) {
+export function useVoiceRecorder(onAudio: (clips: Blob[]) => void, onDenied: () => void) {
   const [recording, setRecording] = useState(false)
   const stopRef = useRef<((send: boolean) => void) | null>(null)
   const startingRef = useRef<{ cancelled: boolean } | null>(null)

@@ -46,8 +46,8 @@ export function Workout({ data }: WorkoutProps) {
               initial: 'full',
               options: Object.entries(t.muscles).map(([value, label]) => ({ value, label })),
             },
-            { name: 'sets', label: t.sets, type: 'number', initial: '3', min: 1, max: 10 },
-            { name: 'reps', label: t.reps, type: 'number', initial: '10', min: 1, max: 100 },
+            { name: 'sets', label: t.sets, type: 'number', initial: '3', min: 1 },
+            { name: 'reps', label: t.reps, type: 'number', initial: '10', min: 1 },
           ]}
           build={(v) => ({
             tool: 'workout.add',

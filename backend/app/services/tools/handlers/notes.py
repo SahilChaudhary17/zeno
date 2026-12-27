@@ -21,7 +21,7 @@ class GratitudeAddArgs(ToolArgs):
     date: Date
 
 
-JOURNAL_MAX = 2000
+JOURNAL_MAX = 12_000
 
 
 class JournalWriteArgs(ToolArgs):

@@ -8,14 +8,26 @@ import av
 import pytest
 from conftest import Sessions, wav
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import event, select, update
 from test_auth import PASSWORD, SIGNUP, login
 from test_tools import TODAY, day, onboard, rejected, run, undo
 
 from app.configs.settings import get_settings
 from app.errors.exceptions import BadAudioError
-from app.orm.models import Book, DailyActivity, JournalEntry, UserStreak
+from app.orm.models import (
+    Book,
+    CompanionTurn,
+    DailyActivity,
+    JournalEntry,
+    Note,
+    RateLimit,
+    ToolExecution,
+    User,
+    UserStreak,
+    utcnow,
+)
 from app.services.audio import duration
+from app.services.privacy.purge import purge_deleted_accounts
 from app.services.sarvam import client as sarvam
 
 
@@ -35,7 +47,7 @@ async def test_journal_appends_and_only_replaces_when_asked(
     await run(client, "journal.write", text="rewritten", date=str(TODAY), mode="replace")
     assert await entry() == "rewritten"
     rejected(
-        await run(client, "journal.write", text="x" * 2000, date=str(TODAY)),
+        await run(client, "journal.write", text="x" * 12_000, date=str(TODAY)),
         "rule_violation:journal_full",
     )
 
@@ -195,3 +207,67 @@ async def test_voice_time_is_the_measured_length_and_refunded_on_failure(
     assert (await voice(2))["transcript"]  # 2 s costs 2 s
     assert (await voice(8))["transcript"]
     assert (await voice(1))["reply"]["outcome"] == "quota_exceeded"
+
+
+async def test_large_amounts_are_accepted_and_negative_money_is_not(client: AsyncClient) -> None:
+    await onboard(client)
+    spend = {"label": "house", "category": "other", "date": str(TODAY)}
+    big = await run(client, "expense.add", amount_minor=750_000_000, **spend)
+    assert big["outcome"] == "executed", big
+    for amount in (-100, 0):
+        rejected(await run(client, "expense.add", amount_minor=amount, **spend), "invalid_args")
+    assert (await run(client, "water.add", glasses=45))["outcome"] == "executed"
+    assert (await run(client, "steps.add", count=150_000))["outcome"] == "executed"
+
+
+async def test_voice_quota_day_is_utc(client: AsyncClient, db: Sessions) -> None:
+    await onboard(client)
+    res = await client.post(
+        "/api/v1/companion/transcribe",
+        data={"request_id": str(uuid.uuid4())},
+        files={"audio": ("a", wav(2), "audio/wav")},
+    )
+    assert res.status_code == 200
+    async with db() as session:
+        query = select(RateLimit.window_start).where(RateLimit.bucket == "voice")
+        start = (await session.scalars(query)).one()
+    assert (start.hour, start.minute) == (0, 0)
+
+
+async def test_no_database_connection_is_held_during_model_calls(
+    client: AsyncClient, db: Sessions, monkeypatch
+) -> None:
+    await onboard(client)
+    pool = db.kw["bind"].sync_engine.pool
+    out, held = [0], []
+    event.listen(pool, "checkout", lambda *_: out.__setitem__(0, out[0] + 1))
+    event.listen(pool, "checkin", lambda *_: out.__setitem__(0, out[0] - 1))
+    for name in ("triage", "complete"):
+        real = getattr(sarvam, name)
+
+        async def watched(*args, _real=real, **kwargs):
+            held.append(out[0])
+            return await _real(*args, **kwargs)
+
+        monkeypatch.setattr(sarvam, name, watched)
+    for text in ("drank a glass of water", "make it two"):
+        body = {"request_id": str(uuid.uuid4()), "session_id": "session-1", "text": text}
+        assert (await client.post("/api/v1/companion/text", json=body)).status_code == 200
+    assert held and set(held) == {0}, held
+
+
+async def test_deleted_accounts_are_erased_after_ninety_days(
+    client: AsyncClient, db: Sessions
+) -> None:
+    await onboard(client)
+    await run(client, "note.add", text="private")
+    body = {"password": PASSWORD}
+    assert (await client.request("DELETE", "/api/v1/privacy/account", json=body)).status_code == 204
+
+    async with db() as session:
+        assert await purge_deleted_accounts(session) == 0  # not yet due
+        await session.execute(update(User).values(deleted_at=utcnow() - timedelta(days=91)))
+        await session.commit()
+        assert await purge_deleted_accounts(session) == 1
+        for model in (User, Note, ToolExecution, CompanionTurn, DailyActivity):
+            assert not (await session.scalars(select(model))).all(), model

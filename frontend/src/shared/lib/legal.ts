@@ -1,0 +1,109 @@
+/**
+ * Terms and privacy text. Every statement describes what the code does today: when behaviour
+ * changes, change it here in the same commit. TODO(owner): legal review, the operator's name and
+ * a contact address before public launch (AGENTS.md G9).
+ */
+
+export interface LegalSection {
+  heading: string
+  points: string[]
+}
+
+export interface LegalText {
+  updated: string
+  intro: string
+  sections: LegalSection[]
+  links?: { label: string; href: string }[]
+}
+
+export const privacy: LegalText = {
+  updated: '27 December 2026',
+  intro:
+    'Zeno is an early version of a voice planner. This page says what it keeps, what leaves it and how to remove your data.',
+  sections: [
+    {
+      heading: 'What Zeno keeps',
+      points: [
+        'Your account: email, name and nickname, country, timezone, currency and settings. Your password is stored only as a salted scrypt hash.',
+        'What you add to your planner, including tasks, events, habits, health entries, money, people, notes, mood and journal.',
+        'What you type or say to the companion, as text, with the actions the AI suggested and the actions Zeno took.',
+        'Counts of AI calls and voice seconds, to apply limits and track cost.',
+        'Zeno does not save your audio. A recording is measured, sent to be transcribed and discarded when the request ends.',
+      ],
+    },
+    {
+      heading: 'What is sent to Sarvam AI',
+      points: [
+        'Speech and language processing is done by Sarvam AI. Your recordings are sent to it to be turned into text, and your messages are sent to it to work out what you want.',
+        'With a message, Zeno also sends your name or nickname and a summary of your planner, such as upcoming blocks and tasks, habits, bills, events, today’s spending, water and steps, the names of people, goals, lists, books and meals, and the recent messages of that conversation.',
+        'Saved journal entries, notes and moods are not part of that summary. Anything you say or type yourself is sent, including a dictated journal entry.',
+        'Sarvam’s published privacy policy (updated 29 July 2026) says API content is kept for 30 days by default, may be used to train its models unless the account holder opts out, and may be processed outside India, including in the United States and the European Union. It also says content handled for business customers is governed by separate agreements.',
+        'We have switched off model training for Zeno’s Sarvam account.',
+      ],
+    },
+    {
+      heading: 'Other services, cookies and logs',
+      points: [
+        'If you allow location for the weather, Zeno’s server rounds it to about 11 km and sends that to Open-Meteo. Your location is not saved.',
+        'One essential cookie keeps you signed in, for up to 30 days. Your light or dark theme choice is kept in your browser.',
+        'No advertising and no third-party trackers. Zeno does not collect usage analytics at present.',
+        'Server logs record the request, its result and timing, not its contents. The web server may also log your IP address.',
+      ],
+    },
+    {
+      heading: 'Who can see it',
+      points: [
+        'Other users cannot see your data. It is not end-to-end encrypted, so whoever operates the server and database is technically able to read it.',
+        'We do not sell your data.',
+      ],
+    },
+    {
+      heading: 'Keeping and deleting',
+      points: [
+        'Data is kept while your account exists. Many items you delete inside the app are only hidden, and remain until your account is erased.',
+        'Deleting your account signs you out everywhere at once. Your data is permanently erased 90 days later. AI call counts remain, no longer linked to you.',
+        'Database backups made before the erasure can still contain your data until those backups are removed.',
+        'You can download your data or delete your account from your profile.',
+      ],
+    },
+    {
+      heading: 'Age and contact',
+      points: [
+        'Zeno is for people aged 16 and over.',
+        'The hosting region and a contact address will be published here before Zeno opens to the public.',
+      ],
+    },
+  ],
+  links: [{ label: 'Sarvam AI privacy policy', href: 'https://www.sarvam.ai/privacy-policy' }],
+}
+
+export const terms: LegalText = {
+  updated: '27 December 2026',
+  intro: 'By creating an account you agree to these terms. Please also read the Privacy Policy.',
+  sections: [
+    {
+      heading: 'The service',
+      points: [
+        'Zeno is an early version, provided as it is. It can change, stop working or lose data, so keep your own copy of anything important.',
+        'Do not rely on Zeno to alert you: saved reminders are not delivered yet.',
+        'Voice use is limited each day (the day resets at midnight UTC) and requests are limited each minute.',
+      ],
+    },
+    {
+      heading: 'AI and advice',
+      points: [
+        'The companion is an AI. It can mishear or misunderstand, so check what it changed. Most changes can be undone.',
+        'Health and money features are for tracking only. They are not medical, financial or other professional advice.',
+      ],
+    },
+    {
+      heading: 'Your account',
+      points: [
+        'You must be 16 or over and keep your password to yourself.',
+        'What you put into Zeno stays yours. You allow Zeno to process it to run the service, as the Privacy Policy describes.',
+        'Do not use Zeno to break the law, to store other people’s private information without a right to, or to get around its limits or security. Accounts that do may be closed.',
+        'You can delete your account at any time.',
+      ],
+    },
+  ],
+}
