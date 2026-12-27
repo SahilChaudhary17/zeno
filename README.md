@@ -1,41 +1,40 @@
 # Zeno
 
-**Talk to your day. It plans itself.**
+**Your smart companion for staying organised. Soon, your personal chief of staff.**
 
-Zeno is a voice-first personal planner built on [Sarvam AI](https://www.sarvam.ai). Say or type what
-happened or what is coming, such as *"I drank two glasses of water, spent 200 on lunch, and remind me
-to call mum tomorrow at 9"*, and Zeno turns it into separate, checked, undoable updates.
+Life doesn’t arrive in neat little forms, so stop filling them in. Tell Zeno what just happened or
+what’s coming up, out loud or typed, and watch it land where it belongs. Built on
+[Sarvam AI](https://www.sarvam.ai) for the *Stop Procrastinating* track.
 
-**Live app:** <https://try-zeno.vercel.app>
+### [▶ Try it live](https://try-zeno.vercel.app)
 
 ![Zeno home screen with the day dial, top tasks, habits, water, steps and spending](.github/assets/home.png)
 
-Zeno is named after Zeno of Citium, the founder of Stoicism. Track: *Stop Procrastinating*.
+## Try this in 30 seconds
 
-## What you can do
+Sign up, tap the mic and throw this at it:
 
-- **Talk or type from any page.** One sentence can log, plan and take notes at once. Follow-ups
-  ("make it 60") and "undo that" work too.
-- **Run your day from one screen:** a 24-hour dial, top three tasks, habits, water, steps, focus
-  timer, spending, upcoming events and a day score with streaks.
-- **Plan the rest of your life:** Calendar, Goals, Health, Wallet, People, Reading, Journal, Weekly
-  review and Lifestyle pages. Use them by hand or ask the companion.
-- **Close the day:** see how the day went, note gratitude and a journal line, and set tomorrow's top
-  task.
-- **Own your data:** download it or delete your account from your profile.
+> *"I drank two glasses of water, spent 200 on lunch, and remind me to call mum tomorrow at 9."*
 
-## Sarvam AI in Zeno
+One breath, three things sorted. Changed your mind? Say *"undo that"*. English, Hindi or keyboard, your call.
 
-| Model | Used for |
+## What you get
+
+- **Today at a glance:** a 24-hour dial, your top three, habits, focus timer, spending, streaks and a day score.
+- **The rest of life, covered:** calendar, goals, health, wallet, people, reading, journal, weekly review and lifestyle.
+- **A clean finish:** close the day, note a win and line up tomorrow’s top task.
+
+## Powered by Sarvam
+
+| Model | Job |
 |---|---|
-| **Saaras** (`saaras:v4`) | Speech to text, with automatic language detection |
-| **Prism** (`sarvam-prism`) | Working out the intent and topic of each message, so only relevant tools are offered |
-| **Sarvam-105B** (`sarvam-105b`) | Suggesting tool calls, asking follow-up questions and answering questions about your day |
+| **Saaras** (`saaras:v4`) | Hears you |
+| **Prism** (`sarvam-prism`) | Works out what you mean and picks the relevant tools |
+| **Sarvam-105B** (`sarvam-105b`) | Suggests the actions, asks follow-ups, answers questions about your day |
 
-All three are called from one module:
-[`backend/app/services/sarvam/client.py`](backend/app/services/sarvam/client.py).
+See [`client.py`](backend/app/services/sarvam/client.py).
 
-## The model suggests, the backend decides
+## Architecture: AI suggests, backend decides
 
 ```mermaid
 flowchart LR
@@ -49,112 +48,41 @@ flowchart LR
     G --> H
 ```
 
-- The model can only choose from a fixed set of [86 tools](backend/TOOLS.md). It has no other way to
-  change data.
-- Each call is checked against a strict schema and business rules. Unknown tools, bad arguments and
-  references to other people's items are rejected, not guessed at.
-- When something changes, the confirmation is written from the execution results, so a change is only
-  reported if it happened.
-- Buttons in the app and the companion share the same write path, and changes can be undone.
+- **No free-form writes.** The model picks from [86 typed tools](backend/TOOLS.md) and nothing else.
+- **Nothing is guessed.** Schemas and business rules check every call.
+- **No invented "done!".** Confirmations come from execution results.
+- **One write path** for buttons and voice, with undo.
 
-## Privacy and security
+**Stack:** React, TypeScript, Vite, Tailwind, shadcn/ui · Python 3.12, FastAPI, SQLAlchemy, Alembic ·
+Postgres on Neon · Vercel
 
-- Audio is processed for transcription and never stored by Zeno.
-- No advertising, third-party trackers or usage analytics.
-- Passwords are stored as salted scrypt hashes; sessions use HTTP-only cookies with a CSRF check.
-- Sarvam keys stay on the server, and the browser never calls Sarvam.
-- Per-user and global limits protect the service from abuse.
+## Your data
 
-The full statement, including what is sent to Sarvam, is on the app's
-[Privacy page](https://try-zeno.vercel.app/legal/privacy). Data is not end-to-end encrypted.
+Zeno never stores your audio, runs no ads or trackers, and lets you download or delete everything.
+It is not end-to-end encrypted. Details, including what goes to Sarvam, are on the
+[Privacy page](https://try-zeno.vercel.app/legal/privacy).
 
-## Not built yet
+## Next up: your personal chief of staff
 
-Zeno is an early version. These are planned and **not** available today:
+"Hey Zeno" wake word · delivered reminders · spoken replies · installable app
 
-- "Hey Zeno" wake word
-- Delivery of reminders and notifications (reminders are saved, not sent)
-- Spoken replies and a voice-guided day review
-- Installing as an app and offline use
-- Usage analytics and an admin dashboard
+*Not available yet: reminders are saved, but not sent.*
 
-## Tech stack
+## Run it locally
 
-| Layer | Choice |
-|---|---|
-| Frontend | React, TypeScript, Vite, Tailwind CSS, shadcn/ui |
-| Backend | Python 3.12, FastAPI, pydantic, SQLAlchemy (async), Alembic |
-| Database | Postgres (Neon) |
-| Hosting | Vercel |
-| Checks | Ruff, mypy, pytest, ESLint, TypeScript, Vitest |
-
-## Run locally
-
-You need Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22 (22.22.2 or later) and a Postgres
-17 database, either local or a free [Neon](https://neon.com) one.
-
-**1. Configure**
+Needs Python 3.12, [uv](https://docs.astral.sh/uv/), Node.js 22.22.2+ and Postgres 17.
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # set DATABASE_URL
+
+# terminal 1
+cd backend && uv sync && uv run alembic upgrade head && uv run uvicorn app.main:app --reload
+
+# terminal 2
+cd frontend && npm install && npm run dev
 ```
 
-Set `DATABASE_URL` (and, on Neon, `DATABASE_URL_UNPOOLED` with the direct connection string).
+No API key needed: the default demo mode (`SARVAM_MOCK=1`) uses a simple parser and a sample voice
+line. For real AI, set `SARVAM_API_KEY` and `SARVAM_MOCK=0`.
 
-With `SARVAM_MOCK=1`, the default, no API key is needed: typed messages go through a simple rule
-parser and the microphone returns a sample sentence. For real AI, set `SARVAM_API_KEY` and
-`SARVAM_MOCK=0`.
-
-**2. Start the backend** on <http://localhost:8000>
-
-```bash
-cd backend
-uv sync
-uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port 8000
-```
-
-**3. Start the frontend** on <http://localhost:5173>, in a second terminal
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Optional demo data: `uv run python -m app.seed` from `backend/`.
-
-## Checks
-
-```bash
-# from backend/
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy app
-uv run pytest
-
-# from frontend/
-npm run lint
-npm run typecheck
-npm run test
-```
-
-## Deploy (Vercel and Neon)
-
-[`vercel.json`](vercel.json) serves the frontend and the API from one domain, sets the security
-headers and schedules the daily erasure of deleted accounts.
-
-1. Create a Neon database and run `uv run alembic upgrade head` against it.
-2. Import the repository into Vercel.
-3. Set `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `SARVAM_API_KEY`, `SARVAM_MOCK=0` and `CRON_SECRET`.
-4. Check that `/api/v1/health` reports `"mock": false`.
-
-## Project layout
-
-```text
-backend/    FastAPI app, migrations, tests and the tool reference
-frontend/   React app
-scripts/    Database backup
-```
-
-Changes are listed in the [changelog](CHANGELOG.md).
+[Changelog](CHANGELOG.md)
