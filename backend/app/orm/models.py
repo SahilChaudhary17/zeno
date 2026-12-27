@@ -27,6 +27,7 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(10), default="user")
     display_name: Mapped[str] = mapped_column(String(80))
+    nickname: Mapped[str | None] = mapped_column(String(40))
     country: Mapped[str] = mapped_column(String(2))
     timezone: Mapped[str] = mapped_column(String(64))
     locale: Mapped[str] = mapped_column(String(35))
@@ -36,6 +37,7 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     last_active_at: Mapped[datetime] = mapped_column(default=utcnow)
     onboarded_at: Mapped[datetime | None]
+    deleted_at: Mapped[datetime | None]
 
     @property
     def onboarded(self) -> bool:

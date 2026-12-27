@@ -22,7 +22,7 @@ from app.services.sarvam import client as sarvam
 from app.services.tools import executor
 from app.services.tools.registry import TOOLS
 
-ALSO_ALLOW = 0.5  # a second intent in the same sentence unlocks its tools too
+ALSO_ALLOW = 0.5  # a second intent or topic in the same sentence unlocks its tools too
 MAX_TEXT = 4000
 # A direct command from the user, so no model is asked.
 UNDO = re.compile(
@@ -85,6 +85,55 @@ async def _undo(
     )
 
 
+async def _logged(db: AsyncSession, user_id: int, session_id: int) -> frozenset[str]:
+    """Counted entries this session has added and not undone."""
+    rows = await db.execute(
+        select(ToolExecution.tool, ToolExecution.args_json)
+        .join(CompanionTurn, CompanionTurn.id == ToolExecution.turn_id)
+        .where(
+            CompanionTurn.session_id == session_id,
+            ToolExecution.user_id == user_id,
+            ToolExecution.status == "executed",
+            ToolExecution.tool.in_(executor.COUNTED),
+        )
+    )
+    return frozenset(executor.entry_key(tool, args) for tool, args in rows)
+
+
+async def _recent_topics(db: AsyncSession, past: list[CompanionTurn]) -> set[str]:
+    """What the latest change was about, so "make it 60" still has the right tools."""
+    rows = await db.execute(
+        select(ToolExecution.turn_id, ToolExecution.tool)
+        .where(
+            ToolExecution.turn_id.in_([t.id for t in past]),
+            ToolExecution.status.in_(("executed", "undone")),
+        )
+        .order_by(ToolExecution.turn_id.desc())
+    )
+    changed = list(rows)
+    return {TOOLS[tool].topic for turn, tool in changed if turn == changed[0][0] and tool in TOOLS}
+
+
+def _allowed(
+    scores: dict[str, float], label: str, labels: set[str], recent: set[str]
+) -> frozenset[str]:
+    """The tools to offer: those of the topics in play, else those of the intents."""
+    if label == "question" and not labels & {"plan", "log", "note"}:
+        return frozenset()  # asking changes nothing
+    heard = {
+        key.removeprefix(sarvam.TOPIC_PREFIX)
+        for key, score in scores.items()
+        if key.startswith(sarvam.TOPIC_PREFIX) and score >= ALSO_ALLOW
+    }
+    return frozenset(
+        name
+        for name, spec in TOOLS.items()
+        if "llm" in spec.sources
+        # With no topic heard, the intents decide; what just changed is added either way.
+        and (spec.topic in heard | recent or (not heard and bool(spec.intents & labels)))
+    )
+
+
 async def run_text(
     db: AsyncSession, user: User, *, request_id: str, text: str, session_id: str | None = None
 ) -> CompanionResponse:
@@ -119,10 +168,12 @@ async def run_text(
     past = await history.turns(db, session.id)
     asked = bool(past) and past[-1].outcome == "clarify"
     try:
-        scores = await sarvam.triage(text)
+        # An answer to our question is read together with what it answers.
+        heard = f"{past[-1].transcript}\n{text}" if asked else text
+        scores = await sarvam.triage(heard)
     except sarvam.SarvamError:
         return unavailable()
-    label = max(scores, key=lambda k: scores[k])
+    label = max(sarvam.INTENT_QUESTIONS, key=lambda k: scores[k])
     meta.intent, meta.confidence = label, round(scores[label], 3)
 
     # A follow-up ("the run", "at 8 instead") has no clear intent of its own.
@@ -130,16 +181,17 @@ async def run_text(
         if label == "chitchat" and scores[label] >= get_settings().intent_min_confidence:
             return await reply("answer", CHITCHAT)
         if not past:
-            if scores[label] < get_settings().intent_min_confidence:
+            on_topic = any(
+                v >= ALSO_ALLOW for k, v in scores.items() if k.startswith(sarvam.TOPIC_PREFIX)
+            )
+            if scores[label] < get_settings().intent_min_confidence and not on_topic:
                 return await reply("clarify", UNSURE)
             if label == "unsupported":
                 return await reply("unsupported", UNSUPPORTED)
 
-    labels = {k for k, v in scores.items() if v >= ALSO_ALLOW} | {label}
+    labels = {k for k in sarvam.INTENT_QUESTIONS if scores[k] >= ALSO_ALLOW} | {label}
     labels |= {t.intent for t in past[-2:] if t.intent}
-    allowed = frozenset(
-        name for name, spec in TOOLS.items() if "llm" in spec.sources and spec.intents & labels
-    )
+    allowed = _allowed(scores, label, labels, await _recent_topics(db, past))
 
     snapshot, refs = await context.build(db, user)
     meta.ref_map = refs.as_json()
@@ -167,6 +219,7 @@ async def run_text(
             allowed=allowed,
             refs=refs.ids,
             meta=meta,
+            logged=await _logged(db, user.id, session.id),
         )
     if isinstance(turn, ClarifyTurn):
         return await reply("clarify", _plain(turn.question))

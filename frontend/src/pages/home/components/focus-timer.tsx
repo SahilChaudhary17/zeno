@@ -1,5 +1,5 @@
 import { Check, Pause, Play, RotateCcw, Timer } from 'lucide-react'
-import { Ring } from '@/pages/home/components/ring'
+import { Ring } from '@/shared/components/ring'
 import { SectionCard } from '@/shared/components/section-card'
 import { useCountdown } from '@/pages/home/hooks/use-countdown'
 import type { HomeData } from '@/pages/home/types/home'

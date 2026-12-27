@@ -5,9 +5,11 @@ from typing import Any
 
 from conftest import Sessions
 from httpx import AsyncClient
+from sqlalchemy import select
 from test_auth import PASSWORD
 from test_tools import TODAY, day, onboard, rejected, run, undo
 
+from app.orm.models import Note, User
 from app.seed import seed
 
 PAGES = ["health", "wallet", "goals", "reading", "journal", "review", "people", "lifestyle"]
@@ -158,7 +160,7 @@ async def test_other_users_rows_are_invisible(client: AsyncClient) -> None:
     rejected(await run(client, "jar.delete", jar_ref=jar), "unknown_ref")
 
 
-async def test_settings_export_and_delete(client: AsyncClient) -> None:
+async def test_settings_export_and_delete(client: AsyncClient, db: Sessions) -> None:
     await onboard(client)
     await ok(client, "note.add", text="hello")
     res = await client.patch("/api/v1/me/settings", json={"books_per_year": 12, "steps": 5000})
@@ -180,3 +182,10 @@ async def test_settings_export_and_delete(client: AsyncClient) -> None:
     done = await client.request("DELETE", "/api/v1/privacy/account", json={"password": password})
     assert done.status_code == 204, done.text
     assert (await client.get("/api/v1/me")).status_code == 401
+    # Soft delete: the login is closed, the row and its content are kept.
+    again = {"email": data["account"]["email"], "password": password}
+    assert (await client.post("/api/v1/auth/login", json=again)).status_code == 401
+    async with db() as session:
+        user = (await session.scalars(select(User))).one()
+        assert user.deleted_at is not None
+        assert (await session.scalars(select(Note))).all()

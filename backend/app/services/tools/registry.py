@@ -23,6 +23,19 @@ _BOTH: frozenset[Source] = frozenset({"llm", "ui"})
 _UI: frozenset[Source] = frozenset({"ui"})
 _NONE: frozenset[Intent] = frozenset()
 
+# What a tool is about, by the first part of its name. Only the tools of the topics a message
+# touches are offered to the model, which keeps requests small and choices clear.
+_TOPIC_NAMES = {
+    "money": "expense bill jar trip",
+    "health": "water steps sleep food workout mood yoga practice athlete",
+    "schedule": "block event reminder day stop",
+    "tasks": "task habit focus goal milestone",
+    "notes": "note gratitude journal review",
+    "study": "book reading card subject",
+    "home": "list meal chore plant person",
+}
+_TOPIC_OF = {prefix: topic for topic, names in _TOPIC_NAMES.items() for prefix in names.split()}
+
 
 def _add(
     name: str,
@@ -46,6 +59,7 @@ def _add(
         tier=tier,  # type: ignore[arg-type]
         handler=handler,  # type: ignore[arg-type]
         summary_template=template,
+        topic=_TOPIC_OF[name.split(".")[0]],
         intents=frozenset(intents),
         sources=sources,
         max_per_turn=max_per_turn,
@@ -169,6 +183,14 @@ _add(
     intents=("log",),
 )
 _add(
+    "water.remove",
+    "Take back glasses of water logged today by mistake.",
+    health.WaterAddArgs,
+    health.water_remove,
+    "Removed {glasses} glass(es) of water",
+    intents=("log",),
+)
+_add(
     "steps.set",
     "Set the step count for a day.",
     health.StepsSetArgs,
@@ -216,6 +238,14 @@ _add(
     money.ExpenseAddArgs,
     money.expense_add,
     "Logged {amount} · {label}",
+    intents=("log",),
+)
+_add(
+    "expense.update",
+    "Change the amount, label or category of an expense already logged.",
+    money.ExpenseUpdateArgs,
+    money.expense_update,
+    "Changed {label} to {amount}",
     intents=("log",),
 )
 _add(

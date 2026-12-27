@@ -5,6 +5,7 @@ export interface User {
   email: string
   role: 'user' | 'admin'
   display_name: string
+  nickname: string | null
   country: string
   timezone: string
   locale: string

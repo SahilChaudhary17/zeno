@@ -5,11 +5,23 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 ## [Unreleased]
 
 ### Added
+- The companion edits an expense it just logged ("make it 60") instead of asking about it (F2, api)
+- Faster, cheaper turns: the model only sees the actions for the topics in your message (F1-F3, api)
+- Corrections work by voice or text: change an amount just logged, or take back a glass of water (F2, api)
+- The companion now reasons before acting, so follow-ups and corrections are understood instead of asked about (F1-F3, api)
+- A follow-up question no longer drops the rest of a two-part request (F1, api)
+- A correction no longer logs an earlier water, steps or expense entry a second time (F2, api)
+- Each request sends a shorter tool list to the model, and corrections are recognised as logging (F1-F3, api)
 - Follow-up messages are understood ("make it 8"), and saying "undo that" takes back the last change (F2, web+api+db)
 - Long brain dumps by voice: pause to think, up to 3 minutes, and up to 20 changes at once (F1, web+api)
 - "Applied N changes · Undo" pop-up, and hold the mic or Space to talk (F1, web)
 - 10 minutes of voice a day, with Sarvam usage counted (F1, api+db)
-- Every page opens on an animated scene that follows the time of day, with a choice of clear, cloudy, rain or snow (F0, web)
+- Every page opens on an animated scene that follows the time of day and your live local weather (F0, web+api)
+- One companion button that starts listening when clicked, with Chat and Day notes in one panel (F1, web)
+- Deleting an account now closes it and keeps the data (F10, api+db)
+- The companion panel is full height (F1, web)
+- Profile page with a nickname used in greetings; account actions moved there from Settings (F10, web+api+db)
+- Thin scrollbars that no longer shift the page (F0, web)
 
 ### Changed
 - New light (blush) and dark (navy and sand) colours with soft glass cards (F0, web)

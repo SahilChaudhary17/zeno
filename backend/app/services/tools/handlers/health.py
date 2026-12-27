@@ -56,6 +56,28 @@ async def water_add(ctx: ToolContext, args: WaterAddArgs) -> HandlerResult:
     return await create(ctx, row, "water_logs", {"glasses": args.glasses})
 
 
+async def water_remove(ctx: ToolContext, args: WaterAddArgs) -> HandlerResult:
+    """Takes glasses back from today, newest entries first."""
+    rows = list(
+        await ctx.db.scalars(
+            select(WaterLog)
+            .where(WaterLog.user_id == ctx.uid, WaterLog.date == ctx.today, WaterLog.glasses > 0)
+            .order_by(WaterLog.id.desc())
+        )
+    )
+    if sum(row.glasses for row in rows) < args.glasses:
+        raise Rejection("rule_violation:nothing_to_remove", "Not that much water is logged today")
+    left, inverse = args.glasses, []
+    for row in rows:
+        if not left:
+            break
+        taken = min(left, row.glasses)
+        left -= taken
+        changed = await update(ctx, row, "water_logs", {}, glasses=row.glasses - taken)
+        inverse += changed.inverse
+    return HandlerResult({"glasses": args.glasses}, inverse)
+
+
 async def steps_set(ctx: ToolContext, args: StepsSetArgs) -> HandlerResult:
     ctx.check_date(args.date)
     row = await ctx.db.scalar(

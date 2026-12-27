@@ -98,7 +98,7 @@ async def test_day_shows_only_the_signed_in_users_data(client: AsyncClient, db: 
 async def test_security_headers_and_request_id(client: AsyncClient) -> None:
     res = await client.get("/api/v1/health")
     assert res.headers["x-content-type-options"] == "nosniff"
-    assert res.headers["permissions-policy"] == "microphone=(self)"
+    assert res.headers["permissions-policy"] == "microphone=(self), geolocation=(self)"
     assert "default-src 'none'" in res.headers["content-security-policy"]
     assert "strict-transport-security" in res.headers
     assert res.headers["x-request-id"]

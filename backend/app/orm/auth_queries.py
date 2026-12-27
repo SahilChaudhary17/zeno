@@ -22,6 +22,7 @@ async def get_user_for_token(db: AsyncSession, token_hash: str, now: datetime) -
             UserSession.token_hash == token_hash,
             UserSession.revoked_at.is_(None),
             UserSession.expires_at > now,
+            User.deleted_at.is_(None),
         )
     )
 

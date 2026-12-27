@@ -99,7 +99,8 @@ export function useVoiceRecorder(
         }
         const quiet = now - (heardAt ?? startedAt)
         const gaveUp = !held && quiet > (heardAt === null ? 10_000 : SILENCE_MS)
-        if (gaveUp || now - startedAt > MAX_MS) return stopRef.current?.(true)
+        // Opened and said nothing: don't send silence.
+        if (gaveUp || now - startedAt > MAX_MS) return stopRef.current?.(heardAt !== null)
         const length = now - current.from
         if (length > MAX_SEGMENT_MS || (length > MIN_SEGMENT_MS && quiet > PAUSE_MS)) {
           const done = current

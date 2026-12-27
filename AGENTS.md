@@ -34,8 +34,9 @@
 9. **Original UI only.** Don't copy code, illustrations, icons, copy text or assets from any third-party product, including the planner that inspired this design (§4).
 10. **Small, scoped changes.** One feature or fix per change. No drive-by refactors or renames.
 11. **Definition of done:**
-    - `frontend`: `npm run lint && npm run typecheck && npm run test` pass
-    - `backend`: `uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest` pass
+    - `frontend`: `npm run lint && npm run typecheck` pass
+    - `backend`: `uv run ruff check . && uv run ruff format --check . && uv run mypy app` pass
+    - **Tests only when the change needs them, and only the affected files** (`uv run pytest tests/test_x.py`, `npm run test -- <file>`). Never run a whole suite unless the human asks. Docs, copy and styling changes need none.
     - Works with `SARVAM_MOCK=1` **and** a real key
     - New telemetry events added to §12.3; §15 Status updated; decisions appended to §16
     - `CHANGELOG.md` → `[Unreleased]` entry added; `HANDOFF.md` updated

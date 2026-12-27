@@ -27,6 +27,7 @@
   --border: #f0dde4;
   --input: #e6c9d5;
   --ring: #b4577a;
+  --scrollbar: #b4577a66;
   --destructive: #b3263e;
   --destructive-foreground: #fff7f9;
   --success: #2f7358;
@@ -71,6 +72,7 @@
   --border: #3c6281;
   --input: #456882;
   --ring: #d2c1b6;
+  --scrollbar: #d2c1b666;
   --destructive: #ffb4b4;
   --destructive-foreground: #1b3c53;
   --success: #93dbbf;
@@ -157,4 +159,24 @@
   border-color: var(--edge);
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(18px) saturate(1.3);
+}
+
+/* Thin scrollbars that show while the pointer is over the area. The space is always reserved, so
+   content doesn't jump sideways when it grows. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+*:hover,
+*:focus-within {
+  scrollbar-color: var(--scrollbar) transparent;
+}
+html,
+.overflow-y-auto,
+.overflow-auto {
+  scrollbar-gutter: stable;
+}
+/* Menus and dialogs lock the page; with the gutter reserved they must not add padding for it. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
 }

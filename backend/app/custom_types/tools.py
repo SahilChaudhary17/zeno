@@ -52,6 +52,7 @@ class ToolSpec:
     tier: Literal[1, 2, 3]
     handler: Callable[[Any, Any], Awaitable[HandlerResult]]
     summary_template: str
+    topic: str
     intents: frozenset[Intent]
     sources: frozenset[Source]
     max_per_turn: int

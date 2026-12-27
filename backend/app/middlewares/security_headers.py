@@ -10,7 +10,7 @@ HEADERS = {
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    "Permissions-Policy": "microphone=(self)",
+    "Permissions-Policy": "microphone=(self), geolocation=(self)",
 }
 CSP = "default-src 'none'; frame-ancestors 'none'"
 _DOCS_PATH = "/api/v1/docs"  # Swagger UI loads its own scripts, so no CSP there

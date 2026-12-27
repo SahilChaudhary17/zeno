@@ -13,8 +13,8 @@ from test_tools import day, onboard, run, undo
 
 from app.configs.settings import get_settings
 from app.custom_types.companion import model_turn
-from app.orm.models import CompanionSession, CompanionTurn, SarvamUsage
-from app.services.companion import prompt_builder
+from app.orm.models import CompanionSession, CompanionTurn, Expense, SarvamUsage
+from app.services.companion import orchestrator, prompt_builder
 from app.services.sarvam import client as sarvam
 from app.services.tools.context import now_utc
 
@@ -192,7 +192,7 @@ async def test_model_is_asked_for_the_rest_without_repeats(monkeypatch) -> None:
         [call("water__add", '{ "glasses": 2 }'), call("event__create", '{"title": "call"}')],
     ]
 
-    async def fake(messages: list, tools: list, choice: str) -> list:
+    async def fake(messages: list, tools: list) -> list:
         return passes.pop(0)
 
     monkeypatch.setattr(sarvam, "_calls", fake)
@@ -204,15 +204,15 @@ async def test_model_is_asked_for_the_rest_without_repeats(monkeypatch) -> None:
 async def test_a_single_request_costs_one_chat_call(monkeypatch) -> None:
     asked = []
 
-    async def fake(messages: list, tools: list, choice: str) -> list:
-        asked.append(choice)
+    async def fake(messages: list, tools: list) -> list:
+        asked.append(tools)
         function = SimpleNamespace(name="water__add", arguments='{"glasses": 2}')
         return [SimpleNamespace(id="1", function=function)]
 
     monkeypatch.setattr(sarvam, "_calls", fake)
     monkeypatch.setattr(sarvam, "is_mock", lambda: False)
     await sarvam.complete("system", "user", [], passes=1)
-    assert asked == ["required"]
+    assert len(asked) == 1
 
 
 @pytest.mark.parametrize(
@@ -353,4 +353,77 @@ async def test_long_voice_in_segments_and_daily_quota(
     assert {u.product for u in usage} == {"stt", "triage", "chat"}
     res = await client.request("DELETE", "/api/v1/privacy/account", json={"password": PASSWORD})
     assert res.status_code == 204, res.text
-    assert {u.user_id for u in await rows(db, SarvamUsage)} == {None}
+    assert None not in {u.user_id for u in await rows(db, SarvamUsage)}  # soft delete keeps it
+
+
+async def test_a_correction_swaps_an_expense_and_takes_back_water(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await onboard(client)
+    await say(client, "drank two glasses of water, lunch was 40 bucks")
+    today = date.fromisoformat((await day(client))["date"])
+    lunch = {"amount_minor": 3500, "label": "lunch", "category": "food", "date": str(today)}
+    model_says(
+        monkeypatch,
+        calls(
+            ("expense.delete", {"expense_ref": "x1"}),
+            ("expense.add", lunch),
+            ("water.remove", {"glasses": 1}),
+        ),
+        calls(("water.remove", {"glasses": 5})),
+    )
+    res = await say(client, "drank less water, lunch was 35 bucks")
+    assert [e["tool"] for e in res["executed"]] == ["expense.delete", "expense.add", "water.remove"]
+    assert (await day(client))["water"]["value"] == 1
+    refused = await say(client, "drank less water")
+    assert refused["rejected"][0]["code"] == "rule_violation:nothing_to_remove", refused
+    await undo(client, batch_id=res["batch_id"])
+    assert (await day(client))["water"]["value"] == 2
+
+
+async def test_a_correction_does_not_log_an_earlier_entry_again(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await onboard(client)
+    session = str(uuid.uuid4())
+    water = ("water.add", {"glasses": 2})
+    model_says(
+        monkeypatch, calls(water), calls(water), calls(("water.remove", {"glasses": 1}), water)
+    )
+    await turn(client, session, "drank two glasses of water")
+    await turn(client, session, "drank two glasses of water again")
+    assert (await day(client))["water"]["value"] == 4  # a plain repeat still counts
+    res = await turn(client, session, "drank one less glass of water")
+    assert [e["tool"] for e in res["executed"]] == ["water.remove"], res
+    assert res["rejected"][0]["code"] == "duplicate"
+    assert (await day(client))["water"]["value"] == 3
+
+
+async def test_an_expense_is_edited_in_place_and_undone(
+    client: AsyncClient, db: Sessions, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await onboard(client)
+    session = str(uuid.uuid4())
+    await turn(client, session, "lunch was 90 bucks")
+    change = ("expense.update", {"expense_ref": "x1", "amount_minor": 6000})
+    model_says(monkeypatch, calls(change), calls(change))
+    res = await turn(client, session, "make it 60")
+    assert res["reply_text"].lower() == "done: changed lunch to 60.00 inr.", res
+    assert [r.amount_minor for r in await rows(db, Expense)] == [6000]
+    again = await turn(client, session, "make it 60")
+    assert again["rejected"][0]["code"] == "rule_violation:no_change", again
+    await undo(client, batch_id=res["batch_id"])
+    assert [r.amount_minor for r in await rows(db, Expense)] == [9000]
+
+
+def test_tools_are_offered_by_topic() -> None:
+    allowed = orchestrator._allowed
+    money = allowed({"topic_money": 0.9, "topic_health": 0.1}, "log", {"log"}, set())
+    assert {"expense.add", "expense.update", "bill.create"} <= money
+    assert "water.add" not in money
+    both = allowed({"topic_health": 0.9}, "log", {"log"}, {"money"})  # what just changed
+    assert {"expense.update", "water.remove"} <= both
+    assert "block.create" not in both
+    assert "water.add" in allowed({}, "log", {"log"}, set())  # no topic: by intent
+    assert {"task.complete", "block.create"} <= allowed({}, "log", {"log"}, {"schedule"})
+    assert not allowed({"topic_health": 0.9}, "question", {"question"}, {"health"})

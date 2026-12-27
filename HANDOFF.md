@@ -1,26 +1,34 @@
 # HANDOFF
-Last updated: 2026-12-27 16:40 IST · Tool: Claude Code · Branch: feature/brain-dump · Last commit: 57f32be feat: companion, planner pages, tool calling, design system
+Last updated: 2026-12-27 19:30 IST · Tool: Claude Code · Branch: feature/brain-dump · Last commit: e4c84a4 feat: page banners and scenery
 
 ## Now
-- Active feature: F1 brain dump + companion sessions
-- Goal of current step: the owner tries it, then the live check with the real key (B7)
-- State: built and checked on the mock. `.env` is `SARVAM_MOCK=0` (real key; a triage and a one-tool chat call passed, speech to text not yet tried). Uncommitted since `57f32be`. Local MySQL is at migration 0005.
+- Active feature: F1–F3 companion, live check
+- Goal of current step: the owner retests corrections by voice
+- State: half-done. Real key works (`SARVAM_MOCK=0`): Saaras, Prism, 105B. Corrections and `water.remove` added. Known model misses below. Uncommitted since `e4c84a4`. Local MySQL is at migration 0007.
 
 ## Done this session
+- [x] `water.remove`, correction rules (`companion-4`), smaller tool schemas; 51 companion and tool tests pass
 - [x] Sessions, compact history, "undo that" (`services/companion/{sessions,history}.py`)
 - [x] Long speech in clips, 4000-char text, 20 actions, voice quota and `sarvam_usage`
 - [x] Chat thread, undo toast, hold-to-talk; new palettes, glass cards, non-scrolling sidebar
-- [x] Animated page banners, time of day and weather (`shared/components/scenery/`, `shared/lib/sky.ts`)
+- [x] Animated page banners (`shared/components/scenery/`) with live weather (`services/weather/`, `hooks/use-sky.ts`)
+- [x] One companion button with auto-listen; thin reserved scrollbars
+- [x] Profile page and nickname (migration 0006); Day notes moved into the companion panel
+- [x] Account soft delete (migration 0007); full-height companion panel; tests now run only for affected files
 
 ## Next steps (in order)
-1. Owner tries the mic, the colours and the banners; commit when asked.
-2. B7: real key and mic, three brain dumps and a follow-up; tune `companion_system.md`. Then try Dictate (`TODO(verify)` model ID and price).
-3. Spec leftovers: `companion-context.tsx` states, `sarvam_pricing` and cost (F7), spoken replies.
+1. Owner retests by voice; commit when asked.
+2. Fixed: `tool_choice="required"` had switched reasoning off; tools are now chosen by topic. Owner retests by voice. Live replays: compound, follow-up and correction cases pass.
+3. Tool gating: Prism can miss the second intent ("spent 200 on lunch and schedule gym at 7pm" scores plan 0.10), so those tools are not offered.
+4. Token cost: plan+log offers 74 tools (~11.8k tokens a request, up to 3 requests). Narrow by domain.
+5. Spec leftovers: `companion-context.tsx` states, `sarvam_pricing` and cost (F7), spoken replies, Dictate.
 
 ## Blockers / questions for the human
-- None.
+- Privacy page is still a placeholder: it must mention location and Open-Meteo before launch.
 
 ## Gotchas learned
+- 105B returned 0 reasoning tokens at `low` and `medium`; small prompt wording changes flip its behaviour, so replay live cases before changing `companion_system.md`.
+- Prism scores vary between runs on the same text.
 - Recharts bars stay at zero height while the Chrome window is hidden: call `Page.bringToFront` before chart screenshots.
 - `.env` changes need a backend restart (or any code edit under `--reload`); check `mock` at `/api/v1/health`.
 - Run `npm run test` from a path with an uppercase drive letter (`A:\...`); lowercase `a:` fails with "Invalid Chai property".
