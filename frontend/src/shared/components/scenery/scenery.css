@@ -215,6 +215,22 @@
   }
 }
 
+/* The sun comes up at dawn and goes down at dusk. */
+.rising {
+  animation: scene-rise 14s ease-in-out infinite alternate;
+}
+.setting {
+  animation: scene-rise 14s ease-in-out infinite alternate-reverse;
+}
+@keyframes scene-rise {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: translateY(-10px);
+  }
+}
+
 /* Movement */
 .sway,
 .bob,

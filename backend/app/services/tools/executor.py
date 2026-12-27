@@ -31,6 +31,20 @@ from app.services.tools.registry import TOOLS
 
 Call = tuple[str, dict[str, Any]]
 MAX_CALLS = 20
+# Entries that are counted twice if a model repeats them while correcting something else.
+COUNTED = frozenset({"water.add", "steps.add", "expense.add"})
+
+
+def entry_key(name: str, args: dict[str, Any]) -> str:
+    """What makes two counted entries the same. Currency is optional, so it is left out."""
+    kept = {k: v for k, v in args.items() if v is not None and k != "currency"}
+    return name + repr(sorted(kept.items()))
+
+
+def _is_correction(calls: list[Call]) -> bool:
+    return any(
+        name in ("water.remove", "expense.update") or name.endswith(".delete") for name, _ in calls
+    )
 
 
 class UndoRejectedError(Exception):
@@ -73,6 +87,7 @@ async def execute(
     allowed: frozenset[str] | None = None,
     refs: dict[str, int] | None = None,
     meta: TurnMeta | None = None,
+    logged: frozenset[str] = frozenset(),
 ) -> CompanionResponse:
     """Run a batch. Rejections are reported per call; any crash rolls the whole batch back."""
     if (stored := await stored_response(db, user.id, request_id)) is not None:
@@ -85,6 +100,7 @@ async def execute(
     seen: set[str] = set()
     counts: dict[str, int] = {}
     failed = False
+    correcting = _is_correction(calls)
 
     try:
         async with db.begin_nested():
@@ -121,6 +137,25 @@ async def execute(
                     rejected.append(RejectedItem(tool=name, code="duplicate", reason="Duplicate"))
                     continue
                 seen.add(key)
+                if (
+                    correcting
+                    and name in COUNTED
+                    and entry_key(name, args.model_dump(mode="json")) in logged
+                ):
+                    if name == "expense.add":
+                        again = f"the {args.model_dump()['label']} expense"
+                    elif name == "water.add":
+                        again = f"{args.model_dump()['glasses']} glass(es) of water"
+                    else:
+                        again = f"{args.model_dump()['count']} steps"
+                    rejected.append(
+                        RejectedItem(
+                            tool=name,
+                            code="duplicate",
+                            reason=f"{again} was already logged in this chat, so not added again",
+                        )
+                    )
+                    continue
                 counts[name] = counts.get(name, 0) + 1
                 if counts[name] > spec.max_per_turn:
                     rejected.append(

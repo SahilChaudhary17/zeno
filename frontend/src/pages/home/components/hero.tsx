@@ -1,13 +1,15 @@
-import { Flame } from 'lucide-react'
+import { Cloud, CloudRain, CloudSnow, Flame, Sun } from 'lucide-react'
 import { CloseDayDialog } from '@/pages/home/components/close-day-dialog'
 import { DayDial } from '@/pages/home/components/day-dial'
 import type { HomeData } from '@/pages/home/types/home'
 import { Scenery } from '@/shared/components/scenery/scenery'
-import { SkyPicker } from '@/shared/components/scenery/sky-picker'
 import { Progress } from '@/shared/components/ui/progress'
 import { formatDate } from '@/shared/lib/format'
-import { phaseAt, useSky } from '@/shared/lib/sky'
+import { useSky } from '@/shared/hooks/use-sky'
+import { phaseAt } from '@/shared/lib/sky'
 import { strings } from '@/shared/lib/strings'
+
+const WEATHER_ICONS = { clear: Sun, cloudy: Cloud, rain: CloudRain, snow: CloudSnow }
 
 function clock(minutes: number): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -15,8 +17,9 @@ function clock(minutes: number): string {
 }
 
 export function Hero({ day, user, now }: HomeData) {
-  const sky = useSky()
-  const phase = sky.phase ?? phaseAt(now)
+  const { report } = useSky()
+  const phase = phaseAt(now, report?.sunrise, report?.sunset)
+  const Weather = WEATHER_ICONS[report?.condition ?? 'clear']
   const topThree = day.tasks.filter((t) => t.top_three)
   const topLeft = topThree.filter((t) => !t.done).length
   const line = !topThree.length
@@ -48,15 +51,30 @@ export function Hero({ day, user, now }: HomeData) {
 
   return (
     <section className="relative isolate flex flex-col items-center gap-6 overflow-hidden rounded-3xl p-6 pb-10 text-on-scene md:min-h-96 md:flex-row md:p-8">
-      <Scenery scene="home" phase={phase} weather={sky.weather} />
+      <Scenery scene="home" phase={phase} weather={report?.condition ?? 'clear'} />
       <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
         <p className="text-xs font-semibold tracking-wide uppercase">
-          {strings.home.live} ·{' '}
+          {report ? (
+            // The link is the credit Open-Meteo's licence asks for next to its data.
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noreferrer"
+              title={strings.sky.credit}
+              className="hover:underline"
+            >
+              <Weather className="mr-1 inline size-3.5 align-[-2px]" />
+              {Math.round(report.temperature_c)}°C {strings.sky.names[report.condition]}
+            </a>
+          ) : (
+            strings.home.live
+          )}{' '}
+          ·{' '}
           {formatDate(day.date, user.locale, { weekday: 'short', day: 'numeric', month: 'short' })}{' '}
           · {clock(now)}
         </p>
         <h1 className="font-display text-4xl text-balance drop-shadow-md md:text-6xl">
-          {strings.home.greeting[phaseAt(now)]}, {user.display_name}.
+          {strings.home.greeting[phaseAt(now)]}, {user.nickname || user.display_name}.
         </h1>
         <p>{line}</p>
         <dl className="grid max-w-md grid-cols-3 gap-2">
@@ -83,7 +101,6 @@ export function Hero({ day, user, now }: HomeData) {
             <Flame className="size-3.5 text-highlight" />
             {day.streak.current}d streak · Score {day.score}
           </span>
-          <SkyPicker phase={phase} />
         </div>
       </div>
       <div className="w-full md:w-64">

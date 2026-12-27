@@ -63,7 +63,7 @@ async def build(db: AsyncSession, user: User) -> tuple[dict[str, Any], RefMap]:
     ]
     book = day.book
     snapshot: dict[str, Any] = {
-        "name": user.display_name,
+        "name": user.nickname or user.display_name,
         "today": today.isoformat(),
         "weekday": today.strftime("%A"),
         "now": now.strftime("%H:%M"),

@@ -128,6 +128,17 @@ function Falling({ weather }: { weather: Weather }) {
   })
 }
 
+/** High by day; half behind the hills while it rises or sets. */
+function sunSpot(phase: Phase, home: boolean): string {
+  if (phase === 'dawn') {
+    return cn('rising bottom-[68px] md:bottom-[86px]', home ? 'left-[46%]' : 'left-[36%]')
+  }
+  if (phase === 'dusk') {
+    return cn('setting bottom-[68px] md:bottom-[86px]', home ? 'left-[55%]' : 'left-[50%]')
+  }
+  return cn('top-[7%] left-[72%]', home ? 'md:left-[60%]' : 'md:top-[18%] md:left-[43%]')
+}
+
 /** The animated sky and land behind every page banner. Purely decorative. */
 export function Scenery({ scene, phase, weather }: SceneryProps) {
   const fair = weather === 'clear' || weather === 'cloudy'
@@ -155,14 +166,7 @@ export function Scenery({ scene, phase, weather }: SceneryProps) {
           />
         ))}
       {fair && (
-        <div
-          className={cn(
-            'absolute',
-            scene === 'home'
-              ? 'top-[7%] left-[60%]'
-              : 'top-[7%] left-[72%] md:top-[18%] md:left-[43%]',
-          )}
-        >
+        <div className={cn('absolute', sunSpot(phase, scene === 'home'))}>
           {night ? (
             <div className="scenery-moon size-11 rounded-full" />
           ) : (

@@ -28,8 +28,8 @@ MAX_PASSES = 3
 LONG_PASSES = 6  # a brain dump
 LONG_WORDS = 40
 _ANYTHING_ELSE = (
-    "Done. Compare with the message: if another request in it has no call yet, call that "
-    "function now. If all are covered, reply without a call."
+    "Done. Compare with `utterance` only, never `history`: if another request in it has no "
+    "call yet, call that function now. If all are covered, reply without a call."
 )
 # What can join two requests in one message.
 _JOINERS = re.compile(r"[,;&]|[.!?]\s+\S|\b(and|also|then|plus|aur)\b", re.IGNORECASE)
@@ -43,11 +43,30 @@ INTENT_QUESTIONS = {
     "planning.",
     "log": "Does the message give something to record that was done or measured (water, steps, "
     "pages, money spent or saved, sleep, exercise, a habit or task finished, a call made, a "
-    "plant watered, mood)? This includes requests like 'add 2 glasses of water'.",
+    "plant watered, mood)? This includes requests like 'add 2 glasses of water', and "
+    "corrections such as 'lunch was 350, not 400' or 'take back one glass'.",
     "note": "Does the message ask to write down a note or something the speaker is grateful for?",
     "question": "Does the message ask a question about the speaker's own day?",
     "chitchat": "Is the message only a greeting or small talk?",
     "unsupported": "Does the message ask for something a personal day planner cannot do?",
+}
+
+
+# Asked in the same Prism call as the intents. Keys match the tool topics in the registry.
+TOPIC_PREFIX = "topic_"
+_ABOUT = {
+    "money": "money: spending, an expense or its amount, a bill, savings or a trip budget",
+    "health": "health or the body: water, steps, sleep, food eaten, exercise, yoga or mood",
+    "schedule": "something at a date or time: a meeting, appointment, event, time block, reminder, "
+    "the day's plan or a trip stop",
+    "tasks": "a to-do, task, habit, goal, milestone or focus session",
+    "notes": "a note, journal entry, gratitude or review",
+    "study": "books, reading, study subjects or flash cards",
+    "home": "groceries or another list, a meal plan, a chore, a plant or keeping up with a person",
+}
+TOPIC_QUESTIONS = {
+    TOPIC_PREFIX + key: f"Is any part of the message about {about}?"
+    for key, about in _ABOUT.items()
 }
 
 
@@ -97,7 +116,8 @@ async def transcribe(audio: bytes, mime: str, *, seconds: int = 0) -> Transcript
 
 
 async def triage(text: str) -> dict[str, float]:
-    """Probability for each intent. Independent questions, so one sentence can plan and log."""
+    """Probability for each intent and topic. Independent questions, so one sentence can be
+    several of each."""
     if is_mock():
         usage.record("triage", TRIAGE_MODEL, "intent", len(text), "chars", status="mock")
         return mock.triage(text)
@@ -106,11 +126,14 @@ async def triage(text: str) -> dict[str, float]:
         result = await _client().decisions.create(
             model=TRIAGE_MODEL,
             state=text,
-            questions={k: {"type": "noul", "instructions": q} for k, q in INTENT_QUESTIONS.items()},
+            questions={
+                k: {"type": "noul", "instructions": q}
+                for k, q in (INTENT_QUESTIONS | TOPIC_QUESTIONS).items()
+            },
             request_options=_OPTIONS,
         )
         usage.record("triage", TRIAGE_MODEL, "intent", len(text), "chars", since=since)
-        return {key: float(result.answers[key].noul) for key in INTENT_QUESTIONS}
+        return {k: float(result.answers[k].noul) for k in INTENT_QUESTIONS | TOPIC_QUESTIONS}
     except SarvamError:
         raise
     except Exception as error:
@@ -141,9 +164,7 @@ def turn_json(calls: list[tuple[str, str]]) -> str:
     return json.dumps({**args, "type": name})
 
 
-async def _calls(
-    messages: list[dict[str, Any]], tools: list[dict[str, Any]], choice: str
-) -> list[Any]:
+async def _calls(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> list[Any]:
     since = perf_counter()
     try:
         result = await _client().chat.completions_v2(
@@ -151,9 +172,10 @@ async def _calls(
             messages=messages,
             reasoning_effort="low",
             temperature=0,
-            max_tokens=4096,
+            max_tokens=8192,  # reasoning is counted in this
             tools=tools,
-            tool_choice=choice,
+            # Never "required": on sarvam-105b that turns reasoning off and it guesses.
+            tool_choice="auto",
             parallel_tool_calls=True,
             request_options=_OPTIONS,
         )
@@ -209,11 +231,11 @@ async def complete(
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ]
-    calls = await _calls(messages, tools, "required")
+    calls = await _calls(messages, tools)
     found = [(c.function.name, c.function.arguments) for c in calls]
     seen = {_key(*call) for call in found}
     for _ in range(passes - 1):
-        if not calls or any(c.function.name in REPLIES for c in calls):
+        if all(c.function.name in REPLIES for c in calls):  # nothing was done, so nothing is left
             break
         messages.append(
             {
@@ -233,7 +255,7 @@ async def complete(
             {"role": "tool", "tool_call_id": c.id, "content": _ANYTHING_ELSE} for c in calls
         ]
         try:
-            more = await _calls(messages, tools, "auto")
+            more = await _calls(messages, tools)
         except SarvamError:
             break  # keep what was understood; the reply lists exactly what was done
         calls = [

@@ -82,7 +82,7 @@ async def login(db: AsyncSession, data: LoginRequest) -> AuthResult:
     await _register_attempt(db, data.email)
     user = await queries.get_user_by_email(db, data.email)
     valid = await verify_password(data.password, user.password_hash if user else None)
-    if user is None or not valid:
+    if user is None or not valid or user.deleted_at:
         raise InvalidCredentialsError
     await queries.delete_login_attempts(db, data.email)
     user.last_active_at = utcnow()

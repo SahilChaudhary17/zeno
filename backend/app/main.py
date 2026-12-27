@@ -14,6 +14,7 @@ from app.routes import (
     onboarding,
     pages,
     tools,
+    weather,
 )
 
 
@@ -35,6 +36,7 @@ def create_app() -> FastAPI:
         companion.router,
         pages.router,
         account.router,
+        weather.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

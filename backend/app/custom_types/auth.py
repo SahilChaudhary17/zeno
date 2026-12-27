@@ -70,6 +70,7 @@ class UserOut(BaseModel):
     email: str
     role: Literal["user", "admin"]
     display_name: str
+    nickname: str | None
     country: str
     timezone: str
     locale: str

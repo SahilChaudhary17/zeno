@@ -30,6 +30,13 @@ class ExpenseDeleteArgs(ToolArgs):
     expense_ref: Ref
 
 
+class ExpenseUpdateArgs(ToolArgs):
+    expense_ref: Ref
+    amount_minor: Amount | None = None
+    label: text(60) | None = None  # type: ignore[valid-type]
+    category: Category | None = None
+
+
 class BillCreateArgs(ToolArgs):
     name: text(60)  # type: ignore[valid-type]
     amount_minor: Amount
@@ -59,6 +66,17 @@ async def expense_add(ctx: ToolContext, args: ExpenseAddArgs) -> HandlerResult:
 async def expense_delete(ctx: ToolContext, args: ExpenseDeleteArgs) -> HandlerResult:
     row = await ctx.owned(Expense, args.expense_ref)
     return await soft_delete(ctx, row, "expenses", {"label": row.label})
+
+
+async def expense_update(ctx: ToolContext, args: ExpenseUpdateArgs) -> HandlerResult:
+    row = await ctx.owned(Expense, args.expense_ref)
+    wanted = args.model_dump(exclude={"expense_ref"}, exclude_none=True)
+    changes = {k: v for k, v in wanted.items() if getattr(row, k) != v}
+    if not changes:
+        raise Rejection("rule_violation:no_change", "That expense is already like that")
+    amount = changes.get("amount_minor", row.amount_minor)
+    summary = {"label": changes.get("label", row.label), "amount": money(amount, row.currency)}
+    return await update(ctx, row, "expenses", summary, **changes)
 
 
 async def bill_create(ctx: ToolContext, args: BillCreateArgs) -> HandlerResult:

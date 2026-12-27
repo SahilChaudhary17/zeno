@@ -31,7 +31,6 @@ export function Preferences({ me }: PreferencesProps) {
   const unit = 10 ** minorDigits(user.currency)
   const major = (minor: unknown) => (typeof minor === 'number' ? String(minor / unit) : '')
   const [values, setValues] = useState({
-    display_name: user.display_name,
     timezone: user.timezone,
     water_glasses: String(targets.water_glasses ?? 8),
     steps: String(targets.steps ?? 8000),
@@ -48,7 +47,6 @@ export function Preferences({ me }: PreferencesProps) {
   const [pending, setPending] = useState(false)
 
   const fields: [keyof typeof values, string, string][] = [
-    ['display_name', t.name, 'text'],
     ['timezone', t.timezone, 'text'],
     ['water_glasses', t.water, 'number'],
     ['steps', t.steps, 'number'],
@@ -81,7 +79,7 @@ export function Preferences({ me }: PreferencesProps) {
       })
       toast(t.saved)
       // The day is bucketed by timezone and targets, so reload it (and the signed-in user).
-      if (values.timezone !== user.timezone || values.display_name !== user.display_name) {
+      if (values.timezone !== user.timezone) {
         window.location.reload()
       } else refresh()
     } catch (caught) {

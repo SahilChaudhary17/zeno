@@ -18,6 +18,8 @@ class SettingsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: _Name | None = None
+    # An empty string clears it.
+    nickname: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None
     timezone: Annotated[str, AfterValidator(known_timezone)] | None = None
     telemetry_consent: bool | None = None
     water_glasses: Annotated[int, Field(ge=1, le=30)] | None = None

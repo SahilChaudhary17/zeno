@@ -1,5 +1,5 @@
 import { Scenery } from '@/shared/components/scenery/scenery'
-import { phaseAt, useSky } from '@/shared/lib/sky'
+import { phaseAt } from '@/shared/lib/sky'
 import { strings } from '@/shared/lib/strings'
 
 // Hours on a 24h ring: [start, end, colour].
@@ -12,12 +12,11 @@ const BLOCKS: [number, number, string][] = [
 const RADIUS = 90
 
 export function DayIllustration() {
-  const sky = useSky()
   const today = new Date()
-  const phase = sky.phase ?? phaseAt(today.getHours() * 60 + today.getMinutes())
+  const phase = phaseAt(today.getHours() * 60 + today.getMinutes())
   return (
     <div className="relative hidden flex-col items-center justify-center gap-10 isolate overflow-hidden p-10 pb-56 text-on-scene lg:flex">
-      <Scenery scene="home" phase={phase} weather={sky.weather} />
+      <Scenery scene="home" phase={phase} weather="clear" />
       <svg viewBox="0 0 240 240" className="w-full max-w-sm" aria-hidden="true">
         <circle
           cx="120"

@@ -3,18 +3,19 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.custom_types.account import SettingsUpdate
 from app.errors.exceptions import BadRangeError, WrongPasswordError
-from app.orm import auth_queries, models
+from app.orm import auth_queries
 from app.orm.base import Base
-from app.orm.models import User
+from app.orm.models import User, utcnow
 from app.services.auth.passwords import hash_password, verify_password
+from app.services.companion import sessions as companion_sessions
 from app.services.pages.common import out
 
-_USER_FIELDS = ("display_name", "timezone", "telemetry_consent")
+_USER_FIELDS = ("display_name", "nickname", "timezone", "telemetry_consent")
 _TIME_FIELDS = ("close_day_time", "quiet_start", "quiet_end")
 _CLEARABLE = ("daily_budget_minor", "monthly_budget_minor", "books_per_year")
 
@@ -38,7 +39,7 @@ async def update_settings(db: AsyncSession, user: User, data: SettingsUpdate) ->
         if value is None and name not in _CLEARABLE:
             continue
         if name in _USER_FIELDS:
-            setattr(user, name, value)
+            setattr(user, name, None if name == "nickname" and not value else value)
         elif name in _TIME_FIELDS:
             setattr(row, name, value)
         elif name in ("day_start", "day_end"):
@@ -76,15 +77,10 @@ async def export(db: AsyncSession, user: User) -> dict[str, Any]:
 
 
 async def delete_account(db: AsyncSession, user: User, password: str) -> None:
+    """Soft delete: the account is closed and signed out everywhere; its data stays."""
     if not await verify_password(password, user.password_hash):
         raise WrongPasswordError
-    for model in _content_tables():
-        await db.execute(delete(model).where(model.user_id == user.id))
-    await db.execute(
-        update(models.SarvamUsage).where(models.SarvamUsage.user_id == user.id).values(user_id=None)
-    )
-    await auth_queries.delete_login_attempts(db, user.email)
-    await db.execute(delete(models.UserSettings).where(models.UserSettings.user_id == user.id))
-    await db.execute(delete(models.UserSession).where(models.UserSession.user_id == user.id))
-    await db.execute(delete(models.User).where(models.User.id == user.id))
+    user.deleted_at = utcnow()
+    await companion_sessions.end_all(db, user.id)
+    await auth_queries.revoke_user_sessions(db, user.id, user.deleted_at)
     await db.commit()

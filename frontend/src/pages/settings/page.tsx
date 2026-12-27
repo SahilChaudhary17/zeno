@@ -1,4 +1,3 @@
-import { Account } from '@/pages/settings/components/account'
 import { Preferences } from '@/pages/settings/components/preferences'
 import { PageShell } from '@/shared/components/page-shell'
 import { usePage } from '@/shared/hooks/use-page'
@@ -18,14 +17,7 @@ export default function SettingsPage() {
       error={error}
       onRetry={refresh}
     >
-      {() =>
-        data && (
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-            <Preferences me={data} />
-            <Account />
-          </div>
-        )
-      }
+      {() => data && <Preferences me={data} />}
     </PageShell>
   )
 }

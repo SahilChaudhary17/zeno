@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import {
   ActivityDrawer,
   CommandPaletteDialog,
@@ -143,6 +143,9 @@ function AccountMenu() {
             {user?.email}
             <span className="block text-xs font-normal text-muted-foreground">{label}</span>
           </DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <Link to="/profile">{strings.nav.profile}</Link>
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(logout)}>{strings.nav.logout}</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(logoutAll)}>
             {strings.nav.logoutAll}

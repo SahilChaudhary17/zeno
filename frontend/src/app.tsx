@@ -12,6 +12,7 @@ import Login from '@/pages/login/page'
 import NotFound from '@/pages/not-found/page'
 import Onboarding from '@/pages/onboarding/page'
 import People from '@/pages/people/page'
+import Profile from '@/pages/profile/page'
 import Reading from '@/pages/reading/page'
 import Review from '@/pages/review/page'
 import Settings from '@/pages/settings/page'
@@ -52,6 +53,7 @@ export default function App() {
                     <Route path="/journal" element={<Journal />} />
                     <Route path="/review" element={<Review />} />
                     <Route path="/lifestyle" element={<Lifestyle />} />
+                    <Route path="/profile" element={<Profile />} />
                     <Route path="/settings" element={<Settings />} />
                   </Route>
                 </Route>

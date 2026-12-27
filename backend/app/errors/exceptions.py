@@ -68,3 +68,9 @@ class BadRangeError(AppError):
     status_code = 422
     code = "bad_range"
     message = "The day has to end after it starts."
+
+
+class WeatherUnavailableError(AppError):
+    status_code = 502
+    code = "weather_unavailable"
+    message = "The weather service didn't answer."
