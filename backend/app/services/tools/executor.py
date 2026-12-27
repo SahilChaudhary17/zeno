@@ -1,4 +1,4 @@
-"""Validates, executes, audits and undoes tool calls (AGENTS.md §8.3.3).
+"""Validates, executes, audits and undoes tool calls.
 
 The only code path that writes user content on behalf of the UI or the model.
 """

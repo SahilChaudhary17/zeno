@@ -1,4 +1,4 @@
-"""Supported countries (AGENTS.md §3 G2, D10). Currency is always derived from the country."""
+"""Supported countries. Currency is always derived from the country."""
 
 from dataclasses import dataclass
 

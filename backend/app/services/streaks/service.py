@@ -1,4 +1,4 @@
-"""Streak and day score (AGENTS.md §7.3). Counts only: safe for admin views."""
+"""Streak and day score. Counts only: safe for admin views."""
 
 from collections.abc import Mapping
 from datetime import date, timedelta

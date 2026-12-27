@@ -1,4 +1,4 @@
-"""Tool-calling types (AGENTS.md Â§8.3, Â§13.2)."""
+"""Tool-calling types."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field

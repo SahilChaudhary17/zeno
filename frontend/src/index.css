@@ -3,7 +3,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Zeno design system (AGENTS.md §4.1). Light: blush pinks on off-white. Dark: navy,
+ * Zeno design system. Light: blush pinks on off-white. Dark: navy,
  * steel blue and sand. Every colour in the app is a token from this file; the default Tailwind
  * palette is switched off, and `shared/lib/design-system.test.ts` rejects raw colours.
  * next-themes sets `.dark` (from the OS unless toggled).

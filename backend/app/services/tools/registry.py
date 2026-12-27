@@ -1,4 +1,4 @@
-"""The only definition of tools (AGENTS.md §8.3.1). Mirror every change in §8.3.4."""
+"""The only definition of tools. Mirror every change in backend/TOOLS.md."""
 
 from app.custom_types.tools import Intent, Source, ToolArgs, ToolSpec
 from app.services.tools.handlers import (

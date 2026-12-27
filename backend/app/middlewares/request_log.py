@@ -1,4 +1,4 @@
-"""One JSON log line per request with a request ID (AGENTS.md §3 G15).
+"""One JSON log line per request with a request ID.
 
 Logs no bodies, query strings, cookies or IP addresses.
 """

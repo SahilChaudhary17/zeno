@@ -1,4 +1,4 @@
-"""Account tables (AGENTS.md Â§8.4). All datetimes are naive UTC."""
+"""Account tables. All datetimes are naive UTC."""
 
 from datetime import UTC, date, datetime, time
 from typing import Any

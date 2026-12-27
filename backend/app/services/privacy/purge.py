@@ -1,4 +1,4 @@
-"""Permanent erasure of accounts that were deleted more than PURGE_AFTER ago (AGENTS.md §3 G8)."""
+"""Permanent erasure of accounts that were deleted more than PURGE_AFTER ago."""
 
 from datetime import timedelta
 

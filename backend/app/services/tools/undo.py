@@ -1,4 +1,4 @@
-"""Inverse operations: what each execution stores so it can be reverted (AGENTS.md §8.3.3).
+"""Inverse operations: what each execution stores so it can be reverted.
 
 An inverse is a list of ops applied in order inside one transaction:
   {"op": "delete", "table", "id", "expect"?}          remove a row the tool created

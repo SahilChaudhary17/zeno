@@ -1,4 +1,4 @@
-"""Builds the user-facing reply from what the backend actually did (AGENTS.md §8.3.3 step 12).
+"""Builds the user-facing reply from what the backend actually did.
 
 Model text is never used to describe executed work.
 """

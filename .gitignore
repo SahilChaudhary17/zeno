@@ -11,3 +11,6 @@ __pycache__/
 .ui-tests/
 /docs/
 backups/
+
+# Local working notes
+/.cursor/

@@ -1,4 +1,4 @@
-"""Security headers on API responses (AGENTS.md §3 G6).
+"""Security headers on API responses.
 
 The static host must send the same headers (with a page-appropriate CSP) for the web app.
 """

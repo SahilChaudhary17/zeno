@@ -1,4 +1,4 @@
-"""Day score, 0-100 (AGENTS.md §7.3). Each part is pro-rated and capped at its share."""
+"""Day score, 0-100. Each part is pro-rated and capped at its share."""
 
 FOCUS_SESSIONS_FULL = 3  # sessions that earn all 15 points
 

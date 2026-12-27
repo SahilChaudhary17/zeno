@@ -1,4 +1,4 @@
-"""The only module that talks to Sarvam (AGENTS.md §10). Never logs keys, audio or text."""
+"""The only module that talks to Sarvam. Never logs keys, audio or text."""
 
 import json
 import logging

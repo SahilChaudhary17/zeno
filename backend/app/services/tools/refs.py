@@ -1,4 +1,4 @@
-"""Short handles (`t2`, `b1`) the model sees instead of row ids, valid for one turn (§8.3.1)."""
+"""Short handles (`t2`, `b1`) the model sees instead of row ids, valid for one turn."""
 
 from typing import Any
 

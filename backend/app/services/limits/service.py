@@ -1,4 +1,4 @@
-"""Quotas and rate limits, per user and across all users, counted in the database (AGENTS.md §3 G4).
+"""Quotas and rate limits, per user and across all users, counted in the database.
 
 A unit is taken before the work it pays for, in one conditional UPDATE, so parallel requests
 can't all pass the same check.

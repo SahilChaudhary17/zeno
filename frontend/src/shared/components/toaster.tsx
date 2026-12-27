@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components -- the one bridge to Sonner (§14.4) */
+/* eslint-disable react-refresh/only-export-components -- the one bridge to Sonner */
 import { toast as sonner } from 'sonner'
 import { Toaster as Sonner } from '@/shared/components/ui/sonner'
 import { strings } from '@/shared/lib/strings'
