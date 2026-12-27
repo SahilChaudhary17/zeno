@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
@@ -14,6 +15,7 @@ from app.routes import (
     account,
     auth,
     companion,
+    cron,
     day,
     health,
     me,
@@ -40,6 +42,9 @@ async def _purge_daily() -> None:
 
 @asynccontextmanager
 async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    if os.environ.get("VERCEL"):  # serverless: a cron job calls /cron/purge instead
+        yield
+        return
     task = asyncio.create_task(_purge_daily())
     yield
     task.cancel()
@@ -71,6 +76,7 @@ def create_app() -> FastAPI:
         pages.router,
         account.router,
         weather.router,
+        cron.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

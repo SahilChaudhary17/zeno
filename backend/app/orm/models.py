@@ -3,7 +3,17 @@
 from datetime import UTC, date, datetime, time
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.orm.base import Base
@@ -220,7 +230,7 @@ class Bill(_Owned, Base):
     currency: Mapped[str] = mapped_column(String(3))
     due_date: Mapped[date]
     paid_at: Mapped[datetime | None]
-    repeats_monthly: Mapped[bool] = mapped_column(default=False, server_default="0")
+    repeats_monthly: Mapped[bool] = mapped_column(default=False, server_default=false())
     deleted_at: Mapped[datetime | None]
 
 
@@ -561,6 +571,16 @@ class RateLimit(Base):
     user_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
+    bucket: Mapped[str] = mapped_column(String(20), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(primary_key=True)  # naive UTC
+    count: Mapped[int] = mapped_column(default=0)
+
+
+class GlobalLimit(Base):
+    """One counter per bucket and day, across all users. Counts only."""
+
+    __tablename__ = "global_limits"
+
     bucket: Mapped[str] = mapped_column(String(20), primary_key=True)
     window_start: Mapped[datetime] = mapped_column(primary_key=True)  # naive UTC
     count: Mapped[int] = mapped_column(default=0)

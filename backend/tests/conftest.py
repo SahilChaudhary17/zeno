@@ -14,6 +14,7 @@ from app.configs.settings import get_settings
 from app.main import app
 from app.orm.base import Base
 from app.orm.session import get_session
+from app.orm.url import engine_args
 
 Sessions = async_sessionmaker[AsyncSession]
 
@@ -35,11 +36,12 @@ def mock_sarvam(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 async def db(tmp_path: Path) -> AsyncIterator[Sessions]:
-    """A fresh schema per test. SQLite by default; set TEST_DATABASE_URL to use MySQL."""
+    """A fresh schema per test. SQLite by default; set TEST_DATABASE_URL to use Postgres."""
     url = os.environ.get("TEST_DATABASE_URL") or f"sqlite+aiosqlite:///{tmp_path / 'test.db'}"
-    if url.startswith("mysql") and not str(make_url(url).database).endswith("_test"):
+    if url.startswith("postgres") and not str(make_url(url).database).endswith("_test"):
         raise RuntimeError("TEST_DATABASE_URL is wiped by tests: its name must end with _test")
-    engine = create_async_engine(url, poolclass=NullPool)
+    parsed, connect_args = engine_args(url)
+    engine = create_async_engine(parsed, connect_args=connect_args, poolclass=NullPool)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)

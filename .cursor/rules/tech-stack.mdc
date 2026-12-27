@@ -1,6 +1,6 @@
 ---
 description: Fixed tech stack, dependency log, commands and env vars (§5, §15)
-globs: **/package.json,**/pyproject.toml,.env.example,docker-compose.yml
+globs: **/package.json,**/pyproject.toml,.env.example,vercel.json
 alwaysApply: false
 ---
 
@@ -19,29 +19,29 @@ alwaysApply: false
 ### 5.2 Backend: `backend`
 - Python 3.12, **uv**
 - **FastAPI** + **Uvicorn**, pydantic v2, `pydantic-settings`, `python-multipart` (uploads)
-- **SQLAlchemy 2.x (async)** + **`aiomysql`** driver + **Alembic** (async env template), **MySQL 8**, `utf8mb4`
+- **SQLAlchemy 2.x (async)** + **`asyncpg`** driver + **Alembic** (async env template), **Postgres 17** (Neon in production)
 - Sarvam: official SDK **`sarvamai`**; `httpx` only where the SDK doesn't cover a call
 - Passwords: stdlib `hashlib.scrypt`; session tokens: stdlib `secrets`
 - Ruff, mypy, pytest + `pytest-asyncio`
-- Local infra: Docker Compose (mysql, api, worker). DBeaver connects to MySQL for inspection only.
+- Local database: the Neon `dev` branch. No Docker. DBeaver connects for inspection only.
+- Hosting: Vercel Services (`vercel.json`), Neon in AWS US East.
 
 ### 5.3 Added dependencies log
 | Package | Where | Why |
 |---|---|---|
 | `av` (PyAV, bundles FFmpeg) | backend | Decodes each recording to measure its length, so the voice quota never relies on the browser. Check the bundled FFmpeg licence before public launch |
-| `cryptography` | backend | MySQL 8 default auth (`caching_sha2_password`); `aiomysql` can't log in without it |
+| `asyncpg` | backend | Async Postgres driver (replaced `aiomysql` and `cryptography`) |
 | `recharts` | frontend | Behind the shadcn chart component (§5.1) |
 | `cn` | frontend | shadcn's class-merge package, imported by generated `ui/` components |
 | `next-themes` | frontend | Light/dark switching (also used by the shadcn Sonner component) |
 | `@shadcn/react` | frontend | Scroll behaviour behind shadcn's `message-scroller` in the companion chat |
 | `tzdata` | backend | IANA timezone database for `zoneinfo`; Windows has none |
-| `aiosqlite` | backend (dev) | Tests run without a MySQL server; `TEST_DATABASE_URL` runs them on MySQL |
+| `aiosqlite` | backend (dev) | Tests run without a database server; `TEST_DATABASE_URL` runs them on Postgres |
 
 ## 15. Commands and environment
 
 ```bash
 cp .env.example .env
-docker compose up -d mysql                       # localhost:3306, connect DBeaver here
 
 # backend (backend)
 uv sync
@@ -49,25 +49,24 @@ uv run alembic upgrade head
 uv run python -m app.seed
 uv run python -m app.create_admin <email>    # prompts for the password
 uv run uvicorn app.main:app --reload --port 8000
-uv run python -m app.worker                      # separate terminal
 uv run alembic revision --autogenerate -m "describe change"
 uv run ruff check . && uv run ruff format . && uv run mypy app && uv run pytest
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2   # production
 
 # frontend (frontend); Vite proxies /api → http://localhost:8000
 npm install
 npm run dev | lint | typecheck | test | build
 npx shadcn@latest add <component>                # only way to add UI primitives
 
-./scripts/backup-mysql.sh                        # daily in production
+./scripts/backup-db.sh                           # needs pg_dump and DATABASE_URL_UNPOOLED
 ```
 
 | Env var | Default | Meaning |
 |---|---|---|
 | `SARVAM_API_KEY` | none | Required unless mock |
 | `SARVAM_MOCK` | `1` | `1` = offline fixtures |
-| `DATABASE_URL` | `mysql+aiomysql://app:app@localhost:3306/zeno` | App user |
-| `ADMIN_DATABASE_URL` | `mysql+aiomysql://app_admin_ro:…@localhost:3306/zeno` | Views-only user |
+| `DATABASE_URL` | `postgresql://zeno:zeno@localhost:5432/zeno` | App user; Neon's pooled string |
+| `DATABASE_URL_UNPOOLED` | `DATABASE_URL` | Direct string, for migrations and backups |
+| `ADMIN_DATABASE_URL` | none | Views-only user (admin not built) |
 | `SESSION_TTL_DAYS` | `30` | |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Failed logins per email per 15 min before lockout |
 | `TELEMETRY_SALT` | none | HMAC salt for `actor_id` |
@@ -75,6 +74,10 @@ npx shadcn@latest add <component>                # only way to add UI primitives
 | `WAKE_PHRASE` | `Hey Zeno` | Wake phrase (locked, D2) |
 | `WAKE_PHRASE_VARIANTS` | `hey zeno,hey xeno,hey zino,hey zenno,hey jeno` | Comma-separated fuzzy matches (tune from real transcripts) |
 | `VOICE_SECONDS_PER_DAY` | `600` | Quota |
+| `GLOBAL_VOICE_SECONDS_PER_DAY` | `3600` | All users together |
+| `GLOBAL_COMPANION_CALLS_PER_DAY` | `1000` | All users together |
+| `SIGNUPS_PER_DAY` | `100` | New accounts, all together |
+| `CRON_SECRET` | none | Protects `/cron/purge` |
 | `COMPANION_CALLS_PER_MINUTE` | `20` | Per user, text and transcribe counted separately |
 | `CORS_ORIGINS` | empty | Same-origin by default |
 | `VITE_API_BASE` | `/api/v1` | Frontend (`globals.ts`) |

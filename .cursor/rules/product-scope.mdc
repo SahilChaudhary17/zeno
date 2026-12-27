@@ -34,7 +34,7 @@ alwaysApply: false
 | Telemetry | Self-hosted, consent-based events + client error reports | Funnels/retention exports |
 | Privacy | Admin views-only DB user, audio never stored, data export, account deletion, legal pages | Field-level encryption of content |
 | App | Installable PWA, responsive, dark mode, update prompt | Offline queued text input |
-| Ops | CI, Docker Compose, health check, backups script | Uptime monitoring, staging env |
+| Ops | CI, health check, backups script | Uptime monitoring, staging env |
 
 **Scope change (2026-12-26):** the product's selling point is the full planner, run by voice. Calendar, Goals, Health, Wallet, People (incl. shared household lists), Reading, Journal, Review and the lifestyle pages described in `docs/day-planner-pro-reference.md` are **in scope**, not "coming soon". Build order: Health, Wallet, Calendar, Goals, Reading, Journal, Review, People, lifestyle pages. Each page ships as registry tools + read route + original UI, so voice gets it too.
 
@@ -48,7 +48,7 @@ Every item has a **default that is already in effect**, so agents never guess. T
 |---|---|---|---|---|
 | D1 | Execution policy | **Decided:** every valid call executes immediately; undo/uncheck any time; deletes are soft | §8.3.3 step 9 | No |
 | D2 | Product name and wake phrase | **Decided:** **Zeno** / "Hey Zeno". Pre-launch check still required: trademarks (US, India), domains, app-store and social handles | §1, §6.2 | Only the pre-launch check |
-| D3 | Hosting provider and data region | **US or India region**; choose one before launch (the privacy policy must name it) | §3 G7, G9 | Yes, before launch |
+| D3 | Hosting provider and data region | Decided: Vercel + Neon, US East (§16) | §3 G7, G9 | Yes, before launch |
 | D4 | Transactional email provider | None in MVP (no verification/reset); choose for v1 | §2 | Yes, for v1 |
 | D5 | Currencies | **Decided:** currency derived from the country picked at signup; other currencies rejected (`currency_mismatch`) | §3 G2, §8.3.4 | No |
 | D6 | Minimum age | 16 | §3 G9 | Confirm with legal review |

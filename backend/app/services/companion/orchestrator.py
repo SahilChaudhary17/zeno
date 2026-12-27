@@ -40,6 +40,10 @@ CHITCHAT = "Hi! Tell me what to plan, log or note."
 UNSURE = "Do you want to plan, log or note something?"
 NOT_UNDERSTOOD = "Sorry, I didn't catch that. Could you say it another way?"
 UNAVAILABLE = "I couldn't reach the AI service. Nothing was changed."
+BUSY = (
+    "Zeno is very busy right now, so nothing was changed. Try again later. "
+    "You can still add things by hand."
+)
 TOO_LONG = "That was too long to take in one go. Nothing was changed. Try it in two parts."
 NOTHING_TO_UNDO = "There's nothing to undo in this conversation. Older changes are under Activity."
 
@@ -147,9 +151,11 @@ async def run_text(
             db, user, request_id=request_id, outcome=outcome, reply_text=message, meta=meta
         )
 
-    def unavailable() -> CompanionResponse:  # not stored, so the same request can be retried
+    def unavailable(error: sarvam.SarvamError) -> CompanionResponse:
+        # Not stored, so the same request can be retried.
+        message = BUSY if error.busy else UNAVAILABLE
         return CompanionResponse(
-            request_id=request_id, outcome="failed", transcript=text, reply_text=UNAVAILABLE
+            request_id=request_id, outcome="failed", transcript=text, reply_text=message
         )
 
     if len(text) > MAX_TEXT:
@@ -176,8 +182,8 @@ async def run_text(
         heard = f"{past[-1].transcript}\n{text}" if asked else text
         await db.commit()  # hand the connection back: a model call can take seconds
         scores = await sarvam.triage(heard)
-    except sarvam.SarvamError:
-        return unavailable()
+    except sarvam.SarvamError as error:
+        return unavailable(error)
     label = max(sarvam.INTENT_QUESTIONS, key=lambda k: scores[k])
     meta.intent, meta.confidence = label, round(scores[label], 3)
 
@@ -213,8 +219,8 @@ async def run_text(
             # An answer to our question may finish a request that held several.
             passes=sarvam.MAX_PASSES if asked else sarvam.passes_for(text),
         )
-    except sarvam.SarvamError:
-        return unavailable()
+    except sarvam.SarvamError as error:
+        return unavailable(error)
 
     if turn is None:
         return await reply("failed", NOT_UNDERSTOOD)

@@ -13,7 +13,7 @@ See [AGENTS.md](AGENTS.md) for the spec, [PITCH.md](PITCH.md) for pitch material
 | Python | 3.12 | |
 | [uv](https://docs.astral.sh/uv/) | latest | `pip install uv` (then use `python -m uv` if it isn't on PATH) |
 | Node.js | 22.22.2+ | with npm |
-| Docker Desktop | latest | runs MySQL 8 |
+| Postgres | 17 | a free [Neon](https://neon.com) database |
 
 ## Run locally
 
@@ -25,13 +25,9 @@ Copy-Item .env.example .env      # macOS/Linux: cp .env.example .env
 
 Defaults work out of the box with `SARVAM_MOCK=1` (no API key needed). To use real Sarvam, set `SARVAM_API_KEY` and `SARVAM_MOCK=0`. Keys are used by the backend only.
 
-### 2. Start MySQL
+### 2. Get a Postgres database
 
-```bash
-docker compose up -d mysql
-```
-
-MySQL listens on `localhost:3306` (database `zeno`, user `root`, password `root` by default). You can inspect it with DBeaver; don't change tables by hand.
+Put the connection strings of your Neon `dev` branch in `.env` (see [Deploy](#deploy-vercel--neon)): the pooled one as `DATABASE_URL`, the direct one as `DATABASE_URL_UNPOOLED`. Both work as Neon shows them. A Postgres installed on your machine works too. Don't change tables by hand.
 
 ### 3. Start the backend (http://localhost:8000)
 
@@ -40,14 +36,13 @@ If `uv --version` fails ("not recognized"), use `python -m uv` instead of `uv`. 
 ```powershell
 cd backend
 python -m uv sync
-python -m uv run python -m app.init_db
 python -m uv run alembic upgrade head
 python -m uv run uvicorn app.main:app --reload --port 8000
 ```
 
 Check it: <http://localhost:8000/api/v1/health>
 
-**Shortcut:** from `backend`, run `.\start-dev.ps1` (or `start-dev.cmd`). It runs sync, DB init, migrations and the API in one go.
+**Shortcut:** after `uv sync`, activate `.venv` and run `start-dev`: migrations, then the API.
 
 ### 4. Start the frontend (http://localhost:5173)
 
@@ -64,11 +59,8 @@ Open the URL Vite prints. Requests to `/api` are proxied to the backend on port 
 ### Optional
 
 ```powershell
-# demo data (once implemented)
+# demo data
 cd backend; python -m uv run python -m app.seed
-
-# background worker (once implemented)
-cd backend; python -m uv run python -m app.worker
 ```
 
 ## Checks
@@ -89,8 +81,7 @@ npm run lint; npm run typecheck; npm run test
 ```
 ## Troubleshooting
 
-- **`docker` not found:** install Docker Desktop, then restart your terminal.
-- **Backend can't connect to the DB:** wait until `docker compose ps` shows mysql as healthy, and make sure `DATABASE_URL` in `.env` matches the MySQL credentials.
+- **Backend can't connect to the DB:** check that `DATABASE_URL` in `.env` is your `dev` branch's `postgresql://` string. A sleeping Neon database can take a moment to wake.
 - **`uv` not found:** run `python -m uv ...` instead, with the venv deactivated (`pip install uv` puts it in a Scripts folder that may not be on PATH).
 - **Port in use:** change `--port` for uvicorn (and the proxy target in `frontend/vite.config.ts`), or Vite will pick the next free port automatically.
 

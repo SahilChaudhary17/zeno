@@ -24,7 +24,15 @@ _CLEARABLE = ("daily_budget_minor", "monthly_budget_minor", "books_per_year")
 def _content_tables() -> list[type[Any]]:
     """Every user-owned content table, children before parents."""
     by_table = {m.class_.__tablename__: m.class_ for m in Base.registry.mappers}
-    skip = {"users", "sessions", "login_attempts", "settings", "sarvam_usage", "rate_limits"}
+    skip = {
+        "users",
+        "sessions",
+        "login_attempts",
+        "settings",
+        "sarvam_usage",
+        "rate_limits",
+        "global_limits",
+    }
     return [
         by_table[t.name]
         for t in reversed(Base.metadata.sorted_tables)

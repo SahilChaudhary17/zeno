@@ -10,6 +10,7 @@ alwaysApply: false
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/health` | `{status, mock}` |
+| GET | `/cron/purge` | 204; needs `Authorization: Bearer $CRON_SECRET` (the host's scheduler) |
 | POST | `/auth/signup` · `/auth/login` · `/auth/logout` · `/auth/logout-all` | sets/clears session cookie |
 | GET | `/auth/countries` | `[{code, currency}]` for the signup form (public) |
 | GET | `/me` | user + settings |

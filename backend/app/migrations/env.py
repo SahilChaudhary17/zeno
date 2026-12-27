@@ -4,17 +4,18 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
-from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.configs.settings import get_settings
 from app.orm import models  # noqa: F401  (registers tables on Base.metadata)
 from app.orm.base import Base
+from app.orm.url import engine_args
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
-# "%" (URL-encoded password characters) must be doubled for configparser.
-config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("%", "%%"))
+# Migrations skip the pooler when a direct URL is given.
+url, connect_args = engine_args(get_settings().database_url_unpooled or get_settings().database_url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.
@@ -45,7 +46,6 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
         target_metadata=target_metadata,
@@ -70,11 +70,7 @@ async def run_async_migrations() -> None:
 
     """
 
-    connectable = async_engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    connectable = create_async_engine(url, connect_args=connect_args, poolclass=pool.NullPool)
 
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

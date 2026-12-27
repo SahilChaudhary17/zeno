@@ -10,10 +10,9 @@ alwaysApply: false
 ```
 /
 ├─ AGENTS.md · HANDOFF.md · CHANGELOG.md · PITCH.md · README.md
-├─ docker-compose.yml          # mysql, api, worker
 ├─ .env.example
 ├─ .github/workflows/ci.yml    # lint + typecheck + tests (web + api) on every push
-├─ scripts/backup-mysql.sh
+├─ scripts/backup-db.sh
 ├─ frontend/                   # §14
 └─ backend/
    ├─ alembic.ini
@@ -21,7 +20,7 @@ alwaysApply: false
    ├─ tests/
    └─ app/
       ├─ main.py               # create_app(): routers, middleware, exception handlers, lifespan
-      ├─ worker.py             # scheduler loop (python -m app.worker)
+      ├─ worker.py             # F6, not written yet: on Vercel, scheduled work is a cron route
       ├─ seed.py               # demo data (python -m app.seed)
       ├─ routes/  services/  orm/  custom_types/  errors/  middlewares/  configs/  migrations/  prompts/
 ```

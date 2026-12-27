@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.orm.models import DailyActivity, DayClose, UserStreak, utcnow
+from app.orm.upsert import insert_if_missing
 
 KEPT_ACTIONS = 3
 LEVELS = ((30, "30+"), (14, "14–29"), (7, "7–13"), (3, "3–6"), (1, "1–2"))
@@ -81,18 +82,17 @@ async def remove_activity(
 
 async def record_activity(db: AsyncSession, user_id: int, day: date, actions: int) -> None:
     """Call after an executed tool batch. Counts actions, keeps the day, refreshes the streak."""
-    row = await db.get(DailyActivity, (user_id, day))
-    if row is None:
-        row = DailyActivity(user_id=user_id, date=day, kept=False, actions_count=0)
-        db.add(row)
+    # Locked until the commit, so parallel requests add up instead of colliding.
+    await insert_if_missing(
+        db, DailyActivity, user_id=user_id, date=day, kept=False, actions_count=0
+    )
+    row = await db.get_one(DailyActivity, (user_id, day), with_for_update=True)
     row.actions_count += actions
     row.kept = await _is_kept(db, user_id, day, row.actions_count)
     await db.flush()
 
-    streak = await db.get(UserStreak, user_id)
-    if streak is None:
-        streak = UserStreak(user_id=user_id, current=0, longest=0, level="0")
-        db.add(streak)
+    await insert_if_missing(db, UserStreak, user_id=user_id, current=0, longest=0, level="0")
+    streak = await db.get_one(UserStreak, user_id, with_for_update=True)
     streak.current = await current_streak(db, user_id, day)
     streak.longest = max(streak.longest, streak.current)
     streak.level = level_for(streak.current)

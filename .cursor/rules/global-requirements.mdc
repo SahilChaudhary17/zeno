@@ -21,7 +21,7 @@ alwaysApply: false
 | G11 | **Accessibility** | Keyboard operable (Space = push-to-talk), visible focus, `aria-live` for companion state and toasts, colour contrast AA, respects `prefers-reduced-motion`. |
 | G12 | **Localization-ready** | All UI strings in `shared/lib/strings.ts`; dates/numbers via `Intl`; no hardcoded `$`. |
 | G13 | **Responsive & installable** | Sidebar ≥ 768 px, bottom tab bar below; PWA manifest + service worker; install prompt; "New version available, reload" toast on update. |
-| G14 | **Reliability** | `/api/v1/health`; graceful Sarvam failure (typed fallback: "I couldn't hear that, try again"); mock mode as demo fallback; daily MySQL backup script; restore tested once. |
+| G14 | **Reliability** | `/api/v1/health`; graceful Sarvam failure (typed fallback: "I couldn't hear that, try again"); mock mode as demo fallback; daily database backup script; restore tested once. |
 | G15 | **Observability** | Structured JSON logs with request ID; Sarvam latency/error metrics in `sarvam_usage`; client errors in `client_errors`. |
 | G16 | **Support & feedback** | Settings → *Send feedback* (stored, admin can read only the feedback text the user chose to send) and a support email in the footer. |
 | G17 | **API versioning** | All routes under `/api/v1`. Breaking changes → `/api/v2`. |

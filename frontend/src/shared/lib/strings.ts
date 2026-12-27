@@ -816,6 +816,7 @@ export const strings = {
       too_many_attempts: 'Too many failed logins. Try again in a few minutes.',
       invalid_request: 'Check the details you entered and try again.',
       rate_limited: "That's a lot at once. Wait a minute and try again.",
+      signups_full: 'Zeno has taken all the new accounts it can today. Please try again tomorrow.',
     } as Record<string, string>,
     nameRequired: 'Enter your name.',
     passwordMismatch: "Passwords don't match.",

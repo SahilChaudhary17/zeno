@@ -4,12 +4,12 @@ globs: backend/app/orm/**,backend/app/migrations/**,backend/app/routes/admin*,fr
 alwaysApply: false
 ---
 
-### 8.4 Data model (MySQL 8, `utf8mb4`)
+### 8.4 Data model (Postgres 17)
 - **Account:** `users(id, email, password_hash, role, display_name, country, timezone, locale, currency, telemetry_consent, terms_accepted_at, created_at, last_active_at, onboarded_at)` · `sessions(id, token_hash, user_id, created_at, expires_at, revoked_at)` · `settings(user_id, wake_word_enabled, spoken_replies, voice, reply_language, close_day_time, quiet_start, quiet_end, notification_prefs_json, targets_json)` · `login_attempts`
 - **Content (user-private):** `days, blocks, tasks, habits, habit_logs, focus_sessions, water_logs, steps_entries, books, reading_logs, highlights, budgets, expenses, bills, events, reminders, notes, gratitude, journal_entries, day_closes, memory_chunks, feedback`
 - **Agent audit (user-private):** `companion_sessions(id, user_id, public_id, started_at, last_turn_at, ended_at, end_reason)` · `companion_turns(id, user_id, session_id, request_id UNIQUE per user, source, transcript, intent, confidence, prompt_version, model_output_json, ref_map_json, outcome, response_json, created_at)` · `tool_executions(id, user_id, turn_id, batch_id, tool, tool_version, args_json, source, status [executed|rejected|undone|failed], rejection_code, inverse_json, created_at)`. `model_output_json` is kept 30 days, then nulled.
 - **Derived (admin-safe, counts only):** `user_streaks(user_id, current, longest, level, updated_at)` · `daily_activity(user_id, date, kept, actions_count)`
-- **Ops:** `notifications(id, user_id, kind, title, body, link, created_at, read_at)` · `announcements` · `sarvam_usage(id, user_id, product, model, operation, units, unit_type, latency_ms, status, est_cost_minor, currency, created_at)` · `sarvam_pricing(product, model, unit_type, price_per_unit_minor, currency, effective_from)` · `rate_limits(user_id, bucket, window_start, count)` · `admin_audit_log`
+- **Ops:** `notifications(id, user_id, kind, title, body, link, created_at, read_at)` · `announcements` · `sarvam_usage(id, user_id, product, model, operation, units, unit_type, latency_ms, status, est_cost_minor, currency, created_at)` · `sarvam_pricing(product, model, unit_type, price_per_unit_minor, currency, effective_from)` · `rate_limits(user_id, bucket, window_start, count)` · `global_limits(bucket, window_start, count)` · `admin_audit_log`
 - **Telemetry:** `telemetry_events(id, actor_id, session_id, name, props_json, platform, app_version, locale, created_at)` · `client_errors(id, actor_id, message, stack, route, app_version, created_at)`
 
 ## 9. Admin layer (privacy by construction)
@@ -18,8 +18,8 @@ alwaysApply: false
 **Admins can never see:** tasks, notes, journal, expenses, transcripts, memories, mood, gratitude, events, or any content table. No impersonation.
 
 Enforcement:
-1. MySQL **views** `admin_users_v`, `admin_streaks_v`, `admin_usage_v`, `admin_activity_v`, `admin_telemetry_v`, `admin_feedback_v` expose only allowed columns (masking done in the view).
-2. Admin routes use a **separate DB user** `app_admin_ro` with `SELECT` on those views **only** (created in a migration; separate engine in `orm/`).
+1. Postgres **views** `admin_users_v`, `admin_streaks_v`, `admin_usage_v`, `admin_activity_v`, `admin_telemetry_v`, `admin_feedback_v` expose only allowed columns (masking done in the view).
+2. Admin routes use a **separate DB role** `app_admin_ro` with `SELECT` on those views **only** (created in a migration; separate engine in `orm/`).
 3. `role = admin` dependency on every admin route; each admin request is written to `admin_audit_log`.
 4. v1: field-level encryption of content columns, so a raw DB dump is unreadable without the app key.
 

@@ -74,10 +74,10 @@ Hackathon count: **5 core + 2 stretch = up to 7 Sarvam products in the submitted
 | App delivery | Progressive Web App: installable on mobile and desktop, offline app shell |
 | Voice in browser | MediaRecorder + Web Audio (local voice-activity detection), no extra libraries |
 | Backend | Python 3.12, FastAPI (async), pydantic, SQLAlchemy 2 (async), Alembic |
-| Database | MySQL 8 |
+| Database | Postgres (Neon), hosted with Vercel |
 | Real time | Server-Sent Events for in-app notifications and live admin metrics |
 | AI | Sarvam AI (table above) through one metered integration layer |
-| Ops | Docker Compose, GitHub Actions CI (lint, type-check, tests), daily backups |
+| Ops | Vercel, GitHub Actions CI (lint, type-check, tests), daily backups |
 
 ## Architecture (one slide)
 
@@ -88,7 +88,7 @@ Hackathon count: **5 core + 2 stretch = up to 7 Sarvam products in the submitted
  FastAPI ── Saaras / Dictate ─► transcript
         ── Prism ─────────────► intent + confidence
         ── Sarvam 105B ────────► suggested tool calls (from a fixed registry)
-        ── Tool executor ──────► validate → policy → execute → undo log ──► MySQL
+        ── Tool executor ──────► validate → policy → execute → undo log ──► Postgres
         ── Reply composer ─────► reply built from real execution results
         ── Bulbul ─────────────► spoken reply
         ── Usage meter ────────► Sarvam cost per product (admin)

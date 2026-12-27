@@ -62,3 +62,8 @@ alwaysApply: false
 | 2026-12-27 | Quota days are UTC; planner days stay the user's local calendar date | A timezone change could reset the voice quota; a task's "today" must still be the user's |
 | 2026-12-27 | No database connection is held during a Sarvam call: the turn commits before triage and before chat | About 15 simultaneous talkers could exhaust the pool and stall every request |
 | 2026-12-27 | Recordings up to 10 minutes; the Journal page dictates straight into the box without the model | Long entries were cut at 3 minutes, and a model may shorten what it retypes |
+| 2026-12-28 | Postgres on Neon replaces MySQL (owner) | Free, built for serverless, has its own pooler; the code was already database-neutral |
+| 2026-12-28 | Host on Vercel Services, one domain, Neon in AWS US East (D3) | Cookie and CSRF check work unchanged; free for non-commercial use |
+| 2026-12-28 | Daily limits across all users (signups, companion requests, voice seconds), counted in the database | Per-user limits don't protect the shared Sarvam balance on a public URL |
+| 2026-12-28 | On Vercel the account purge runs from a daily cron route, not a task in the API | Serverless instances are frozen between requests |
+| 2026-12-28 | One initial migration replaces 0001–0010; Docker Compose, the empty worker, `init_db` and the shell launchers are removed (owner) | No database had data to keep, and none of the rest was needed. F6 scheduled work needs a cron route, which Vercel Hobby runs only daily |
