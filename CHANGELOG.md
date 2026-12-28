@@ -5,6 +5,12 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 ## [Unreleased]
 
 ### Added
+
+- Close the day is now a short talk by voice, typing or buttons: unfinished tasks, gratitude, the day, tomorrow's priority, then a postcard (F5, web+api)
+- Saying "close my day" starts it (F5, api)
+- Reminders and nudges arrive while Zeno is open, with a bell inbox and a switch for each kind (F6, web+api)
+
+### Added
 - "Hey Zeno" wake phrase, detected on your device while the app is open; switch it on in the companion (F9, web+api)
 - Hands-free conversation: after the wake phrase Zeno speaks its reply in your language where it can, takes follow-ups without the phrase, and stops when you say you're done (F9, web+api)
 - Sign up, log in, onboarding and a profile page

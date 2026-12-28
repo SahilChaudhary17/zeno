@@ -1,5 +1,5 @@
 import { Cloud, CloudRain, CloudSnow, Flame, Sun } from 'lucide-react'
-import { CloseDayDialog } from '@/pages/home/components/close-day-dialog'
+import { CloseDayButton } from '@/pages/home/components/close-day-button'
 import { DayDial } from '@/pages/home/components/day-dial'
 import type { HomeData } from '@/pages/home/types/home'
 import { Scenery } from '@/shared/components/scenery/scenery'
@@ -96,7 +96,7 @@ export function Hero({ day, user, now }: HomeData) {
           ))}
         </dl>
         <div className="flex flex-wrap items-center gap-2">
-          <CloseDayDialog day={day} locale={user.locale} />
+          <CloseDayButton day={day} />
           <span className="inline-flex items-center gap-1 rounded-full bg-on-scene/15 px-3 py-1.5 text-xs font-medium">
             <Flame className="size-3.5 text-highlight" />
             {day.streak.current}d streak · Score {day.score}

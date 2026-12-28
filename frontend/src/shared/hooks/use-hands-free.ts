@@ -3,7 +3,7 @@ import { useApi } from '@/shared/hooks/use-api'
 import type { useCompanion } from '@/shared/hooks/use-companion'
 import { useWakeSettings } from '@/shared/hooks/use-wake-settings'
 import { useWakeWord } from '@/shared/hooks/use-wake-word'
-import { endsAfter, isExit } from '@/shared/lib/exit-phrases'
+import { endsAfter, isExit, isStop } from '@/shared/lib/exit-phrases'
 import type { Speech } from '@/shared/types/api'
 
 /** After the follow-up window, the wake phrase picks the same conversation up for this long. */
@@ -91,12 +91,14 @@ export function useHandsFree({ companion, recording, onOpen, onClose }: Options)
     [api, play],
   )
 
-  const { sendAudio } = companion
+  const { sendAudio, closingRef: closing } = companion
   useEffect(() => {
     converse.current = async (clips) => {
       const mine = ++turn.current
       setSpoken(null)
-      const result = await sendAudio(clips, (heard) => isExit(heard, askedMore.current))
+      const result = await sendAudio(clips, (heard) =>
+        closing.current ? isStop(heard) : isExit(heard, askedMore.current),
+      )
       if (mine !== turn.current) return
       if (!result) return listen() // the error is on screen; let them try again
       const words = result.response?.transcript?.split(/\s+/).length ?? 0
@@ -113,7 +115,7 @@ export function useHandsFree({ companion, recording, onOpen, onClose }: Options)
       if (done?.outcome === 'executed' && endsAfter(done.transcript ?? '')) return close()
       listen()
     }
-  }, [sendAudio, say, listen, close])
+  }, [sendAudio, say, listen, close, closing])
 
   /** Skips the rest of the reply, so the next words are heard. */
   const interrupt = useCallback(() => {

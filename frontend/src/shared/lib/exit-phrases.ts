@@ -119,3 +119,11 @@ export function endsAfter(said: string): boolean {
   const last = parts(said).at(-1) ?? ''
   return AND_CLOSE.test(said) || (parts(said).length > 1 && ALWAYS.includes(last))
 }
+
+const STOP = ['stop', 'zeno stop', 'stop zeno', 'stop listening', 'bye', 'goodbye', 'रुको', 'बंद करो']
+
+/** Leaving a set of questions takes a plain stop: "nothing" or "all done" may be the answer. */
+export function isStop(said: string): boolean {
+  const meant = parts(said).filter((part) => !FILLER.includes(part))
+  return meant.length > 0 && meant.every((part) => STOP.includes(part))
+}

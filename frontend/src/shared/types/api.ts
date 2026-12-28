@@ -145,6 +145,55 @@ export interface CompanionResponse {
   rejected: RejectedItem[]
   batch_id: string | null
   follow_up: string | null
+  flow?: string | null // "close_day:<step>"
+}
+
+export type CloseDayStep = 'leftovers' | 'grateful' | 'day' | 'tomorrow'
+
+export interface CloseDayReply {
+  response: CompanionResponse
+  date: string
+  step: CloseDayStep | 'done'
+  leftovers: Task[]
+}
+
+export interface Postcard {
+  date: string
+  closed: boolean
+  tasks_done: number
+  tasks_total: number
+  habits_done: number
+  habits_total: number
+  focus_minutes: number
+  blocks: number
+  water: number
+  water_target: number
+  steps: number
+  pages_read: number
+  spent_minor: number
+  currency: string
+  gratitude: string[]
+  score: number
+  streak: number
+}
+
+export type NotificationKind = 'reminder' | 'block' | 'close_day' | 'bill' | 'water' | 'streak'
+
+export interface NotificationItem {
+  id: number
+  kind: NotificationKind
+  title: string
+  body: string
+  link: string
+  due_at: string // UTC
+  read: boolean
+}
+
+export interface NotificationList {
+  items: NotificationItem[]
+  unread: number
+  next_at: string | null
+  prefs: Record<NotificationKind, boolean>
 }
 
 export interface ActivityItem {
