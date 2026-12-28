@@ -1,14 +1,14 @@
 """Close the day: a scripted talk. The backend asks the questions and works out the numbers.
 
+The stored replies say which step is next, so a talk that was left can be picked up again.
 Every write goes through the executor. A model is only asked to read which leftover tasks the
 user meant, and to shorten tomorrow's priority into a title.
 """
 
 import re
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import get_args
-from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,11 +17,13 @@ from app.custom_types.close_day import CloseDayAnswer, CloseDayReply, Postcard, 
 from app.custom_types.companion import ToolCallsTurn
 from app.custom_types.day import TaskOut
 from app.custom_types.tools import CompanionResponse, TurnMeta
+from app.errors.exceptions import BadRangeError, RateLimitedError
 from app.orm import day_queries as queries
-from app.orm.models import ReadingLog, User
+from app.orm.models import CompanionTurn, ReadingLog, User
 from app.services.companion import context, orchestrator, prompt_builder
 from app.services.day import service as day_service
-from app.services.notifications.engine import DAY_ENDS_AT
+from app.services.day.clock import closing_date, day_began
+from app.services.limits import service as limits
 from app.services.sarvam import client as sarvam
 from app.services.tools import executor
 
@@ -56,14 +58,9 @@ ASK = {
     "day": "How did the day go?",
     "tomorrow": "What's the one thing that matters tomorrow?",
 }
+RESUMING = "Picking up where you left off."
 NOT_CAUGHT = "I didn't catch which ones."
 ALREADY = "You've already closed that day. Here's your postcard."
-
-
-def closing_date(timezone: str, now: datetime | None = None) -> date:
-    """Before 04:00 it is still the evening before."""
-    now = now or datetime.now(ZoneInfo(timezone))
-    return (now - timedelta(hours=DAY_ENDS_AT.hour)).date()
 
 
 async def _open_tasks(db: AsyncSession, user_id: int, day: date) -> list[TaskOut]:
@@ -106,6 +103,23 @@ def _reply(response: CompanionResponse, day: date, leftovers: list[TaskOut]) -> 
     )
 
 
+async def _left_at(db: AsyncSession, user: User, day: date) -> Step | None:
+    """The question still waiting from an unfinished talk about `day`."""
+    flow = CompanionTurn.response_json["flow"].as_string()
+    last = await db.scalar(
+        select(flow)
+        .where(
+            CompanionTurn.user_id == user.id,
+            CompanionTurn.created_at >= day_began(user.timezone, day),
+            flow.in_([f"close_day:{s}" for s in (*STEPS, "done")]),
+        )
+        .order_by(CompanionTurn.id.desc())
+        .limit(1)
+    )
+    # "done" on an open day means the close was undone: start over.
+    return next((s for s in STEPS if last == f"close_day:{s}"), None)
+
+
 async def start(db: AsyncSession, user: User, request_id: str) -> CloseDayReply:
     day = closing_date(user.timezone)
     leftovers = await _open_tasks(db, user.id, day)
@@ -114,8 +128,13 @@ async def start(db: AsyncSession, user: User, request_id: str) -> CloseDayReply:
     if await queries.day_closed(db, user.id, day):
         text, flow = ALREADY, "close_day:done"
     else:
-        step: Step = "leftovers" if leftovers else "grateful"
+        left = await _left_at(db, user, day)
+        step: Step = left or "leftovers"
+        if step == "leftovers" and not leftovers:
+            step = "grateful"
         text, flow = _question(step, leftovers), f"close_day:{step}"
+        if left:
+            text = f"{RESUMING} {text}"
     response = await executor.record_reply(
         db,
         user,
@@ -159,7 +178,7 @@ async def _model(
         "tomorrow": (day + timedelta(days=1)).isoformat(),
     }
     await db.commit()  # hand the connection back: a model call can take seconds
-    turn = await orchestrator._ask_model(
+    turn = await orchestrator.ask_model(
         prompt_builder.system_prompt(),
         prompt_builder.user_prompt(snapshot, text),
         prompt_builder.tool_definitions(allowed),
@@ -210,8 +229,11 @@ async def _finish(db: AsyncSession, user: User, request_id: str, day: date) -> s
 
 
 async def answer(db: AsyncSession, user: User, data: CloseDayAnswer) -> CloseDayReply:
-    """Save one answer and ask the next question. `data.date` has been checked by the route."""
+    """Save one answer and ask the next question."""
     uid, day, step = user.id, data.date, data.step
+    closing = closing_date(user.timezone)
+    if not closing - timedelta(days=1) <= day <= closing + timedelta(days=1):
+        raise BadRangeError
     if (stored := await executor.stored_response(db, uid, data.request_id)) is not None:
         return _reply(stored, day, await _open_tasks(db, uid, day))
     if await queries.day_closed(db, uid, day):
@@ -232,6 +254,10 @@ async def answer(db: AsyncSession, user: User, data: CloseDayAnswer) -> CloseDay
     if text and SKIP.match(text.strip(" .!।")):
         text = None
     aside = bool(text and ASIDE.search(text))
+    # Only these can ask a model.
+    if text and (aside or step in ("leftovers", "tomorrow")):
+        if not await limits.take_companion_call(db):
+            raise RateLimitedError
     said: list[str] = []
     done: CompanionResponse | None = None
     failed = False

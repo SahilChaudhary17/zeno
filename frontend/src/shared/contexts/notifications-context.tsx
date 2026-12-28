@@ -6,7 +6,8 @@ import { useDay } from '@/shared/hooks/use-day'
 import { errorMessage } from '@/shared/lib/error-message'
 import { NotificationsContext } from '@/shared/lib/notifications-context-object'
 import { strings } from '@/shared/lib/strings'
-import type { NotificationKind, NotificationList } from '@/shared/types/api'
+import { systemNotify } from '@/shared/lib/system-notification'
+import type { NotificationItem, NotificationKind, NotificationList } from '@/shared/types/api'
 
 const SOONEST_MS = 5_000 // a clock that runs ahead must not ask in a tight loop
 const RETRY_MS = 60_000
@@ -34,27 +35,34 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const announce = useCallback(
     (next: NotificationList) => {
-      // A hidden tab stays quiet, so the one being looked at is the one that speaks.
-      if (document.visibilityState !== 'visible') return
+      const hidden = document.visibilityState !== 'visible'
       const first = !seen.current
-      seen.current ??= new Set()
+      const known = seen.current ?? new Set<number>()
       for (const item of [...next.items].reverse()) {
-        if (seen.current.has(item.id)) continue
-        seen.current.add(item.id)
-        if (item.read || (first && Date.now() - Date.parse(item.due_at) > JUST_DUE_MS)) continue
+        if (known.has(item.id)) continue
+        if (item.read || (first && Date.now() - Date.parse(item.due_at) > JUST_DUE_MS)) {
+          known.add(item.id)
+          continue
+        }
+        const open = (target: NotificationItem) => {
+          markRead(target.id)
+          void navigate(target.link)
+        }
+        if (hidden) {
+          // Without permission it stays unseen, and is toasted when the tab is looked at.
+          if (systemNotify(item.id, item.title, item.body, () => open(item))) known.add(item.id)
+          continue
+        }
+        known.add(item.id)
         toast(item.title, {
           id: `notification-${item.id}`,
           description: item.body,
           duration: 12_000,
-          action: {
-            label: strings.notifications.view,
-            onClick: () => {
-              markRead(item.id)
-              void navigate(item.link)
-            },
-          },
+          action: { label: strings.notifications.view, onClick: () => open(item) },
         })
       }
+      // A hidden first look that showed nothing must still count as the first one on return.
+      if (!hidden || known.size) seen.current = known
     },
     [markRead, navigate],
   )

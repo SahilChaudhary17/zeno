@@ -1,4 +1,5 @@
 import { Bell } from 'lucide-react'
+import { BackgroundAlerts } from '@/shared/components/background-alerts'
 import { SectionCard } from '@/shared/components/section-card'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { Label } from '@/shared/components/ui/label'
@@ -13,6 +14,7 @@ export function NotificationSettings() {
   if (!list) return null
   return (
     <SectionCard title={t.settings} icon={Bell} description={t.hint}>
+      <BackgroundAlerts />
       <ul className="flex flex-col gap-2">
         {Object.entries(t.kinds).map(([kind, label]) => (
           <li key={kind} className="flex items-center gap-2">

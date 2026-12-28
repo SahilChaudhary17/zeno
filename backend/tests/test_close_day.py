@@ -111,6 +111,16 @@ async def test_spoken_skips_asides_and_finishing_early(client: AsyncClient) -> N
     assert "The day went well" in str(journal) and "skip" not in str(journal)
 
 
+async def test_a_talk_left_halfway_is_picked_up(client: AsyncClient) -> None:
+    await onboard(client)
+    await start(client)
+    await answer(client, "grateful", "Coffee")
+    again = await start(client)
+    assert again["step"] == "day"
+    assert again["response"]["reply_text"] == f"{close.RESUMING} {close.ASK['day']}"
+    assert len((await day(client, DAY))["gratitude"]) == 1
+
+
 def test_before_four_it_is_still_the_evening_before() -> None:
     from datetime import datetime
 

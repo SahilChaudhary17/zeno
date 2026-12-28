@@ -27,6 +27,7 @@ from app.orm.models import (
     UserSettings,
 )
 from app.orm.upsert import insert_if_missing
+from app.services.day.clock import DAY_ENDS_AT
 from app.services.streaks.service import current_streak
 from app.services.tools.context import now_utc
 
@@ -36,7 +37,6 @@ BLOCK_LEAD = timedelta(minutes=10)
 # (time of day, share of the water target that should be drunk by then)
 WATER_SLOTS = ((time(11), 0.25), (time(15), 0.5), (time(18), 0.75))
 STREAK_AT = time(20)
-DAY_ENDS_AT = time(4)  # until then, the evening before is still "today"
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,7 @@
 import { Bell, CheckCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { BackgroundAlerts } from '@/shared/components/background-alerts'
 import { Button } from '@/shared/components/ui/button'
 import {
   Sheet,
@@ -67,6 +68,7 @@ export function NotificationBell({ className }: { className?: string }) {
           <SheetDescription>{t.hint}</SheetDescription>
         </SheetHeader>
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4">
+          <BackgroundAlerts />
           {unread > 0 && (
             <Button variant="outline" size="sm" className="self-end" onClick={markAllRead}>
               <CheckCheck />

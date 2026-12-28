@@ -859,6 +859,12 @@ export const strings = {
     unread: (n: number) => `${n} unread`,
     readAll: 'Mark all read',
     view: 'View',
+    background: {
+      default: 'Zeno can also show a pop-up when its tab is in the background. Nothing arrives once the tab is closed.',
+      granted: 'Pop-ups are on while Zeno is open in a background tab.',
+      denied: 'Pop-ups are blocked for this site. Allow them in your browser settings.',
+      allow: 'Allow pop-ups',
+    },
     settings: 'Notifications',
     hint: 'Quiet hours hold back nudges. Reminders you set still arrive on time.',
     kinds: {

@@ -62,7 +62,7 @@ def _plain(text: str) -> str:
     return " ".join(text.translate(str.maketrans("", "", "<>*_`#")).split())
 
 
-async def _ask_model(
+async def ask_model(
     system: str, user_message: str, tools: list[dict[str, Any]], *, passes: int
 ) -> ModelTurn | None:
     """One retry with the validation error appended, then give up (no tool runs)."""
@@ -234,7 +234,7 @@ async def run_text(
     earlier = await history.build(db, past, refs)
     await db.commit()  # as above
     try:
-        turn = await _ask_model(
+        turn = await ask_model(
             prompt_builder.system_prompt(),
             prompt_builder.user_prompt(snapshot, text, earlier),
             prompt_builder.tool_definitions(allowed),
