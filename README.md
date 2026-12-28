@@ -2,9 +2,9 @@
 
 **Your smart companion for staying organised. Soon, your personal chief of staff.**
 
-Life doesn’t arrive in neat little forms, so stop filling them in. Tell Zeno what just happened or
-what’s coming up, out loud or typed, and watch it land where it belongs. Built on
-[Sarvam AI](https://www.sarvam.ai) for the *Stop Procrastinating* track.
+Life doesn’t arrive in neat little forms, so stop filling them in. Just say *“Hey Zeno”*, tell it what
+happened or what’s coming up, and watch it land where it belongs. Under the hood it’s
+[Sarvam AI](https://www.sarvam.ai) all the way through. Built for the *Stop Procrastinating* track.
 
 ### [▶ Try it live](https://try-zeno.vercel.app)
 
@@ -14,9 +14,55 @@ what’s coming up, out loud or typed, and watch it land where it belongs. Built
 
 Sign up, tap the mic and throw this at it:
 
-> *"I drank two glasses of water, spent 200 on lunch, and remind me to call mum tomorrow at 9."*
+> *“I drank two glasses of water, spent 200 on lunch, and remind me to call mum tomorrow at 9.”*
 
-One breath, three things sorted. Changed your mind? Say *"undo that"*. English, Hindi or keyboard, your call.
+One breath, three things sorted. Changed your mind? Say *“undo that”*. English, Hindi or keyboard, your call.
+
+## Now go hands-free
+
+Flip on **Hey Zeno** in the companion and put your mouse down (desktop Chrome works best):
+
+> **You:** Hey Zeno, add a task to call Brijendra.<br>
+> **Zeno:** Added task call Brijendra. Anything else?<br>
+> **You:** Remind me about it tomorrow at 5 pm.<br>
+> **Zeno:** I’ll remind you… Anything else?<br>
+> **You:** Actually, make it 5:15.<br>
+> **Zeno:** Moved it. Anything else?<br>
+> **You:** That’s all.
+
+It remembers the whole chat, so *“it”* means what you think it means. Not sure what you meant? It asks.
+No winging it. And until you say the magic words, nothing leaves your device.
+
+## Sarvam runs the show
+
+Five models, one sentence, start to finish:
+
+```mermaid
+flowchart LR
+    You([You talk]) --> STT[Saaras<br/>hears you]
+    STT --> P[Prism<br/>gets the gist]
+    P --> LLM[Sarvam-105B<br/>makes the call]
+    LLM --> B{Zeno backend<br/>checks and does it}
+    B --> T[Sarvam-Translate<br/>in your language]
+    T --> TTS[Bulbul<br/>talks back]
+    TTS --> You
+```
+
+| Model | Its gig |
+|---|---|
+| **Saaras** (`saaras:v4`) | Hears you, and figures out which language you’re speaking |
+| **Prism** (`sarvam-prism`) | Plan, log, note or question? Hands over only the tools that fit |
+| **Sarvam-105B** (`sarvam-105b`) | The brains: picks the actions, follows the conversation, asks when unsure |
+| **Sarvam-Translate** (`sarvam-translate:v1`) | Flips the reply into your language |
+| **Bulbul** (`bulbul:v4-flash`) | Says it out loud |
+
+It all goes through [`client.py`](backend/app/services/sarvam/client.py). One door in, one door out.
+
+**Stuff we learned the fun way:**
+
+- Ask for three things at once and a model may do just one. So Zeno goes back and asks for the rest.
+- Forcing tool calls made Sarvam-105B pick worse. Letting it think won.
+- If translation fumbles a number, you get the English. Nobody wants a surprise zero on their lunch bill.
 
 ## What you get
 
@@ -24,24 +70,13 @@ One breath, three things sorted. Changed your mind? Say *"undo that"*. English, 
 - **The rest of life, covered:** calendar, goals, health, wallet, people, reading, journal, weekly review and lifestyle.
 - **A clean finish:** close the day, note a win and line up tomorrow’s top task.
 
-## Powered by Sarvam
+## The AI suggests, the backend decides
 
-| Model | Job |
-|---|---|
-| **Saaras** (`saaras:v4`) | Hears you |
-| **Prism** (`sarvam-prism`) | Works out what you mean and picks the relevant tools |
-| **Sarvam-105B** (`sarvam-105b`) | Suggests the actions, asks follow-ups, answers questions about your day |
-
-See [`client.py`](backend/app/services/sarvam/client.py).
-
-## Architecture: AI suggests, backend decides
+Smart model, short leash.
 
 ```mermaid
 flowchart LR
-    A[Voice or text] --> B[Saaras<br/>speech to text]
-    B --> C[Prism<br/>intent and topic]
-    C --> D[Sarvam-105B<br/>suggests tool calls]
-    D --> E{Backend<br/>validates}
+    A[Sarvam-105B<br/>suggests tool calls] --> E{Backend<br/>validates}
     E -->|valid| F[Execute, record<br/>how to undo]
     E -->|invalid| G[Reject and say why]
     F --> H[Reply built from<br/>what actually happened]
@@ -49,22 +84,22 @@ flowchart LR
 ```
 
 - **No free-form writes.** The model picks from [88 typed tools](backend/TOOLS.md) and nothing else.
-- **Nothing is guessed.** Schemas and business rules check every call.
-- **No invented "done!".** Confirmations come from execution results.
+- **Every call gets carded.** Schemas and business rules check it before anything is saved.
+- **No invented “done!”.** Confirmations come from what actually ran.
 - **One write path** for buttons and voice, with undo.
 
 **Stack:** React, TypeScript, Vite, Tailwind, shadcn/ui · Python 3.12, FastAPI, SQLAlchemy, Alembic ·
-Postgres on Neon · Vercel
+Postgres on Neon · Vercel (Singapore) · [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) for the wake word
 
 ## Your data
 
 Zeno never stores your audio, runs no ads or trackers, and lets you download or delete everything.
-It is not end-to-end encrypted. Details, including what goes to Sarvam, are on the
-[Privacy page](https://try-zeno.vercel.app/legal/privacy).
+It is not end-to-end encrypted, and during a hands-free chat whatever the mic hears goes to Sarvam.
+The full story is on the [Privacy page](https://try-zeno.vercel.app/legal/privacy).
 
 ## Next up: your personal chief of staff
 
-"Hey Zeno" wake word · delivered reminders · spoken replies · installable app
+Delivered reminders · a voice-guided day review · installable app
 
 *Not available yet: reminders are saved, but not sent.*
 
