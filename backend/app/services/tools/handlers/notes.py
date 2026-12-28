@@ -38,6 +38,14 @@ class DayCloseArgs(ToolArgs):
     date: Date
 
 
+class NoArgs(ToolArgs):
+    pass
+
+
+async def close_day_start(ctx: ToolContext, args: NoArgs) -> HandlerResult:
+    return HandlerResult({})  # writes nothing: the companion starts the flow
+
+
 async def note_add(ctx: ToolContext, args: NoteAddArgs) -> HandlerResult:
     return await create(ctx, Note(user_id=ctx.uid, text=args.text), "notes", {})
 

@@ -43,6 +43,7 @@ so the model never sees database ids.
 | `mood.set` | `value` (`rough`/`low`/`okay`/`good`), `date` | none | 1 | restore previous | "Mood noted" |
 | `gratitude.add` | `text` ≤200, `date` | ≤ 3 per date (`gratitude_full`) | 1 | delete | "Added to grateful-for" |
 | `day.close` | `date` | once per date (`already_closed`); UI only | 1 | delete | "Day closed" |
+| `close_day.start` | none | writes nothing; starts the close-the-day questions; model only | 1 | none | "Closing your day" |
 | `journal.write` | `text` ≤12000, `date`, `mode?` `append` (default) or `replace` | one entry per date, ≤12000 in total; previous text kept for undo | 1 | restore previous | "Journal saved" |
 | `steps.add` | `count` | Add steps walked today. | 1 | restore previous | "Added {count} steps ({total} today)" |
 | `sleep.log` | `date`, `bed`, `wake` | Record a night: bed time and wake time, dated the morning. | 1 | restore previous | "Sleep logged: {hours}" |

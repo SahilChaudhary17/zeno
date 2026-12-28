@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.custom_types.auth import known_timezone
+from app.custom_types.notifications import NotificationKind
 from app.custom_types.tools import MAX_COUNT, MAX_MONEY
 
 _Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
@@ -35,6 +36,7 @@ class SettingsUpdate(BaseModel):
     quiet_start: time | None = None
     quiet_end: time | None = None
     lifestyle: Lifestyle | None = None
+    notification_prefs: dict[NotificationKind, bool] | None = None  # merged into what is stored
 
 
 class PasswordChange(BaseModel):

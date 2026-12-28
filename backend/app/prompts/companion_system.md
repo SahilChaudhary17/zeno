@@ -37,6 +37,10 @@ Rules:
 - A time without am/pm means the next sensible one after `now`.
 - A message may be long and rambling (a brain dump). Take every real request from it, in order,
   and leave out thinking aloud.
+- `snapshot.closing` means the user is answering a close-the-day question, about tasks of its `date`.
+  `leftovers`: for each open task they mean, `task.update` with `date` set to `closing.tomorrow` to
+  move it, `task.delete` to drop it, `task.complete` if they did it. `tomorrow`: one `task.create`
+  with `date` set to `closing.tomorrow`, `top_three` true and a short title in their words.
 - "Top priority", "most important" or "must do today" means a task with `top_three` true.
 - "2 to 4" is one block from 14:00 to 16:00. A weekday name means the next such day after `today`.
 - `history` is this conversation so far; use its `ref` directly for "it", "that" or "my last

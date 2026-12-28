@@ -79,14 +79,14 @@ export const privacy: LegalText = {
 }
 
 export const terms: LegalText = {
-  updated: '27 December 2026',
+  updated: '29 December 2026',
   intro: 'By creating an account you agree to these terms. Please also read the Privacy Policy.',
   sections: [
     {
       heading: 'The service',
       points: [
         'Zeno is an early version, provided as it is. It can change, stop working or lose data, so keep your own copy of anything important.',
-        'Do not rely on Zeno to alert you: saved reminders are not delivered yet.',
+        'Do not rely on Zeno for anything critical: reminders and nudges appear only while Zeno is open, and are otherwise waiting when you next open it.',
         'Voice use is limited each day (the day resets at midnight UTC) and requests are limited each minute.',
       ],
     },

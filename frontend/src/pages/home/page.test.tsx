@@ -55,9 +55,14 @@ function emptyDay(date: string): DaySnapshot {
 afterEach(() => vi.unstubAllGlobals())
 
 test('Home shows the day from the API with live controls', async () => {
-  vi.stubGlobal('fetch', async (path: string) =>
-    Response.json(path.endsWith('/me') ? me : emptyDay(path.split('/').pop()!)),
-  )
+  const inbox = { items: [], unread: 0, next_at: null, prefs: {} }
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/notifications')) return Response.json(inbox)
+    if (path.endsWith('/voice-config')) {
+      return Response.json({ wake_word_enabled: false, keywords: [], pause_ms: 2500 })
+    }
+    return Response.json(path.endsWith('/me') ? me : emptyDay(path.split('/').pop()!))
+  })
   window.history.pushState({}, '', '/')
   render(<App />)
 

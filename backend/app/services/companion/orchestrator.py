@@ -34,6 +34,16 @@ UNDO = re.compile(
     re.IGNORECASE,
 )
 
+# Said outright, so no model is asked. Other wordings and languages reach the model's tool.
+CLOSE_DAY = re.compile(
+    r"^((hey|hi|hello|ok|okay|yo) \w+[ ,]+)?((can|could|would) (you|we)[ ,]+|let'?s )?"
+    r"(please[ ,]+)?((close|wrap up|end) (the|my|this) day|"
+    r"(mera )?din (band|khatam) kar(o| do| dijiye)?|(मेरा )?दिन (बंद|खत्म|ख़त्म) कर(ो| दो| दीजिए)?)"
+    r"( please| now| with me)?[ .!?।]*$",
+    re.IGNORECASE,
+)
+CLOSING = "Let's close your day."
+
 UNSUPPORTED = "That's outside what I can do. I handle your plan, habits, health, reading and money."
 CHITCHAT = "Hi. What's next?"
 UNSURE = "I didn't quite get that. What should I do?"
@@ -52,7 +62,7 @@ def _plain(text: str) -> str:
     return " ".join(text.translate(str.maketrans("", "", "<>*_`#")).split())
 
 
-async def _ask_model(
+async def ask_model(
     system: str, user_message: str, tools: list[dict[str, Any]], *, passes: int
 ) -> ModelTurn | None:
     """One retry with the validation error appended, then give up (no tool runs)."""
@@ -168,6 +178,20 @@ async def run_text(
             return await reply("failed", error.message)
         return undone or await reply("answer", NOTHING_TO_UNDO)
 
+    async def close_day() -> CompanionResponse:
+        return await executor.record_reply(
+            db,
+            user,
+            request_id=request_id,
+            outcome="answer",
+            reply_text=CLOSING,
+            meta=meta,
+            flow="close_day:start",
+        )
+
+    if CLOSE_DAY.match(text.strip()):
+        return await close_day()
+
     past = await history.turns(db, session.id)
     last = past[-1] if past else None
     asked = last is not None and (
@@ -202,13 +226,15 @@ async def run_text(
     # A passing remark in a longer message ("and the tap leaks") is too faint to pick its topic.
     if allowed and not sarvam.is_one_request(text):
         allowed |= CAPTURE
+    if allowed:
+        allowed |= {"close_day.start"}
 
     snapshot, refs = await context.build(db, user)
     meta.ref_map = refs.as_json()
     earlier = await history.build(db, past, refs)
     await db.commit()  # as above
     try:
-        turn = await _ask_model(
+        turn = await ask_model(
             prompt_builder.system_prompt(),
             prompt_builder.user_prompt(snapshot, text, earlier),
             prompt_builder.tool_definitions(allowed),
@@ -224,6 +250,8 @@ async def run_text(
         return await reply("failed", NOT_UNDERSTOOD)
     meta.model_output = turn.model_dump(mode="json")
     if isinstance(turn, ToolCallsTurn):
+        if [c.tool for c in turn.tool_calls] == ["close_day.start"]:
+            return await close_day()
         return await executor.execute(
             db,
             user,

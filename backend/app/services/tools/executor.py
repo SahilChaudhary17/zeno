@@ -271,14 +271,25 @@ async def record_reply(
     outcome: Outcome,
     reply_text: str,
     meta: TurnMeta,
+    flow: str | None = None,
+    executed: list[ExecutedItem] | None = None,
+    rejected: list[RejectedItem] | None = None,
+    batch_id: str | None = None,
+    follow_up: str | None = None,
 ) -> CompanionResponse:
-    """Store a turn that changed nothing (clarify, answer, unsupported)."""
+    """Store a turn under its own words: one that changed nothing, or a step of a flow
+    reporting what the executor did for it."""
     response = CompanionResponse(
         request_id=request_id,
         outcome=outcome,
         transcript=meta.transcript,
         intent=meta.intent_out(),
         reply_text=reply_text,
+        flow=flow,
+        executed=executed or [],
+        rejected=rejected or [],
+        batch_id=batch_id,
+        follow_up=follow_up,
     )
     db.add(
         CompanionTurn(

@@ -29,6 +29,7 @@ import {
   QuickAddDialog,
 } from '@/shared/components/shell-dialogs'
 import { CompanionDock } from '@/shared/components/companion-dock'
+import { NotificationBell } from '@/shared/components/notification-bell'
 import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu,
@@ -39,6 +40,7 @@ import {
 } from '@/shared/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { DayProvider } from '@/shared/contexts/day-context'
+import { NotificationsProvider } from '@/shared/contexts/notifications-context'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { useDay } from '@/shared/hooks/use-day'
 import { useNow } from '@/shared/hooks/use-now'
@@ -62,7 +64,7 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/settings', label: strings.nav.settings, icon: Settings },
 ]
 const TABS = 4 // the rest go under "More" on small screens
-const SIDEBAR_FIXED = 264
+const SIDEBAR_FIXED = 304
 const SIDEBAR_SLOT = 40
 const SIDE_LINK =
   'flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground'
@@ -258,6 +260,7 @@ function ShellInner() {
         </Tooltip>
         <SideLinks />
         <div className="mt-auto flex flex-col items-center gap-1">
+          <NotificationBell />
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -289,7 +292,7 @@ function ShellInner() {
             key={to}
             to={to}
             end
-            className="flex flex-col items-center gap-0.5 px-2 py-1 text-xs text-muted-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
+            className="flex flex-col items-center gap-0.5 px-0.5 py-1 text-xs text-muted-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
           >
             <Icon className="size-5" />
             {label}
@@ -303,10 +306,11 @@ function ShellInner() {
         >
           <Plus />
         </Button>
+        <NotificationBell />
         <DropdownMenu>
           <DropdownMenuTrigger
             className={cn(
-              'flex flex-col items-center gap-0.5 px-2 py-1 text-xs text-muted-foreground',
+              'flex flex-col items-center gap-0.5 px-0.5 py-1 text-xs text-muted-foreground',
             )}
           >
             <Menu className="size-5" />
@@ -356,7 +360,9 @@ export function AppShell() {
   if (!user) return null
   return (
     <DayProvider date={todayIn(user.timezone, now)}>
-      <ShellInner />
+      <NotificationsProvider>
+        <ShellInner />
+      </NotificationsProvider>
     </DayProvider>
   )
 }

@@ -83,7 +83,7 @@ def _find(rows: list[dict[str, Any]], words: str) -> dict[str, Any] | None:
 def _clauses(text: str) -> list[str]:
     parts = re.split(
         r"[,;]|(?<!\d)\.|\bthen\b|\band\b(?=\s+(?:i\b|remind|add|read|drank|spent|paid|walked|"
-        r"note|move|buy|finished|done|delete|feeling))",
+        r"note|move|drop|buy|finished|done|delete|feeling))",
         text,
         flags=re.I,
     )
@@ -259,9 +259,38 @@ def _follow_up(
     return None
 
 
+def _closing(text: str, snap: dict[str, Any]) -> list[dict[str, Any]]:
+    """The answers to the two close-the-day questions that need reading."""
+    closing = snap["closing"]
+    if closing["question"] == "tomorrow":
+        title = re.sub(
+            r"^(?:i (?:want|need|have) to|tomorrow)[ ,]+", "", text.strip(" .!"), flags=re.I
+        )
+        return [_call("task.create", title=title[:120], date=closing["tomorrow"], top_three=True)]
+    open_tasks = [t for t in snap["tasks"] if not t["done"] and t["date"] == closing["date"]]
+    found: list[dict[str, Any]] = []
+    for clause in _clauses(text):
+        words = clause.lower()
+        named = _find(open_tasks, words)
+        every = re.search(r"\b(all|them|everything)\b", words)
+        for task in open_tasks if every else [named] if named else []:
+            if re.search(r"\b(drop|delete|remove|cancel)", words):
+                found.append(_call("task.delete", task_ref=task["ref"]))
+            elif re.search(r"\b(did|done|finished|completed)\b", words):
+                found.append(_call("task.complete", task_ref=task["ref"]))
+            elif re.search(r"\b(move|push|tomorrow)\b", words):
+                found.append(_call("task.update", task_ref=task["ref"], date=closing["tomorrow"]))
+    return found
+
+
 def complete(user_json: str) -> str:
     data = json.loads(user_json)
     snap, text = data["snapshot"], data["utterance"]
+    if "closing" in snap:
+        meant = _closing(text, snap)
+        return json.dumps(
+            {"type": "tool_calls", "tool_calls": meant} if meant else {"type": "unsupported"}
+        )
     if triage(text)["question"] > 0.5:
         return json.dumps({"type": "answer", "answer": _answer(snap)[:400]})
     calls: list[dict[str, Any]] = []

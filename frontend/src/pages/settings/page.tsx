@@ -1,3 +1,4 @@
+import { NotificationSettings } from '@/pages/settings/components/notification-settings'
 import { Preferences } from '@/pages/settings/components/preferences'
 import { PageShell } from '@/shared/components/page-shell'
 import { usePage } from '@/shared/hooks/use-page'
@@ -17,7 +18,14 @@ export default function SettingsPage() {
       error={error}
       onRetry={refresh}
     >
-      {() => data && <Preferences me={data} />}
+      {() =>
+        data && (
+          <>
+            <Preferences me={data} />
+            <NotificationSettings />
+          </>
+        )
+      }
     </PageShell>
   )
 }

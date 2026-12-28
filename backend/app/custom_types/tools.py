@@ -125,6 +125,8 @@ class CompanionResponse(BaseModel):
     rejected: list[RejectedItem] = []
     batch_id: str | None = None
     follow_up: str | None = None  # a question or caveat beside what was done; also in reply_text
+    # "close_day:<step>": the client runs that step of the close-the-day flow next.
+    flow: str | None = None
 
 
 class UndoRequest(BaseModel):

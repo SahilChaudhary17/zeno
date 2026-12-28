@@ -49,6 +49,8 @@ async def update_settings(db: AsyncSession, user: User, data: SettingsUpdate) ->
             continue
         if name in _USER_FIELDS:
             setattr(user, name, None if name == "nickname" and not value else value)
+        elif name == "notification_prefs":
+            row.notification_prefs_json = {**row.notification_prefs_json, **value}
         elif name in _ROW_FIELDS:
             setattr(row, name, value)
         elif name in ("day_start", "day_end"):

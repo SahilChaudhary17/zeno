@@ -1,5 +1,8 @@
 import { Loader2, Mic, Send, Sparkles, Square, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router'
+import { CloseDayBar } from '@/shared/components/close-day-bar'
+import { PostcardDialog } from '@/shared/components/postcard-dialog'
 import { CompanionChat } from '@/shared/components/companion-chat'
 import { DayPanel, NoteForm } from '@/shared/components/day-panel'
 import { Button } from '@/shared/components/ui/button'
@@ -15,6 +18,7 @@ import { useNow } from '@/shared/hooks/use-now'
 import { useHandsFree } from '@/shared/hooks/use-hands-free'
 import { useVoiceRecorder } from '@/shared/hooks/use-voice-recorder'
 import { useSky } from '@/shared/hooks/use-sky'
+import { CLOSE_DAY_EVENT } from '@/shared/lib/close-day-event'
 import { minutesIn } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 import { cn } from '@/shared/lib/utils'
@@ -37,6 +41,7 @@ export function CompanionDock() {
   const companion = useCompanion()
   const { thread, pending, transcribing, error, busy, mock, checkMode } = companion
   const { sendText, sendAudio, undo, end, fail } = companion
+  const { closing, startClosing, skipStep, settled, postcard, setPostcard } = companion
   const { recording, start, stop, cancel } = useVoiceRecorder(sendAudio, fail)
   const showChatOnWake = useCallback(() => {
     setOpen(true)
@@ -60,6 +65,28 @@ export function CompanionDock() {
   useEffect(() => {
     if (open) checkMode()
   }, [open, checkMode])
+
+  const beginClosing = useCallback(() => {
+    showChatOnWake()
+    void startClosing()
+  }, [showChatOnWake, startClosing])
+
+  useEffect(() => {
+    window.addEventListener(CLOSE_DAY_EVENT, beginClosing)
+    return () => window.removeEventListener(CLOSE_DAY_EVENT, beginClosing)
+  }, [beginClosing])
+
+  // A notification links to "/?close=1". The flag is removed once used.
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('close') === '1'
+  useEffect(() => {
+    if (!asked) return
+    const timer = window.setTimeout(() => {
+      setParams({}, { replace: true })
+      beginClosing()
+    })
+    return () => window.clearTimeout(timer)
+  }, [asked, setParams, beginClosing])
 
   useEffect(() => {
     const isTalkKey = (event: KeyboardEvent) =>
@@ -262,6 +289,10 @@ export function CompanionDock() {
                 onUndo={(batchId) => void undo(batchId)}
               />
 
+              {closing && (
+                <CloseDayBar closing={closing} busy={busy} onSkip={skipStep} onSettled={settled} />
+              )}
+
               <form onSubmit={submit} className="flex gap-2">
                 <Input
                   value={text}
@@ -315,6 +346,7 @@ export function CompanionDock() {
           {mic}
         </div>
       )}
+      <PostcardDialog date={postcard} onClose={() => setPostcard(null)} />
     </div>
   )
 }

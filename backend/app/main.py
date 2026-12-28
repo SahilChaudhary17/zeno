@@ -14,11 +14,13 @@ from app.orm.session import SessionLocal
 from app.routes import (
     account,
     auth,
+    close_day,
     companion,
     cron,
     day,
     health,
     me,
+    notifications,
     onboarding,
     pages,
     tools,
@@ -76,6 +78,8 @@ def create_app() -> FastAPI:
         pages.router,
         account.router,
         weather.router,
+        close_day.router,
+        notifications.router,
         cron.router,
     ):
         app.include_router(router, prefix="/api/v1")

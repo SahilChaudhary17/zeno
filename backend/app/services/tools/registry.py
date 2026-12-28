@@ -28,7 +28,7 @@ _NONE: frozenset[Intent] = frozenset()
 _TOPIC_NAMES = {
     "money": "expense bill jar trip",
     "health": "water steps sleep food workout mood yoga practice athlete",
-    "schedule": "block event reminder day stop",
+    "schedule": "block event reminder day stop close_day",
     "tasks": "task habit focus goal milestone",
     "notes": "note gratitude journal review",
     "study": "book reading card subject",
@@ -343,6 +343,16 @@ _add(
     notes.day_close,
     "Day closed",
     sources=_UI,
+    max_per_turn=1,
+)
+_add(
+    "close_day.start",
+    "The user wants to close, wrap up or finish their day now. Starts the guided questions.",
+    notes.NoArgs,
+    notes.close_day_start,
+    "Closing your day",
+    intents=("plan", "log", "note"),
+    sources=frozenset({"llm"}),
     max_per_turn=1,
 )
 _add(

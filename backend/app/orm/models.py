@@ -292,6 +292,22 @@ class Reminder(_Owned, Base):
     deleted_at: Mapped[datetime | None]
 
 
+class Notification(_Owned, Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("user_id", "dedupe_key", name="uq_notifications_user_id_dedupe_key"),
+    )
+
+    kind: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(80))
+    body: Mapped[str] = mapped_column(String(200))
+    link: Mapped[str] = mapped_column(String(80))
+    dedupe_key: Mapped[str] = mapped_column(String(80))  # one row per thing and moment
+    due_at: Mapped[datetime]  # naive UTC
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    read_at: Mapped[datetime | None]
+
+
 # Planner pages (user-private).
 
 
