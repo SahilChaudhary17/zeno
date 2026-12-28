@@ -54,4 +54,33 @@ class TranscribeResponse(BaseModel):
     """What was heard. `reply` is set instead when the turn stops here."""
 
     transcript: str | None = None
+    language: str | None = None  # of the speech, so replies can be spoken in it
     reply: CompanionResponse | None = None
+
+
+class WakeKeyword(BaseModel):
+    label: str
+    sounds: list[str]  # phonemes, space separated
+
+
+class VoiceConfig(BaseModel):
+    wake_word_enabled: bool
+    keywords: list[WakeKeyword]
+    pause_ms: int
+
+
+class SpeechRequest(BaseModel):
+    """What to say: the reply to an earlier request, or a fixed line. Never free text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: RequestId | None = None
+    line: Literal["goodbye"] | None = None
+    language: Annotated[str, StringConstraints(max_length=10)] = "en-IN"
+
+
+class SpeechResponse(BaseModel):
+    text: str
+    audio: str  # base64
+    mime: str
+    asks_more: bool

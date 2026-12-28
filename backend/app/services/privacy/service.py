@@ -17,7 +17,7 @@ from app.services.companion import sessions as companion_sessions
 from app.services.pages.common import out, plain
 
 _USER_FIELDS = ("display_name", "nickname", "timezone", "telemetry_consent")
-_TIME_FIELDS = ("close_day_time", "quiet_start", "quiet_end")
+_ROW_FIELDS = ("close_day_time", "quiet_start", "quiet_end", "wake_word_enabled")
 _CLEARABLE = ("daily_budget_minor", "monthly_budget_minor", "books_per_year")
 
 
@@ -49,7 +49,7 @@ async def update_settings(db: AsyncSession, user: User, data: SettingsUpdate) ->
             continue
         if name in _USER_FIELDS:
             setattr(user, name, None if name == "nickname" and not value else value)
-        elif name in _TIME_FIELDS:
+        elif name in _ROW_FIELDS:
             setattr(row, name, value)
         elif name in ("day_start", "day_end"):
             targets[name] = value.strftime("%H:%M")

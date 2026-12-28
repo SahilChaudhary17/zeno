@@ -81,6 +81,19 @@ async def refund_voice(db: AsyncSession, user_id: int, day: datetime, seconds: i
     await _give_back(db, RateLimit, {"user_id": user_id, "bucket": "voice"}, day, seconds)
 
 
+async def reserve_speech(db: AsyncSession, user_id: int, chars: int) -> bool:
+    """Take characters to be spoken from today's allowance, the user's and everyone's."""
+    day, settings = _utc_midnight(), get_settings()
+    owner = {"user_id": user_id, "bucket": "speech"}
+    if not await _take(db, RateLimit, owner, day, chars, settings.speech_chars_per_day):
+        return False
+    everyone = settings.global_speech_chars_per_day
+    if await _take(db, GlobalLimit, {"bucket": "speech"}, day, chars, everyone):
+        return True
+    await _give_back(db, RateLimit, owner, day, chars)
+    return False
+
+
 # Across all users.
 
 

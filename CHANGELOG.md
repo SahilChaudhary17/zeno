@@ -5,6 +5,8 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 ## [Unreleased]
 
 ### Added
+- "Hey Zeno" wake phrase, detected on your device while the app is open; switch it on in the companion (F9, web+api)
+- Hands-free conversation: after the wake phrase Zeno speaks its reply in your language where it can, takes follow-ups without the phrase, and stops when you say you're done (F9, web+api)
 - Sign up, log in, onboarding and a profile page
 - Home screen with a 24-hour dial, top three tasks, habits, water, steps, focus timer, spending, events, streaks and a day score
 - Calendar, Goals, Health, Wallet, People, Reading, Journal, Weekly review and Lifestyle pages

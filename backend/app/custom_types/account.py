@@ -23,6 +23,7 @@ class SettingsUpdate(BaseModel):
     nickname: Annotated[str, StringConstraints(strip_whitespace=True, max_length=40)] | None = None
     timezone: Annotated[str, AfterValidator(known_timezone)] | None = None
     telemetry_consent: bool | None = None
+    wake_word_enabled: bool | None = None
     water_glasses: Annotated[int, Field(ge=1, le=MAX_COUNT)] | None = None
     steps: Annotated[int, Field(ge=0, le=MAX_COUNT)] | None = None
     daily_budget_minor: _Amount | None = None

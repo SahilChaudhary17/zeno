@@ -1,15 +1,18 @@
 import { Loader2, Mic, Send, Sparkles, Square, X } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { CompanionChat } from '@/shared/components/companion-chat'
 import { DayPanel, NoteForm } from '@/shared/components/day-panel'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
+import { Label } from '@/shared/components/ui/label'
+import { Switch } from '@/shared/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { useCompanion } from '@/shared/hooks/use-companion'
 import { useDay } from '@/shared/hooks/use-day'
 import { useNow } from '@/shared/hooks/use-now'
+import { useHandsFree } from '@/shared/hooks/use-hands-free'
 import { useVoiceRecorder } from '@/shared/hooks/use-voice-recorder'
 import { useSky } from '@/shared/hooks/use-sky'
 import { minutesIn } from '@/shared/lib/format'
@@ -17,6 +20,7 @@ import { strings } from '@/shared/lib/strings'
 import { cn } from '@/shared/lib/utils'
 
 const t = strings.companion
+const titleCase = (text: string) => text.replace(/\b\w/g, (c) => c.toUpperCase())
 const LONG_PRESS_MS = 400
 // Space belongs to these; anywhere else it is push to talk.
 const OWN_SPACE = 'input, textarea, select, button, a, [contenteditable], [role], summary'
@@ -34,6 +38,22 @@ export function CompanionDock() {
   const { thread, pending, transcribing, error, busy, mock, checkMode } = companion
   const { sendText, sendAudio, undo, end, fail } = companion
   const { recording, start, stop, cancel } = useVoiceRecorder(sendAudio, fail)
+  const showChatOnWake = useCallback(() => {
+    setOpen(true)
+    setTab('chat')
+  }, [])
+  const closeAfterTalking = useCallback(() => {
+    end()
+    setOpen(false)
+  }, [end])
+  const wake = useHandsFree({
+    companion,
+    recording,
+    onOpen: showChatOnWake,
+    onClose: closeAfterTalking,
+  })
+  const wakeSettings = wake.settings
+  const phrase = titleCase(wakeSettings.keywords[0]?.label ?? '')
   const { locate } = useSky()
   const press = useRef<{ timer: number; long: boolean }>({ timer: 0, long: false })
 
@@ -48,7 +68,7 @@ export function CompanionDock() {
     function down(event: KeyboardEvent) {
       if (!isTalkKey(event)) return
       event.preventDefault()
-      if (event.repeat || busy) return
+      if (event.repeat || busy || wake.capturing) return
       setHeld(true)
       void start(true)
     }
@@ -65,7 +85,7 @@ export function CompanionDock() {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  }, [busy, held, start, stop])
+  }, [busy, held, start, stop, wake.capturing])
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -77,6 +97,7 @@ export function CompanionDock() {
 
   function close() {
     cancel()
+    wake.cancel()
     end()
     setOpen(false)
   }
@@ -89,7 +110,7 @@ export function CompanionDock() {
   // The release is watched on the window: opening the panel moves the button under the pointer.
   function pressStart() {
     press.current.long = false
-    if (recording || busy) return
+    if (recording || busy || wake.capturing || wake.speaking) return
     press.current.timer = window.setTimeout(() => {
       press.current.long = true
       showChat()
@@ -115,6 +136,8 @@ export function CompanionDock() {
     if (press.current.long) return // the release of a long press
     // The first use asks for the location, for the banner weather.
     locate()
+    if (wake.speaking) return wake.interrupt()
+    if (wake.capturing) return wake.finish()
     if (recording) {
       showChat()
       return stop()
@@ -123,27 +146,28 @@ export function CompanionDock() {
     void start()
   }
 
+  const hearing = recording || wake.capturing || wake.speaking
   const mic = (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           type="button"
           size="icon"
-          variant={recording ? 'destructive' : 'default'}
+          variant={hearing ? 'destructive' : 'default'}
           className={cn(
             'shrink-0 touch-none rounded-full select-none',
             open ? 'size-9' : 'size-14 shadow-lg',
-            recording && 'ring-4 ring-destructive/30 motion-safe:animate-pulse',
+            hearing && 'ring-4 ring-destructive/30 motion-safe:animate-pulse',
           )}
-          aria-label={recording ? t.stop : open ? t.talk : t.open}
-          disabled={busy}
+          aria-label={hearing ? t.stop : open ? t.talk : t.open}
+          disabled={busy && !wake.speaking}
           onPointerDown={pressStart}
           onContextMenu={(event) => event.preventDefault()}
           onClick={tap}
         >
-          {busy ? (
+          {busy && !wake.speaking ? (
             <Loader2 className="animate-spin" />
-          ) : recording ? (
+          ) : hearing ? (
             <Square />
           ) : open ? (
             <Mic />
@@ -153,7 +177,7 @@ export function CompanionDock() {
         </Button>
       </TooltipTrigger>
       <TooltipContent side="left">
-        {recording ? t.stop : open ? t.holdHint : t.openHint}
+        {hearing ? t.stop : open ? t.holdHint : t.openHint}
       </TooltipContent>
     </Tooltip>
   )
@@ -188,14 +212,48 @@ export function CompanionDock() {
 
           {tab === 'chat' ? (
             <>
+              {phrase && (
+                <div className="mb-2 flex items-center gap-2 text-xs">
+                  <Switch
+                    id="wake-word"
+                    size="sm"
+                    checked={wakeSettings.enabled}
+                    onCheckedChange={(on) => void wakeSettings.setEnabled(on)}
+                  />
+                  <Label htmlFor="wake-word" className="text-xs">
+                    {t.wakeToggle(phrase)}
+                  </Label>
+                  {wakeSettings.enabled && (
+                    <span role="status" className="text-muted-foreground">
+                      {wake.failed
+                        ? t.wakeFailed
+                        : wake.speaking
+                          ? t.speaking
+                          : wake.blocked
+                            ? t.wakeBlocked
+                            : wake.listening
+                              ? t.wakeOn
+                              : t.wakeStarting}
+                    </span>
+                  )}
+                </div>
+              )}
               {mock && <p className="mb-2 rounded-lg bg-muted p-2 text-xs">{t.mock}</p>}
+
+              {wake.spoken && (
+                <p className="mb-2 rounded-lg bg-muted p-2 text-xs" aria-live="polite">
+                  {wake.spoken}
+                </p>
+              )}
 
               <CompanionChat
                 thread={thread}
                 pending={pending}
                 busy={busy}
                 transcribing={transcribing && !pending}
-                listening={recording ? (held ? t.holding : t.listening) : null}
+                listening={
+                  recording ? (held ? t.holding : t.listening) : wake.capturing ? t.listening : null
+                }
                 error={error}
                 onPick={(suggestion) => {
                   cancel() // picked instead of talking
@@ -243,9 +301,15 @@ export function CompanionDock() {
       )}
       {!open && (
         <div className="flex items-center gap-2">
-          {(recording || busy) && (
+          {(recording || busy || wake.listening) && (
             <p role="status" className="rounded-full border bg-card px-3 py-1 text-xs shadow-lg">
-              {busy ? t.thinking : t.holding}
+              {busy
+                ? t.thinking
+                : recording
+                  ? t.holding
+                  : wake.blocked
+                    ? t.wakeBlocked
+                    : t.wakeListening(phrase)}
             </p>
           )}
           {mic}

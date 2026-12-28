@@ -1,8 +1,11 @@
 """The only module that talks to Sarvam. Never logs keys, audio or text."""
 
+import base64
+import io
 import json
 import logging
 import re
+import wave
 from dataclasses import dataclass
 from functools import lru_cache
 from time import perf_counter
@@ -20,6 +23,8 @@ log = logging.getLogger("zeno.sarvam")
 CHAT_MODEL = "sarvam-105b"
 STT_MODEL = "saaras:v4"
 TRIAGE_MODEL = "sarvam-prism"
+TTS_MODEL = "bulbul:v4-flash"
+TRANSLATE_MODEL = "sarvam-translate:v1"
 # Function names can't contain a dot, so `water.add` is sent as `water__add`.
 NAME_DOT = "__"
 # Functions for replying without acting. They never reach the executor.
@@ -127,6 +132,63 @@ async def transcribe(audio: bytes, mime: str, *, seconds: int = 0) -> Transcript
         raise SarvamError("speech to text failed", error) from error
     usage.record("stt", STT_MODEL, "transcribe", seconds, "seconds", since=since)
     return Transcript(result.transcript, result.language_code)
+
+
+def _silence() -> bytes:
+    out = io.BytesIO()
+    with wave.open(out, "wb") as clip:
+        clip.setparams((1, 2, 8000, 0, "NONE", "none"))
+        clip.writeframes(bytes(2 * 2400))
+    return out.getvalue()
+
+
+async def speak(text: str, language: str) -> tuple[bytes, str]:
+    """`text` as speech: the audio and its media type."""
+    if is_mock():
+        usage.record("tts", TTS_MODEL, "speak", len(text), "chars", status="mock")
+        return _silence(), "audio/wav"
+    since = perf_counter()
+    try:
+        result = await _client().text_to_speech.convert(
+            text=text,
+            language_code=language,
+            model=TTS_MODEL,
+            output_audio_codec="mp3",
+            request_options=_OPTIONS,
+        )
+        audio = base64.b64decode(result.audios[0])
+    except SarvamError:
+        raise
+    except Exception as error:
+        log.warning("tts failed: %s", type(error).__name__)
+        usage.record("tts", TTS_MODEL, "speak", 0, "chars", since=since, status="error")
+        raise SarvamError("text to speech failed", error) from error
+    usage.record("tts", TTS_MODEL, "speak", len(text), "chars", since=since)
+    return audio, "audio/mpeg"
+
+
+async def translate(text: str, language: str) -> str:
+    """English `text` in `language`."""
+    if is_mock():
+        usage.record("translate", TRANSLATE_MODEL, "reply", len(text), "chars", status="mock")
+        return text
+    since = perf_counter()
+    try:
+        result = await _client().text.translate(
+            input=text,
+            source_language_code="en-IN",
+            target_language_code=language,
+            model=TRANSLATE_MODEL,
+            request_options=_OPTIONS,
+        )
+    except SarvamError:
+        raise
+    except Exception as error:
+        log.warning("translate failed: %s", type(error).__name__)
+        usage.record("translate", TRANSLATE_MODEL, "reply", 0, "chars", since=since, status="error")
+        raise SarvamError("translation failed", error) from error
+    usage.record("translate", TRANSLATE_MODEL, "reply", len(text), "chars", since=since)
+    return str(result.translated_text)
 
 
 async def triage(text: str) -> dict[str, float]:

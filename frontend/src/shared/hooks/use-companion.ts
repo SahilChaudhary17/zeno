@@ -121,15 +121,19 @@ export function useCompanion() {
       })
       setPending(null)
       if (result) show(result.response, result.current)
+      return result?.response ?? null
     },
     [request, show],
   )
 
   const sendText = useCallback((text: string) => turn(text, sessionId()), [turn, sessionId])
 
-  /** In two steps, so the words are on screen while Zeno works on them. */
+  /**
+   * In two steps, so the words are on screen while Zeno works on them. `take` may claim what was
+   * heard, which is then not acted on.
+   */
   const sendAudio = useCallback(
-    async (clips: Blob[]) => {
+    async (clips: Blob[], take?: (heard: string) => boolean) => {
       const form = new FormData()
       form.append('request_id', crypto.randomUUID())
       clips.forEach((clip, i) => form.append('audio', clip, `speech-${i}`))
@@ -142,10 +146,19 @@ export function useCompanion() {
           method: 'POST',
           body: form,
         })
-        if (heard.reply) return show(heard.reply, session.current.id === id)
-        if (heard.transcript) await turn(heard.transcript, id)
+        const language = heard.language ?? null
+        if (heard.reply) {
+          show(heard.reply, session.current.id === id)
+          return { response: null, language, taken: false }
+        }
+        if (heard.transcript && take?.(heard.transcript)) {
+          return { response: null, language, taken: true }
+        }
+        const response = heard.transcript ? await turn(heard.transcript, id) : null
+        return { response, language, taken: false }
       } catch (caught) {
         setError(errorMessage(caught))
+        return null
       } finally {
         setTranscribing(false)
         setBusy(false)
