@@ -27,9 +27,10 @@ CAPTURE = frozenset({"task.create", "note.add", "reminder.create"})  # catch-all
 MAX_TEXT = 12_000  # about ten minutes of speech
 # A direct command from the user, so no model is asked.
 UNDO = re.compile(
-    r"^(hey zeno[ ,]+)?(please[ ,]+)?"
-    r"(undo|revert|scratch)( that| it| this| the last( one| thing| change)?)?"
-    r"( please)?[ .!]*$",
+    r"^(hey zeno[ ,]+)?((can|could|would) you[ ,]+)?(please[ ,]+)?"
+    r"(undo|revert|scratch)"
+    r"( that| it| this| (the|my) (last|previous)( one| thing| change| task| action| entry)?)?"
+    r"( please)?[ .!?]*$",
     re.IGNORECASE,
 )
 

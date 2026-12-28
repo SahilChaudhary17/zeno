@@ -35,3 +35,10 @@ it('cuts long speech into clips Sarvam accepts and caps the whole', () => {
   expect(clips.length).toBe(5)
   for (const clip of clips) expect(clip.size).toBeLessThanOrEqual(44 + 250 * BLOCK_SAMPLES * 2)
 })
+
+it('ends when only quieter background sound is left', () => {
+  const murmur = () => new Float32Array(BLOCK_SAMPLES).fill(0.04)
+  const u = createUtterance([speech()], 2500)
+  expect(feed(u, speech, 20)).toBeNull()
+  expect(feed(u, murmur, 100)).toBe(25)
+})

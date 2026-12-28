@@ -3,6 +3,9 @@
 export const SAMPLE_RATE = 16_000
 export const BLOCK_SAMPLES = SAMPLE_RATE / 10
 export const SPEECH_LEVEL = 0.02
+// Once someone has spoken up, much quieter sound is the room, not them.
+const VOICE_SHARE = 0.2
+const MAX_GATE = 0.07 // so one bang can't make ordinary speech count as quiet
 const BREATH = 7 // a pause that is safe to cut at
 const MIN_SEGMENT = 120
 const MAX_SEGMENT = 250 // Sarvam's REST transcription takes up to 30 s
@@ -27,10 +30,13 @@ export function createUtterance(
   let after = 0
   let quiet = 0
   let spoke = false
+  let loudest = Math.max(0, ...before.map(loudness))
 
   return {
     add(block: Float32Array): boolean {
-      const loud = loudness(block) > SPEECH_LEVEL
+      const level = loudness(block)
+      loudest = Math.max(loudest, level)
+      const loud = level > Math.max(SPEECH_LEVEL, Math.min(MAX_GATE, loudest * VOICE_SHARE))
       current.blocks.push(block)
       total++
       after++

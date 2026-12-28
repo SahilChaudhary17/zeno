@@ -24,6 +24,7 @@ CHAT_MODEL = "sarvam-105b"
 STT_MODEL = "saaras:v4"
 TRIAGE_MODEL = "sarvam-prism"
 TTS_MODEL = "bulbul:v4-flash"
+TTS_PACE = 1.5  # 0.5 to 2.0; the default, 1.0, sounded slow
 TRANSLATE_MODEL = "sarvam-translate:v1"
 # Function names can't contain a dot, so `water.add` is sent as `water__add`.
 NAME_DOT = "__"
@@ -153,6 +154,7 @@ async def speak(text: str, language: str) -> tuple[bytes, str]:
             text=text,
             language_code=language,
             model=TTS_MODEL,
+            pace=TTS_PACE,
             output_audio_codec="mp3",
             request_options=_OPTIONS,
         )

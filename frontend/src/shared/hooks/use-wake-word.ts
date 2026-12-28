@@ -5,6 +5,7 @@ import type { WakeKeyword } from '@/shared/types/api'
 const PRE_BLOCKS = 30 // 3 s held in memory, never stored or sent unless the phrase is heard
 const FOLLOW_PRE_BLOCKS = 5 // so the first syllable of a follow-up is not clipped
 const FOLLOW_WAIT_MS = 10_000
+const HIDDEN_MS = 30_000 // a hidden page gives up the mic this long after it has nothing to do
 const THRESHOLD = 0.25
 const BOOST = 1.5
 
@@ -32,6 +33,8 @@ interface Controls {
   listen: () => void
   play: (audio: ArrayBuffer) => Promise<void>
   stopPlaying: () => void
+  /** A conversation is under way. */
+  busy: () => boolean
 }
 
 const IDLE: Controls = {
@@ -39,11 +42,12 @@ const IDLE: Controls = {
   listen: () => {},
   play: async () => {},
   stopPlaying: () => {},
+  busy: () => false,
 }
 
 /**
  * Spots the wake phrase on this device (sherpa-onnx, in a worker), then records the command.
- * The mic is released whenever the tab is hidden.
+ * A hidden tab releases the mic once it has been idle for a while, never mid-conversation.
  */
 export function useWakeWord(options: Options) {
   const { enabled, keywords, pauseMs } = options
@@ -62,6 +66,8 @@ export function useWakeWord(options: Options) {
     if (!enabled || !keywords.length) return
     let release: (() => void) | null = null
     let run = 0 // bumped to abandon a start that is still loading
+    let on = false // started, or starting
+    let hiding: number | undefined
 
     async function start() {
       const mine = ++run
@@ -90,6 +96,7 @@ export function useWakeWord(options: Options) {
           audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true },
         })
       } catch {
+        on = false
         spotter.dispose()
         latest.current.onDenied()
         return
@@ -178,7 +185,8 @@ export function useWakeWord(options: Options) {
           source.start()
         })
       }
-      controls.current = { end: finish, listen, play, stopPlaying }
+      const busy = () => !!utterance || !!voice || latest.current.paused
+      controls.current = { end: finish, listen, play, stopPlaying, busy }
 
       node.port.onmessage = ({ data: block }: MessageEvent<Float32Array>) => {
         for (const v of block) peak = Math.max(peak, Math.abs(v))
@@ -242,6 +250,7 @@ export function useWakeWord(options: Options) {
 
     function stop() {
       run++
+      on = false
       release?.()
       release = null
       setListening(false)
@@ -249,9 +258,17 @@ export function useWakeWord(options: Options) {
     }
 
     function follow() {
-      stop()
-      if (document.hidden) return
+      window.clearTimeout(hiding)
+      if (document.hidden) {
+        debug('page hidden')
+        // Windows can report a page hidden for a few seconds while it is still being used.
+        hiding = window.setTimeout(() => (controls.current.busy() ? follow() : stop()), HIDDEN_MS)
+        return
+      }
+      if (on) return
+      on = true
       start().catch((error: unknown) => {
+        on = false
         console.warn('wake word unavailable', error)
         setFailed(true)
       })
@@ -261,6 +278,7 @@ export function useWakeWord(options: Options) {
     document.addEventListener('visibilitychange', follow)
     return () => {
       document.removeEventListener('visibilitychange', follow)
+      window.clearTimeout(hiding)
       stop()
     }
   }, [enabled, keywords, pauseMs])

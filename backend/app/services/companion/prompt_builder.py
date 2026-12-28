@@ -7,7 +7,7 @@ from typing import Any
 from app.services.sarvam.client import NAME_DOT
 from app.services.tools.registry import TOOLS
 
-PROMPT_VERSION = "companion-8"
+PROMPT_VERSION = "companion-9"
 _SYSTEM = (Path(__file__).parents[2] / "prompts" / "companion_system.md").read_text("utf-8")
 
 

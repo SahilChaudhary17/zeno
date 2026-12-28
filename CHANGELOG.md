@@ -20,6 +20,14 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 - Hosting on Vercel with a Neon Postgres database
 - Tool reference for all 86 actions
 
+### Changed
+- Zeno speaks its replies faster (F9, api)
+
+### Fixed
+- A conversation is no longer cut off, or a command lost, when the browser briefly reports the page as hidden (F9, web)
+- Background sound no longer keeps a voice command open (F9, web)
+- Zeno understands more ways of saying stop and undo, and can close after doing what you asked (F9, web+api)
+
 ### Security
 - Scrypt password hashing, HTTP-only session cookies, CSRF check and login lockout
 - Security headers, and request logs without message contents

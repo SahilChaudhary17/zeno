@@ -260,7 +260,7 @@ async def test_undo_that_reverts_the_last_change_of_the_session(client: AsyncCli
     res = await turn(client, session, "Undo that.")
     assert res["reply_text"].startswith("Undid"), res
     assert (await day(client))["water"]["value"] == 2
-    await turn(client, session, "undo")
+    await turn(client, session, "Can you undo the last task?")
     assert (await day(client))["water"]["value"] == 0
     assert "nothing to undo" in (await turn(client, session, "undo"))["reply_text"]
 

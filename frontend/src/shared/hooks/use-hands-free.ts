@@ -3,7 +3,7 @@ import { useApi } from '@/shared/hooks/use-api'
 import type { useCompanion } from '@/shared/hooks/use-companion'
 import { useWakeSettings } from '@/shared/hooks/use-wake-settings'
 import { useWakeWord } from '@/shared/hooks/use-wake-word'
-import { isExit } from '@/shared/lib/exit-phrases'
+import { endsAfter, isExit } from '@/shared/lib/exit-phrases'
 import type { Speech } from '@/shared/types/api'
 
 /** After the follow-up window, the wake phrase picks the same conversation up for this long. */
@@ -106,8 +106,12 @@ export function useHandsFree({ companion, recording, onOpen, onClose }: Options)
         if (mine === turn.current) close()
         return
       }
-      if (result.response) await say({ request_id: result.response.request_id })
-      if (mine === turn.current) listen()
+      const done = result.response
+      if (done) await say({ request_id: done.request_id })
+      if (mine !== turn.current) return
+      // A question of ours still needs its answer.
+      if (done?.outcome === 'executed' && endsAfter(done.transcript ?? '')) return close()
+      listen()
     }
   }, [sendAudio, say, listen, close])
 
