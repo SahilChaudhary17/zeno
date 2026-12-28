@@ -7,11 +7,11 @@ from app.custom_types.tools import ExecutedItem, RejectedItem
 
 
 def compose_reply(executed: list[ExecutedItem], rejected: list[RejectedItem]) -> str:
-    parts: list[str] = []
-    if executed:
-        parts.append("Done: " + "; ".join(item.summary for item in executed) + ".")
+    parts = [f"{item.summary}." for item in executed]
     if rejected:
-        parts.append("Couldn't: " + "; ".join(item.reason for item in rejected) + ".")
-    if not parts:
-        return "Nothing was changed."
-    return " ".join(parts)
+        reasons = [
+            "I need a bit more detail for that" if item.code == "invalid_args" else item.reason
+            for item in rejected
+        ]
+        parts.append("Not done: " + "; ".join(dict.fromkeys(reasons)) + ".")
+    return " ".join(parts) or "Nothing was changed."

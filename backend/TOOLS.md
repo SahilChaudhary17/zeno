@@ -37,6 +37,8 @@ so the model never sees database ids.
 | `event.create` | `title` ≤80, `date`, `kind` (`trip`/`birthday`/`other`), optional `start`, `end`, `category` | `end` needs `start` and must be after it (`bad_range`); `other` with a start and no end lasts 30 minutes | 1 | delete | "Added {title} on {when}" |
 | `event.delete` | `event_ref` | none | **2** | restore snapshot | "Removed {title}" |
 | `reminder.create` | `text` ≤120, `at` (`date` + `time`) | must be in the future, ≤ now + 30 days | 1 | delete | "I'll remind you: {text} at {at}" |
+| `reminder.update` | `reminder_ref`, `text` ≤120?, `date`?, `time`? | new time must be in the future, ≤ now + 30 days | 1 | restore fields | "Moved your reminder: {text} at {at}" |
+| `reminder.delete` | `reminder_ref` | owned reminder | 1 | restore | "Cancelled the reminder: {text}" |
 | `note.add` | `text` ≤500 | none | 1 | delete | "Saved a note" |
 | `mood.set` | `value` (`rough`/`low`/`okay`/`good`), `date` | none | 1 | restore previous | "Mood noted" |
 | `gratitude.add` | `text` ≤200, `date` | ≤ 3 per date (`gratitude_full`) | 1 | delete | "Added to grateful-for" |

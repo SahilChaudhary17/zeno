@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     cron_secret: str | None = None
     # Spotted on the user's device. Words need an entry in services/companion/voice.py.
     wake_phrase: str = "Hey Zeno"
-    wake_phrase_variants: str = "hey xeno,hey zino,hey zenno,hi zeno,hello zeno"
+    wake_phrase_variants: str = "hey xeno,hey zino,hey zenno,hi zeno,hello zeno,okay zeno,yo zeno"
     wake_pause_ms: int = 2500  # quiet that ends a command
 
 

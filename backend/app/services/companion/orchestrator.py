@@ -27,19 +27,17 @@ CAPTURE = frozenset({"task.create", "note.add", "reminder.create"})  # catch-all
 MAX_TEXT = 12_000  # about ten minutes of speech
 # A direct command from the user, so no model is asked.
 UNDO = re.compile(
-    r"^(hey zeno[ ,]+)?((can|could|would) you[ ,]+)?(please[ ,]+)?"
+    r"^((hey|hi|hello|ok|okay|yo) zeno[ ,]+)?((can|could|would) you[ ,]+)?(please[ ,]+)?"
     r"(undo|revert|scratch)"
     r"( that| it| this| (the|my) (last|previous)( one| thing| change| task| action| entry)?)?"
     r"( please)?[ .!?]*$",
     re.IGNORECASE,
 )
 
-UNSUPPORTED = (
-    "I can help with your plan, habits, health, reading, money and notes. I can't do that yet."
-)
-CHITCHAT = "Hi! Tell me what to plan, log or note."
-UNSURE = "Do you want to plan, log or note something?"
-NOT_UNDERSTOOD = "Sorry, I didn't catch that. Could you say it another way?"
+UNSUPPORTED = "That's outside what I can do. I handle your plan, habits, health, reading and money."
+CHITCHAT = "Hi. What's next?"
+UNSURE = "I didn't quite get that. What should I do?"
+NOT_UNDERSTOOD = "Sorry, I missed that. Can you say it another way?"
 UNAVAILABLE = "I couldn't reach the AI service. Nothing was changed."
 BUSY = (
     "Zeno is very busy right now, so nothing was changed. Try again later. "
@@ -106,18 +104,15 @@ async def _logged(db: AsyncSession, user_id: int, session_id: int) -> frozenset[
     return frozenset(executor.entry_key(tool, args) for tool, args in rows)
 
 
-async def _recent_topics(db: AsyncSession, past: list[CompanionTurn]) -> set[str]:
-    """What the latest change was about, so "make it 60" still has the right tools."""
+async def _session_topics(db: AsyncSession, past: list[CompanionTurn]) -> set[str]:
+    """Everything changed in this session, so "mark that one done" still has the right tools."""
     rows = await db.execute(
-        select(ToolExecution.turn_id, ToolExecution.tool)
-        .where(
+        select(ToolExecution.turn_id, ToolExecution.tool).where(
             ToolExecution.turn_id.in_([t.id for t in past]),
             ToolExecution.status.in_(("executed", "undone")),
         )
-        .order_by(ToolExecution.turn_id.desc())
     )
-    changed = list(rows)
-    return {TOOLS[tool].topic for turn, tool in changed if turn == changed[0][0] and tool in TOOLS}
+    return {TOOLS[tool].topic for _, tool in rows if tool in TOOLS}
 
 
 def _allowed(
@@ -203,7 +198,7 @@ async def run_text(
 
     labels = {k for k in sarvam.INTENT_QUESTIONS if scores[k] >= ALSO_ALLOW} | {label}
     labels |= {t.intent for t in past[-2:] if t.intent}
-    allowed = _allowed(scores, label, labels, await _recent_topics(db, past))
+    allowed = _allowed(scores, label, labels, await _session_topics(db, past))
     # A passing remark in a longer message ("and the tap leaks") is too faint to pick its topic.
     if allowed and not sarvam.is_one_request(text):
         allowed |= CAPTURE
@@ -218,7 +213,9 @@ async def run_text(
             prompt_builder.user_prompt(snapshot, text, earlier),
             prompt_builder.tool_definitions(allowed),
             # An answer to our question may finish a request that held several.
-            passes=sarvam.MAX_PASSES if asked else sarvam.passes_for(text),
+            passes=max(
+                sarvam.passes_for(t or "") for t in (text, past[-1].transcript if asked else "")
+            ),
         )
     except sarvam.SarvamError as error:
         return unavailable(error)

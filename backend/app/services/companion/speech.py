@@ -26,7 +26,7 @@ def _said(match: re.Match[str]) -> str:
 
 def spoken(response: CompanionResponse) -> tuple[str, bool]:
     """The reply as it is said, and whether it ends by asking for more."""
-    text = response.reply_text.removeprefix("Done: ").replace("(es)", "es").replace("(s)", "s")
+    text = response.reply_text.replace("(es)", "es").replace("(s)", "s")
     text = _DATE.sub(_said, text)[:MAX_CHARS]
     asks_more = response.outcome != "clarify" and not text.rstrip().endswith("?")
     return (f"{text} {ASK_MORE}" if asks_more else text), asks_more

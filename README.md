@@ -48,7 +48,7 @@ flowchart LR
     G --> H
 ```
 
-- **No free-form writes.** The model picks from [86 typed tools](backend/TOOLS.md) and nothing else.
+- **No free-form writes.** The model picks from [88 typed tools](backend/TOOLS.md) and nothing else.
 - **Nothing is guessed.** Schemas and business rules check every call.
 - **No invented "done!".** Confirmations come from execution results.
 - **One write path** for buttons and voice, with undo.

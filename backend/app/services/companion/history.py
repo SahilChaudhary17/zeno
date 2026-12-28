@@ -11,11 +11,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.orm.models import CompanionTurn, ToolExecution
+from app.services.companion import sessions
 from app.services.tools import undo
 from app.services.tools.refs import PREFIXES, RefMap
 
-MAX_TURNS = 6
-MAX_CHARS = 1500
+# The whole session; only a very long one loses its oldest turns.
+MAX_TURNS = sessions.MAX_TURNS
+MAX_CHARS = 8000
 
 
 async def turns(db: AsyncSession, session_id: int) -> list[CompanionTurn]:
@@ -58,27 +60,33 @@ async def build(db: AsyncSession, past: list[CompanionTurn], refs: RefMap) -> li
         )
     )
     history: list[dict[str, Any]] = []
+    changed: dict[str, Any] | None = None  # the newest entry that changed something
     for turn in past:
         entry: dict[str, Any] = {"user": (turn.transcript or "")[:300]}
         done = []
         for row in executions:
             if row.turn_id != turn.id:
                 continue
-            item: dict[str, Any] = {"what": row.summary or row.tool}
+            item: dict[str, Any] = {"tool": row.tool, "what": row.summary or row.tool}
             if row.status == "undone":
                 item["status"] = "undone"
-            elif handles := _touched(row, turn.ref_map_json or {}, refs):
-                item["ref"] = handles[0] if len(handles) == 1 else handles
+            else:
+                if handles := _touched(row, turn.ref_map_json or {}, refs):
+                    item["ref"] = handles[0] if len(handles) == 1 else handles
+                changed = entry
             done.append(item)
         if done:
             entry["done"] = done
-        elif turn.outcome == "clarify":
-            entry["you_asked"] = turn.response_json.get("reply_text", "")
+        said = str(turn.response_json.get("reply_text", ""))[:200]
+        if turn.outcome == "clarify":
+            entry["you_asked"] = said
+        elif not done:
+            entry["you_said"] = said
         if open_question := turn.response_json.get("follow_up"):
             entry["you_asked"] = open_question
-        elif turn.outcome == "answer":
-            entry["you_answered"] = str(turn.response_json.get("reply_text", ""))[:200]
         history.append(entry)
+    if changed is not None:
+        changed["latest_change"] = True
     while len(history) > 1 and len(json.dumps(history, ensure_ascii=False)) > MAX_CHARS:
         history.pop(0)
     return history

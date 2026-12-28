@@ -67,7 +67,7 @@ async def test_ui_write_executes_and_is_visible(client: AsyncClient) -> None:
     await onboard(client)
     res = await run(client, "water.add", glasses=2)
     assert res["outcome"] == "executed"
-    assert res["reply_text"] == "Done: Logged 2 glass(es) of water."
+    assert res["reply_text"] == "Logged 2 glass(es) of water."
     assert (await day(client))["water"]["value"] == 2
 
 
@@ -234,7 +234,7 @@ async def test_reading_money_bills_events_notes(client: AsyncClient) -> None:
     spend = {"label": "Coffee", "category": "food", "date": str(TODAY)}
     res = await run(client, "expense.add", amount_minor=450, **spend)
     currency = (await day(client))["money"]["currency"]
-    assert res["reply_text"] == f"Done: Logged 4.50 {currency} · Coffee."
+    assert res["reply_text"] == f"Logged 4.50 {currency} · Coffee."
     assert (await day(client))["money"]["spent_minor"] == 450
     rejected(
         await run(client, "expense.add", amount_minor=100, currency="XXX", **spend),

@@ -26,3 +26,15 @@ it('closes after a request that also says goodbye', () => {
   for (const said of ['Stop the focus timer', 'Add milk and bread', 'Stop.'])
     expect(endsAfter(said)).toBe(false)
 })
+
+it('knows the other common ways of saying goodbye', () => {
+  for (const said of [
+    "That's it. Thank you. You may stop.",
+    "That'll be all.",
+    "I'm done.",
+    'Okay Zeno, good night',
+  ])
+    expect(isExit(said, false)).toBe(true)
+  expect(isExit('Thank you.', true)).toBe(true)
+  expect(isExit('Thank you.', false)).toBe(false)
+})

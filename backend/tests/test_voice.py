@@ -60,6 +60,6 @@ async def test_a_translation_that_changes_a_number_is_dropped(monkeypatch) -> No
 
 def test_dates_are_said_as_words() -> None:
     reply = CompanionResponse(
-        request_id="r", outcome="executed", reply_text="Done: call Mum at 2026-12-29 09:00."
+        request_id="r", outcome="executed", reply_text="call Mum at 2026-12-29 09:00."
     )
     assert speech.spoken(reply) == ("call Mum at 29 December 09:00. Anything else?", True)

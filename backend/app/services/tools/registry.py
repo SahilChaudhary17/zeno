@@ -299,6 +299,22 @@ _add(
     intents=("plan",),
 )
 _add(
+    "reminder.update",
+    "Change an existing reminder's time, day or wording.",
+    events.ReminderUpdateArgs,
+    events.reminder_update,
+    "Moved your reminder: {text} at {at}",
+    intents=("plan",),
+)
+_add(
+    "reminder.delete",
+    "Cancel a reminder.",
+    events.ReminderRefArgs,
+    events.reminder_delete,
+    "Cancelled the reminder: {text}",
+    intents=("plan",),
+)
+_add(
     "note.add", "Save a note.", notes.NoteAddArgs, notes.note_add, "Saved a note", intents=("note",)
 )
 _add(

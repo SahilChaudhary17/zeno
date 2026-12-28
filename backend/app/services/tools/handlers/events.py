@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from pydantic import model_validator
 
 from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
+from app.custom_types.tools import text as short_text  # for a field that is itself `text`
 from app.orm.models import Event, Reminder
 from app.services.tools.context import ToolContext
 from app.services.tools.handlers._common import LocalTime, create, soft_delete, update
@@ -73,6 +74,22 @@ class ReminderCreateArgs(ToolArgs):
     time: LocalTime
 
 
+class ReminderRefArgs(ToolArgs):
+    reminder_ref: Ref
+
+
+class ReminderUpdateArgs(ReminderRefArgs):
+    text: short_text(120) | None = None  # type: ignore[valid-type]
+    date: Date | None = None
+    time: LocalTime | None = None
+
+    @model_validator(mode="after")
+    def _something(self) -> "ReminderUpdateArgs":
+        if not any((self.text, self.date, self.time)):
+            raise ValueError("give at least one field to change")
+        return self
+
+
 async def event_create(ctx: ToolContext, args: EventCreateArgs) -> HandlerResult:
     end = args.end
     if args.kind == "other" and args.start and not end:
@@ -112,13 +129,35 @@ async def event_delete(ctx: ToolContext, args: EventDeleteArgs) -> HandlerResult
     return await soft_delete(ctx, row, "events", {"title": row.title})
 
 
-async def reminder_create(ctx: ToolContext, args: ReminderCreateArgs) -> HandlerResult:
-    local = datetime.combine(args.date, args.time, tzinfo=ZoneInfo(ctx.user.timezone))
+def _reminder_time(ctx: ToolContext, on: Date, at_time: Time) -> datetime:
+    """The local day and time as naive UTC, if a reminder may be set then."""
+    local = datetime.combine(on, at_time, tzinfo=ZoneInfo(ctx.user.timezone))
     at = local.astimezone(UTC).replace(tzinfo=None)
     if at <= ctx.now:
         raise Rejection("rule_violation:in_the_past", "A reminder has to be in the future")
     if at > ctx.now + timedelta(days=30):
         raise Rejection("rule_violation:too_far", "Reminders can be at most 30 days ahead")
+    return at
+
+
+async def reminder_update(ctx: ToolContext, args: ReminderUpdateArgs) -> HandlerResult:
+    row = await ctx.owned(Reminder, args.reminder_ref)
+    was = row.at.replace(tzinfo=UTC).astimezone(ZoneInfo(ctx.user.timezone))
+    on, at_time = args.date or was.date(), args.time or was.time()
+    changes: dict[str, object] = {"text": args.text or row.text}
+    if args.date or args.time:
+        changes |= {"at": _reminder_time(ctx, on, at_time), "fired_at": None}
+    summary = {"text": changes["text"], "at": f"{on.isoformat()} {at_time.strftime('%H:%M')}"}
+    return await update(ctx, row, "reminders", summary, **changes)
+
+
+async def reminder_delete(ctx: ToolContext, args: ReminderRefArgs) -> HandlerResult:
+    row = await ctx.owned(Reminder, args.reminder_ref)
+    return await soft_delete(ctx, row, "reminders", {"text": row.text})
+
+
+async def reminder_create(ctx: ToolContext, args: ReminderCreateArgs) -> HandlerResult:
+    at = _reminder_time(ctx, args.date, args.time)
     row = Reminder(user_id=ctx.uid, text=args.text, at=at)
     summary = {"text": args.text, "at": f"{args.date.isoformat()} {args.time.strftime('%H:%M')}"}
     return await create(ctx, row, "reminders", summary)

@@ -265,6 +265,15 @@ async def test_undo_that_reverts_the_last_change_of_the_session(client: AsyncCli
     assert "nothing to undo" in (await turn(client, session, "undo"))["reply_text"]
 
 
+async def test_a_reminder_is_moved_not_duplicated(client: AsyncClient) -> None:
+    await onboard(client)
+    tomorrow = str(date.today() + timedelta(days=2))
+    made = await run(client, "reminder.create", text="Call", date=tomorrow, time="17:00")
+    assert made["executed"], made
+    moved = await run(client, "reminder.update", reminder_ref=1, time="17:15")
+    assert f"{tomorrow} 17:15" in moved["reply_text"], moved
+
+
 async def test_closed_idle_and_other_sessions_start_fresh(
     client: AsyncClient, db: Sessions
 ) -> None:
@@ -406,7 +415,7 @@ async def test_an_expense_is_edited_in_place_and_undone(
     change = ("expense.update", {"expense_ref": "x1", "amount_minor": 6000})
     model_says(monkeypatch, calls(change), calls(change))
     res = await turn(client, session, "make it 60")
-    assert res["reply_text"].lower() == "done: changed lunch to 60.00 inr.", res
+    assert res["reply_text"].lower() == "changed lunch to 60.00 inr.", res
     assert [r.amount_minor for r in await rows(db, Expense)] == [6000]
     again = await turn(client, session, "make it 60")
     assert again["rejected"][0]["code"] == "rule_violation:no_change", again

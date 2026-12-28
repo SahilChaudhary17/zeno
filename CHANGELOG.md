@@ -18,10 +18,13 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 - Settings, password change, data download and account deletion, with erasure after 90 days
 - Privacy Policy and Terms pages
 - Hosting on Vercel with a Neon Postgres database
-- Tool reference for all 86 actions
+- Tool reference for all 88 actions
 
 ### Changed
 - Zeno speaks its replies faster (F9, api)
+- Zeno remembers the whole conversation, asks when something is unclear and replies more plainly (F2, api)
+- More ways to wake Zeno and to say goodbye (F9, web+api)
+- Reminders can be moved or cancelled by voice (F2, api)
 
 ### Fixed
 - A conversation is no longer cut off, or a command lost, when the browser briefly reports the page as hidden (F9, web)
