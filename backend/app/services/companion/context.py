@@ -1,6 +1,6 @@
 """The snapshot the model sees: today and tomorrow, with handles instead of ids."""
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -22,6 +22,7 @@ from app.orm.models import (
     Milestone,
     Person,
     Plant,
+    Reminder,
     Subject,
     Task,
     User,
@@ -102,6 +103,16 @@ async def build(db: AsyncSession, user: User) -> tuple[dict[str, Any], RefMap]:
         "steps": day.steps.model_dump(),
         "money": day.money.model_dump(),
     }
+    zone = ZoneInfo(user.timezone)
+    upcoming = await owned(db, Reminder, user.id, Reminder.fired_at.is_(None), order=(Reminder.at,))
+    snapshot["reminders"] = [
+        {
+            "ref": refs.add(Reminder, r.id),
+            "text": r.text,
+            "at": r.at.replace(tzinfo=UTC).astimezone(zone).strftime("%Y-%m-%d %H:%M"),
+        }
+        for r in upcoming[:15]
+    ]
     snapshot |= await _planner(db, user, today, refs)
     return snapshot, refs
 

@@ -1,5 +1,7 @@
 """Counts each Sarvam call for quotas and cost. Never holds content."""
 
+import json
+import logging
 from contextvars import ContextVar
 from time import perf_counter
 from typing import Any
@@ -7,6 +9,9 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.orm.models import SarvamUsage
+
+# The request logger, so timings show in the host's logs. No content.
+log = logging.getLogger("zeno.request")
 
 _calls: ContextVar[list[dict[str, Any]] | None] = ContextVar("sarvam_calls", default=None)
 
@@ -26,6 +31,9 @@ def record(
     since: float | None = None,
     status: str = "ok",
 ) -> None:
+    latency = int((perf_counter() - since) * 1000) if since else 0
+    if since:
+        log.info(json.dumps({"sarvam": product, "ms": latency, "status": status}))
     if (calls := _calls.get()) is not None:
         calls.append(
             {
@@ -34,7 +42,7 @@ def record(
                 "operation": operation,
                 "units": units,
                 "unit_type": unit_type,
-                "latency_ms": int((perf_counter() - since) * 1000) if since else 0,
+                "latency_ms": latency,
                 "status": status,
             }
         )

@@ -601,7 +601,7 @@ export const strings = {
     micDenied: 'Microphone blocked. You can allow it later in your browser settings.',
     wake: 'Listen for "Hey Zeno"',
     wakeHint:
-      'Coming soon. While on, and only with the app open, short speech clips go to our server to detect the phrase.',
+      'Works only while the app is open. The phrase is detected on your device; nothing is sent until it is heard.',
     telemetry: 'Share usage analytics',
     telemetryHint: 'Counts and timings only, never what you say or write. Off by default.',
   },
@@ -635,6 +635,13 @@ export const strings = {
     undone: 'Undone.',
     mock: 'Demo mode: no AI key is set. Typing uses a simple rule parser, and the microphone sends a sample sentence instead of your words.',
     micDenied: 'Allow the microphone, or type instead.',
+    wakeToggle: (phrase: string) => `Listen for “${phrase}”`,
+    wakeListening: (phrase: string) => `Listening for “${phrase}”`,
+    wakeStarting: 'Starting…',
+    wakeBlocked: 'Click anywhere to start listening',
+    wakeOn: 'Listening on this device',
+    wakeFailed: 'Not available on this browser',
+    speaking: 'Speaking. Tap the mic to interrupt.',
   },
   nav: {
     home: 'Home',

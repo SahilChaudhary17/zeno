@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     intent_min_confidence: float = 0.6
     voice_seconds_per_day: int = 600
     companion_calls_per_minute: int = 20
+    speech_chars_per_day: int = 6000
+    global_speech_chars_per_day: int = 40_000
     companion_idle_minutes: int = 10
     cors_origins: str = ""
     # Across all users, so one busy day can't empty the Sarvam balance.
@@ -30,6 +32,10 @@ class Settings(BaseSettings):
     global_companion_calls_per_day: int = 1000
     signups_per_day: int = 100
     cron_secret: str | None = None
+    # Spotted on the user's device. Words need an entry in services/companion/voice.py.
+    wake_phrase: str = "Hey Zeno"
+    wake_phrase_variants: str = "hey xeno,hey zino,hey zenno,hi zeno,hello zeno,okay zeno,yo zeno"
+    wake_pause_ms: int = 2500  # quiet that ends a command
 
 
 @lru_cache

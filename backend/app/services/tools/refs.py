@@ -18,6 +18,7 @@ from app.orm.models import (
     Milestone,
     Person,
     Plant,
+    Reminder,
     Stop,
     Subject,
     Task,
@@ -44,6 +45,7 @@ PREFIXES: dict[type, str] = {
     Meal: "ml",
     Subject: "s",
     Stop: "st",
+    Reminder: "r",
 }
 
 

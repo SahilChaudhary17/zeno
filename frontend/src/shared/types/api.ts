@@ -159,6 +159,25 @@ export interface ActivityItem {
 
 /** `reply` is set instead of `transcript` when the turn stops at speech to text. */
 export interface Transcription {
+  language?: string | null
   transcript: string | null
   reply: CompanionResponse | null
+}
+
+export interface WakeKeyword {
+  label: string
+  sounds: string[]
+}
+
+export interface VoiceConfig {
+  wake_word_enabled: boolean
+  keywords: WakeKeyword[]
+  pause_ms: number
+}
+
+export interface Speech {
+  text: string
+  audio: string // base64
+  mime: string
+  asks_more: boolean
 }

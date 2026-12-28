@@ -34,7 +34,7 @@ export const privacy: LegalText = {
     {
       heading: 'What is sent to Sarvam AI',
       points: [
-        'Speech and language processing is done by Sarvam AI. Your recordings are sent to it to be turned into text, and your messages are sent to it to work out what you want.',
+        'Speech and language processing is done by Sarvam AI. If you turn on the wake phrase, it is detected on your device and nothing is sent until it is heard; the recording sent then includes the few seconds just before it. Zeno then answers aloud and keeps listening for a follow-up: during that conversation, whatever the microphone hears, including other people nearby, is sent without the phrase. The replies it reads out are sent to Sarvam to be translated and turned into speech. Your recordings are sent to it to be turned into text, and your messages are sent to it to work out what you want.',
         'With a message, Zeno also sends your name or nickname and a summary of your planner, such as upcoming blocks and tasks, habits, bills, events, today’s spending, water and steps, the names of people, goals, lists, books and meals, and the recent messages of that conversation.',
         'Saved journal entries, notes and moods are not part of that summary. Anything you say or type yourself is sent, including a dictated journal entry.',
         'Sarvam’s published privacy policy (updated 29 July 2026) says API content is kept for 30 days by default, may be used to train its models unless the account holder opts out, and may be processed outside India, including in the United States and the European Union. It also says content handled for business customers is governed by separate agreements.',

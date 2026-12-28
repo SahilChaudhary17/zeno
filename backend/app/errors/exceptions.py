@@ -86,3 +86,9 @@ class WeatherUnavailableError(AppError):
     status_code = 502
     code = "weather_unavailable"
     message = "The weather service didn't answer."
+
+
+class NothingToSayError(AppError):
+    status_code = 404
+    code = "not_found"
+    message = "There's no reply to read out."
