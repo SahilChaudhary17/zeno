@@ -42,6 +42,7 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 
 ### Changed
 
+- The Home day dial starts at the bottom: 00 below, 06 left, 12 on top, 18 right (web)
 - A habit can no longer be ticked for a day to come, and two active habits can't share a name (web+api)
 - A mood can't be set for a day to come, and setting the mood a day already has changes nothing (web+api)
 - Saving a task edit that changes nothing is refused, and "top three is full" names the day when it isn't today (web+api)
