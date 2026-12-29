@@ -44,6 +44,16 @@ CLOSE_DAY = re.compile(
 )
 CLOSING = "Let's close your day."
 
+# A report about Zeno said outright: sent as worded, with no model asked.
+REPORT = re.compile(
+    r"^(?:(?:hey|hi|hello|ok|okay|yo) zeno[ ,.!]+)?(?:(?:can|could) you[ ,]+)?(?:please[ ,]+)?"
+    r"(?:report (?:a |this |an )?(?P<bug>bug|problem|issue)|"
+    r"(?:send|give) (?:some )?(?P<idea>feedback)|(?:i have )?(?:a )?(?P<wish>feature request))"
+    r"(?![a-z])[\s:;,.\-–—]*(?P<message>.*)$",
+    re.IGNORECASE | re.DOTALL,
+)
+WHAT_HAPPENED = "Sure. Say “report a bug”, then what happened, in one go."
+
 UNSUPPORTED = (
     "That's outside what I can do. I handle your plan, goals, trips, habits, health, reading and "
     "money."
@@ -195,6 +205,19 @@ async def run_text(
     if CLOSE_DAY.match(text.strip()):
         return await close_day()
 
+    if said := REPORT.match(text.strip()):
+        if not (message := said["message"].strip()):
+            return await reply("clarify", WHAT_HAPPENED)
+        kind = "bug" if said["bug"] else "idea"
+        return await executor.execute(
+            db,
+            user,
+            request_id=request_id,
+            calls=[("report.send", {"message": message[:500], "kind": kind})],
+            source="llm",
+            meta=meta,
+        )
+
     past = await history.turns(db, session.id)
     last = past[-1] if past else None
     asked = last is not None and (
@@ -232,7 +255,7 @@ async def run_text(
     if allowed and not sarvam.is_one_request(text):
         allowed |= CAPTURE
     if allowed:
-        allowed |= {"close_day.start"}
+        allowed |= {"close_day.start", "report.send"}
 
     snapshot, refs = await context.build(db, user)
     meta.ref_map = refs.as_json()

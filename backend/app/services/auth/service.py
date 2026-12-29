@@ -61,6 +61,7 @@ async def signup(db: AsyncSession, data: SignupRequest) -> AuthResult:
         locale=country.locale,
         currency=country.currency,
         terms_accepted_at=utcnow(),
+        telemetry_consent=data.analytics_consent,
     )
     db.add(user)
     try:

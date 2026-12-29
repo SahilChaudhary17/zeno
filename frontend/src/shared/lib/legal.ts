@@ -22,12 +22,23 @@ export const privacy: LegalText = {
     'Zeno is an early version of a smart companion for staying organised. This page says what it keeps, what leaves it and how to remove your data.',
   sections: [
     {
+      heading: 'Analytics and how you found Zeno',
+      points: [
+        'Without asking, Zeno counts visits and signups by where they came from: the campaign tags in the link and the referring site’s domain. These counts are dated to the day and not linked to an account. To count a visitor once a day, your IP address and browser name are combined into a one-way code that changes daily; neither is stored.',
+        'Only if you accept: the first and latest source are kept in your browser for 90 days and linked to your account under a code, not your name, along with which pages you open and which kinds of action you take. Never what you say or write, amounts or titles. It is kept for up to 13 months.',
+        'Whatever you answer, the people who run Zeno see totals of how companion requests ended (done, asked back, undone or failed) and whether AI calls worked, never what you said.',
+        'You can change your answer in Settings, which deletes what was kept under your code. A browser Global Privacy Control signal counts as a refusal.',
+      ],
+    },
+    {
       heading: 'What Zeno keeps',
       points: [
         'Your account: email, name and nickname, country, timezone, currency and settings. Your password is stored only as a salted scrypt hash.',
         'What you add to your planner, including tasks, events, habits, health entries, money, people, notes, mood and journal.',
         'What you type or say to the companion, as text, with the actions the AI suggested and the actions Zeno took.',
-        'Counts of AI calls and voice seconds, to apply limits and track cost.',
+        'Counts of AI calls and voice seconds, to apply limits and spot failures.',
+        'When the app hits an error: the error message with quoted text, addresses and long numbers blanked, and the page it happened on.',
+        'A bug report or idea you send by saying or typing “report a bug” or “send feedback”. The team reads its text, without your name.',
         'Zeno does not save your audio. A recording is measured, sent to be transcribed and discarded when the request ends.',
       ],
     },
@@ -47,7 +58,7 @@ export const privacy: LegalText = {
         'Zeno runs on Vercel and keeps its database with Neon, both in Singapore. Both process your data on Zeno’s behalf.',
         'If you allow location for the weather, Zeno’s server rounds it to about 11 km and sends that to Open-Meteo. Your location is not saved.',
         'One essential cookie keeps you signed in, for up to 30 days. Your light or dark theme choice is kept in your browser.',
-        'No advertising and no third-party trackers. Zeno does not collect usage analytics at present.',
+        'No advertising and no third-party trackers. Analytics is Zeno’s own and stays in its database.',
         'Server logs record the request, its result and timing, not its contents. The web server may also log your IP address.',
       ],
     },

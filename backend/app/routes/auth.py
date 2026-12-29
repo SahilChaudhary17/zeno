@@ -20,6 +20,7 @@ from app.middlewares.auth import (
 )
 from app.services.auth import service
 from app.services.demo import service as demo
+from app.services.telemetry import service as telemetry
 
 router = APIRouter(prefix="/auth")
 
@@ -41,7 +42,9 @@ async def countries() -> list[CountryOut]:
 async def signup(data: SignupRequest, response: Response, db: DbSession) -> MeResponse:
     if data.email == DEMO_EMAIL:  # made only by the demo itself
         raise EmailTakenError
-    return _signed_in(response, await service.signup(db, data))
+    result = await service.signup(db, data)
+    await telemetry.record_signup(db, result.user, data.attribution)
+    return _signed_in(response, result)
 
 
 @router.post("/login")

@@ -1,4 +1,5 @@
 import { ThemeProvider } from 'next-themes'
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import Calendar from '@/pages/calendar/page'
 import Goals from '@/pages/goals/page'
@@ -19,12 +20,18 @@ import Settings from '@/pages/settings/page'
 import Signup from '@/pages/signup/page'
 import Wallet from '@/pages/wallet/page'
 import { AppShell } from '@/shared/components/app-shell'
+import { AuthStatusScreen } from '@/shared/components/auth-status-screen'
+import { ConsentBanner } from '@/shared/components/consent-banner'
 import { RequireAuth } from '@/shared/components/require-auth'
 import { RequireGuest } from '@/shared/components/require-guest'
 import { RequireOnboarded } from '@/shared/components/require-onboarded'
+import { TelemetryBridge } from '@/shared/components/telemetry-bridge'
 import { Toaster } from '@/shared/components/toaster'
 import { TooltipProvider } from '@/shared/components/ui/tooltip'
 import { AuthProvider } from '@/shared/contexts/auth-context'
+
+// Only admins load it.
+const Admin = lazy(() => import('@/pages/admin/page'))
 
 export default function App() {
   return (
@@ -38,6 +45,8 @@ export default function App() {
       <TooltipProvider>
         <BrowserRouter>
           <AuthProvider>
+            <TelemetryBridge />
+            <ConsentBanner />
             <Routes>
               <Route element={<RequireAuth />}>
                 <Route path="/onboarding" element={<Onboarding />} />
@@ -55,6 +64,14 @@ export default function App() {
                     <Route path="/lifestyle" element={<Lifestyle />} />
                     <Route path="/profile" element={<Profile />} />
                     <Route path="/settings" element={<Settings />} />
+                    <Route
+                      path="/admin/:tab?"
+                      element={
+                        <Suspense fallback={<AuthStatusScreen />}>
+                          <Admin />
+                        </Suspense>
+                      }
+                    />
                   </Route>
                 </Route>
               </Route>

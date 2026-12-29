@@ -5,6 +5,7 @@ from app.custom_types.onboarding import OnboardingRequest
 from app.errors.exceptions import AlreadyOnboardedError
 from app.orm import auth_queries as queries
 from app.orm.models import Book, User, UserSettings, utcnow
+from app.services.telemetry import service as telemetry
 
 
 async def complete(db: AsyncSession, user: User, data: OnboardingRequest) -> UserSettings:
@@ -31,5 +32,8 @@ async def complete(db: AsyncSession, user: User, data: OnboardingRequest) -> Use
     }
     if data.book:
         db.add(Book(user_id=user.id, **data.book.model_dump()))
+    if not data.telemetry_consent:
+        await telemetry.forget(db, user.id)
     await db.commit()
+    await telemetry.emit(db, user, "onboarding_completed", {"wake_enabled": data.wake_word_enabled})
     return settings

@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.orm.base import Base
 from app.orm.models import LoginAttempt, SarvamUsage, User, utcnow
+from app.services.telemetry import service as telemetry
 
 PURGE_AFTER = timedelta(days=90)
 
@@ -30,6 +31,8 @@ async def purge_deleted_accounts(db: AsyncSession) -> int:
             update(SarvamUsage).where(SarvamUsage.user_id == user_id).values(user_id=None)
         )
         await db.execute(delete(LoginAttempt).where(LoginAttempt.email == email))
+        await telemetry.forget(db, user_id)
         await db.execute(delete(User).where(User.id == user_id))
         await db.commit()  # one account at a time, so a failure doesn't hold up the rest
+    await telemetry.expire(db)
     return len(due)

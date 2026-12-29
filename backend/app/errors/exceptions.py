@@ -57,6 +57,12 @@ class SignupsFullError(AppError):
     message = "Zeno has taken all the new accounts it can today. Please try again tomorrow."
 
 
+class AdminOnlyError(AppError):
+    status_code = 403
+    code = "admin_only"
+    message = "That page is for Zeno's admins."
+
+
 class CsrfError(AppError):
     status_code = 403
     code = "csrf_failed"

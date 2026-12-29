@@ -4,6 +4,7 @@ from app.custom_types.tools import Intent, Source, ToolArgs, ToolSpec
 from app.services.tools.handlers import (
     blocks,
     events,
+    feedback,
     focus,
     goals,
     habits,
@@ -917,4 +918,15 @@ _add(
     lifestyle.trip_set_budget,
     "Budget set for {title}",
     intents=("plan",),
+)
+_add(
+    "report.send",
+    "Send the Zeno team a bug in this app or an idea for it, in the user's own words. Only when "
+    "they ask to report or suggest something about Zeno itself.",
+    feedback.ReportArgs,
+    feedback.report_send,
+    "Sent your report to the Zeno team",
+    intents=(),
+    max_per_turn=1,
+    topic="app",
 )

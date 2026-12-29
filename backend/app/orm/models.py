@@ -585,6 +585,17 @@ class ToolExecution(_Owned, Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
+class Feedback(_Owned, Base):
+    """A bug report or idea the user chose to send to the team."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (Index("ix_feedback_user_id", "user_id"),)
+
+    kind: Mapped[str] = mapped_column(String(4))  # bug|idea
+    message: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 # Ops.
 
 
@@ -657,3 +668,70 @@ class DailyActivity(Base):
     date: Mapped[_Date] = mapped_column(primary_key=True)
     kept: Mapped[bool] = mapped_column(default=False)
     actions_count: Mapped[int] = mapped_column(default=0)
+
+
+# Telemetry and attribution. No content and no `user_id`: people appear as `actor_id`, an HMAC.
+
+
+class TelemetryEvent(Base):
+    __tablename__ = "telemetry_events"
+    __table_args__ = (
+        Index("ix_telemetry_events_created_at", "created_at"),
+        Index("ix_telemetry_events_actor_id", "actor_id"),
+    )
+
+    id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
+    client_event_id: Mapped[str] = mapped_column(String(36), unique=True)  # a retry adds nothing
+    actor_id: Mapped[str] = mapped_column(String(64))
+    session_id: Mapped[str | None] = mapped_column(String(36))
+    name: Mapped[str] = mapped_column(String(40))
+    props_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    platform: Mapped[str] = mapped_column(String(12), default="web")
+    app_version: Mapped[str | None] = mapped_column(String(20))
+    locale: Mapped[str | None] = mapped_column(String(35))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class AttributionTouch(Base):
+    """Where someone came from. `visit` and `signup` rows are anonymous and dated to the day;
+    `first` and `last` rows belong to a consenting account's `actor_id`."""
+
+    __tablename__ = "attribution_touches"
+    __table_args__ = (
+        Index("ix_attribution_touches_kind_created_at", "kind", "created_at"),
+        Index("ix_attribution_touches_actor_id", "actor_id"),
+    )
+
+    id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(6))  # visit|signup|first|last
+    visitor_id: Mapped[str | None] = mapped_column(String(64))  # changes every day
+    actor_id: Mapped[str | None] = mapped_column(String(64))
+    channel: Mapped[str] = mapped_column(String(20))
+    source: Mapped[str | None] = mapped_column(String(64))
+    medium: Mapped[str | None] = mapped_column(String(64))
+    campaign: Mapped[str | None] = mapped_column(String(64))
+    campaign_id: Mapped[str | None] = mapped_column(String(64))
+    term: Mapped[str | None] = mapped_column(String(64))
+    content: Mapped[str | None] = mapped_column(String(64))
+    referrer: Mapped[str | None] = mapped_column(String(100))  # domain only
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class ClientError(Base):
+    __tablename__ = "client_errors"
+    __table_args__ = (Index("ix_client_errors_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
+    message: Mapped[str] = mapped_column(String(200))
+    route: Mapped[str] = mapped_column(String(40))
+    app_version: Mapped[str | None] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class AdminAuditLog(Base):
+    __tablename__ = "admin_audit_log"
+
+    id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(BigInteger)  # kept after the account is erased
+    path: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)

@@ -1,3 +1,4 @@
+import type { Touch } from '@/shared/lib/attribution'
 // Mirrors backend/app/custom_types/. Change both in one commit.
 import type { Weekday } from '@/shared/lib/weekdays'
 
@@ -49,6 +50,8 @@ export interface SignupRequest extends LoginRequest {
   timezone: string
   accept_terms: boolean
   age_confirmed: boolean
+  analytics_consent?: boolean // the banner's answer
+  attribution?: Touch
 }
 
 export interface ApiError {

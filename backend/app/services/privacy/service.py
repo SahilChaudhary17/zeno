@@ -15,6 +15,7 @@ from app.services.auth import service as auth_service
 from app.services.auth.passwords import hash_password, verify_password
 from app.services.companion import sessions as companion_sessions
 from app.services.pages.common import out, plain
+from app.services.telemetry import service as telemetry
 
 _USER_FIELDS = ("display_name", "nickname", "timezone", "telemetry_consent")
 _ROW_FIELDS = ("close_day_time", "quiet_start", "quiet_end", "wake_word_enabled")
@@ -32,6 +33,11 @@ def _content_tables() -> list[type[Any]]:
         "sarvam_usage",
         "rate_limits",
         "global_limits",
+        # No `user_id`: exported through the telemetry service.
+        "telemetry_events",
+        "attribution_touches",
+        "client_errors",
+        "admin_audit_log",
     }
     return [
         by_table[t.name]
@@ -60,6 +66,8 @@ async def update_settings(db: AsyncSession, user: User, data: SettingsUpdate) ->
     if targets.get("day_start", "08:00") >= targets.get("day_end", "21:00"):
         raise BadRangeError
     row.targets_json = targets
+    if changes.get("telemetry_consent") is False:  # withdrawing drops what was kept
+        await telemetry.forget(db, user.id)
     await db.commit()
 
 
@@ -85,6 +93,7 @@ async def export(db: AsyncSession, user: User) -> dict[str, Any]:
     for model in _content_tables():
         rows = await db.scalars(select(model).where(model.user_id == user.id))
         data[model.__tablename__] = [_exported(r) for r in rows]
+    data.update(await telemetry.exported(db, user.id))
     settings = await auth_queries.get_settings_row(db, user.id)
     account = out(user)
     account.pop("password_hash")
