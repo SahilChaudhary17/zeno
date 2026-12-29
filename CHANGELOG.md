@@ -7,10 +7,10 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 ### Added
 
 - Admins use the planner too and reach Admin from the sidebar; charts, a retention grid and a funnel (F7, web+api)
-- Admin pages for overview, acquisition with a campaign link builder, product funnel, companion quality (outcomes and undo rate) and health (AI failures, timings, app errors); the database role they run as can't read user content (F7, web+api)
+- Admin pages for overview, acquisition with a campaign link builder, product funnel, companion quality (outcomes and undo rate) and health (AI failures, timings, app errors); the reports read only views that leave out user content (F7, web+api)
 - Zeno's own analytics: visits and signups by UTM tags and channel without cookies; first and last touch and product events only after accepting the banner (F9, web+api)
 - Report a bug or send feedback by saying or typing it to Zeno; admins read the reports under Health, without names (G16, web+api)
-- One migration, `0001`, holds the whole schema, including analytics, feedback, the admin views and their read-only role (api)
+- One migration, `0001`, holds the whole schema, including analytics, feedback, and the admin views (api)
 - A shared demo account (Alex), one click from the login and signup pages, filled with months of history so every page and chart has something to show; it refills each day and after visitors go quiet (F0, web+api)
 - A Sky button on the banners switches between the live sky and a chosen weather or time of day (web)
 - The login and signup pages fit a laptop screen without scrolling (web)

@@ -139,7 +139,7 @@ The team behind Zeno gets an Admin page that answers what an owner actually asks
 | **Companion** | Did Zeno get it right? How requests ended, what people undid, what was refused |
 | **Health** | Is anything broken or slow? Bug reports people send by voice, Sarvam failure rates and timings, app errors |
 
-Apart from the reports people chose to send, everything there is a count. The database role it runs as can’t read tasks, notes, money or what you said.
+Apart from the reports people chose to send, everything there is a count. The reports read only summary views, which leave out tasks, notes, money and what you said.
 
 ## Next up: your personal chief of staff
 

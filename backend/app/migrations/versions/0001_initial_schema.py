@@ -12,7 +12,7 @@ from typing import Any
 import sqlalchemy as sa
 from alembic import op
 
-from app.orm.admin_views import ROLE, view_sql
+from app.orm.admin_views import view_sql
 
 # revision identifiers, used by Alembic.
 revision: str = "0001"
@@ -954,16 +954,6 @@ def upgrade() -> None:
     dialect = op.get_bind().dialect.name
     for name, query in view_sql(dialect).items():
         op.execute(f"CREATE VIEW {name} AS {query}")
-    if dialect != "postgresql":
-        return
-    op.execute(
-        f"DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{ROLE}') "
-        f"THEN CREATE ROLE {ROLE} NOLOGIN; END IF; END $$"
-    )
-    op.execute(f"GRANT {ROLE} TO CURRENT_USER")  # so a request can switch to it
-    op.execute(f"GRANT USAGE ON SCHEMA public TO {ROLE}")
-    for name in view_sql(dialect):
-        op.execute(f"GRANT SELECT ON {name} TO {ROLE}")
     # ### end Alembic commands ###
 
 

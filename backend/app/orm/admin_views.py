@@ -1,8 +1,7 @@
 """The only things admin pages may read (§9): views over counts and account metadata.
 
-On Postgres each admin request runs as `ROLE`, which may select from these views and nothing
-else. The migration creates them; tests create them after the tables. The views leave out the
-shared demo account, admins and deleted accounts.
+The migration creates them; tests create them after the tables. The views leave out the shared
+demo account, admins and deleted accounts.
 """
 
 from typing import Any
@@ -11,8 +10,6 @@ from sqlalchemy import JSON, Column, Date, DateTime, Integer, MetaData, String, 
 
 from app.configs.demo import DEMO_EMAIL
 from app.orm.base import Base
-
-ROLE = "app_admin_ro"
 
 _PEOPLE = f"u.role = 'user' AND u.deleted_at IS NULL AND u.email <> '{DEMO_EMAIL}'"
 

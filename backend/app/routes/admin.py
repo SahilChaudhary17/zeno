@@ -1,16 +1,14 @@
-"""Read-only admin reports (§9). Each request is checked, audited and run with the database
-role that can read the admin views and nothing else."""
+"""Read-only admin reports (§9). Each request is checked and audited, and reads only the admin
+views."""
 
 from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.errors.exceptions import AdminOnlyError
 from app.middlewares.auth import CurrentUser, DbSession
-from app.orm.admin_views import ROLE
 from app.orm.models import AdminAuditLog
 from app.services.admin import service
 
@@ -24,9 +22,6 @@ async def admin_db(
         raise AdminOnlyError
     db.add(AdminAuditLog(admin_id=user.id, path=request.url.path[:80]))
     await db.commit()
-    if db.get_bind().dialect.name == "postgresql":
-        # Lasts for this transaction. If the role is missing, the request fails.
-        await db.execute(text(f"SET LOCAL ROLE {ROLE}"))
     try:
         yield db
     finally:
