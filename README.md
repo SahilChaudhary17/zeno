@@ -12,11 +12,8 @@ happened or what’s coming up, and watch it land where it belongs. Under the ho
 
 ## Skip the sign-up
 
-Borrow Alex’s life for a bit. The login page has a **Just looking? Use the demo account** button, or type it in:
-
-| Email | Password |
-|---|---|
-| `alex@zeno.demo` | `ZenoDemo@2026` |
+Borrow Alex’s life for a bit. Hit **Just looking? Use the demo account** on the
+[login page](https://try-zeno.vercel.app) and you’re in.
 
 Alex has months of habits, spending, sleep, goals, books and a Lisbon trip, so every chart has
 something to say. It’s shared, so keep your own secrets out of it. It tidies itself up for each new
