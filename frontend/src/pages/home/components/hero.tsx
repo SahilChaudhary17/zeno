@@ -60,22 +60,22 @@ export function Hero({ day, user, now }: HomeData) {
       <SkyPicker className="self-end md:absolute md:top-4 md:right-4" />
       <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
         <p className="text-xs font-semibold tracking-wide uppercase">
-          {report ? (
-            // The link is the credit Open-Meteo's licence asks for next to its data.
-            <a
-              href="https://open-meteo.com/"
-              target="_blank"
-              rel="noreferrer"
-              title={strings.sky.credit}
-              className="hover:underline"
-            >
-              <Weather className="mr-1 inline size-3.5 align-[-2px]" />
-              {Math.round(report.temperature_c)}°C {strings.sky.names[report.condition]}
-            </a>
-          ) : (
-            strings.home.live
-          )}{' '}
-          ·{' '}
+          {report && (
+            <>
+              {/* The link is the credit Open-Meteo's licence asks for next to its data. */}
+              <a
+                href="https://open-meteo.com/"
+                target="_blank"
+                rel="noreferrer"
+                title={strings.sky.credit}
+                className="hover:underline"
+              >
+                <Weather className="mr-1 inline size-3.5 align-[-2px]" />
+                {Math.round(report.temperature_c)}°C {strings.sky.names[report.condition]}
+              </a>
+              {' · '}
+            </>
+          )}
           {formatDate(day.date, user.locale, { weekday: 'short', day: 'numeric', month: 'short' })}{' '}
           · {clock(now)}
         </p>

@@ -98,7 +98,7 @@ flowchart LR
     G --> H
 ```
 
-- **No free-form writes.** The model picks from [102 typed tools](backend/TOOLS.md) and nothing else.
+- **No free-form writes.** The model picks from [101 typed tools](backend/TOOLS.md) and nothing else.
 - **Every call gets carded.** Schemas and business rules check it before anything is saved.
 - **No invented “done!”.** Confirmations come from what actually ran.
 - **One write path** for buttons and voice, with undo.

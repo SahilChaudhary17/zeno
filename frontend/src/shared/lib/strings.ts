@@ -734,7 +734,6 @@ export const strings = {
       dusk: 'Good evening',
       night: 'Good evening',
     },
-    live: 'Live',
     lineNoTopThree: 'No top three yet. A clear day.',
     lineLeft: (n: number) => `${n} of your top three to go.`,
     lineDone: 'Top three done. Nicely played.',
