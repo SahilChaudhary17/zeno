@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 
 from app.configs.settings import get_settings
 from app.main import app
+from app.orm import admin_views
 from app.orm.base import Base
 from app.orm.session import get_session
 from app.orm.url import engine_args
@@ -32,6 +33,12 @@ def wav(seconds: float) -> bytes:
 def mock_sarvam(monkeypatch: pytest.MonkeyPatch) -> None:
     """Tests never call Sarvam, whatever the local `.env` says."""
     monkeypatch.setattr(get_settings(), "sarvam_mock", True)
+
+
+@pytest.fixture(autouse=True)
+def views() -> None:
+    """Importing registers the admin views, which `create_all` then makes."""
+    assert admin_views.ROLE
 
 
 @pytest.fixture

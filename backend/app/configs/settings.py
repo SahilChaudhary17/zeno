@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     global_companion_calls_per_day: int = 1000
     signups_per_day: int = 100
     cron_secret: str | None = None
+    telemetry_salt: str | None = None  # hashes user IDs and daily visitors
+    global_telemetry_per_day: int = 20_000
     # Spotted on the user's device. Words need an entry in services/companion/voice.py.
     wake_phrase: str = "Hey Zeno"
     wake_phrase_variants: str = "hey xeno,hey zino,hey zenno,hi zeno,hello zeno,okay zeno,yo zeno"

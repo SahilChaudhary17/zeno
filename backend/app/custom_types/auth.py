@@ -16,6 +16,7 @@ from pydantic import (
 )
 
 from app.configs.countries import COUNTRIES
+from app.custom_types.telemetry import TouchIn
 
 
 @lru_cache
@@ -79,6 +80,8 @@ class SignupRequest(BaseModel):
     timezone: Annotated[str, AfterValidator(known_timezone)] | None = None
     accept_terms: Literal[True]
     age_confirmed: Literal[True]
+    analytics_consent: bool = False  # the answer given to the banner
+    attribution: TouchIn | None = None
 
 
 class LoginRequest(BaseModel):

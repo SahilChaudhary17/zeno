@@ -83,6 +83,7 @@ It all goes through [`client.py`](backend/app/services/sarvam/client.py). One do
 - **The rest of life, covered:** calendar, goals, health, wallet, people, reading, journal, weekly review and lifestyle.
 - **A clean finish:** say *“close my day”* and talk it through: leftovers, gratitude, how it went and
   tomorrow’s top task. You get a postcard.
+- **Tell us when it breaks:** say *“report a bug: the calendar won’t scroll”* and it reaches the team, without your name.
 - **Nudges that find you:** reminders, bills, water and streaks, while Zeno is open.
 
 ## The AI suggests, the backend decides
@@ -98,7 +99,7 @@ flowchart LR
     G --> H
 ```
 
-- **No free-form writes.** The model picks from [101 typed tools](backend/TOOLS.md) and nothing else.
+- **No free-form writes.** The model picks from [102 typed tools](backend/TOOLS.md) and nothing else.
 - **Every call gets carded.** Schemas and business rules check it before anything is saved.
 - **No invented “done!”.** Confirmations come from what actually ran.
 - **One write path** for buttons and voice, with undo.
@@ -111,6 +112,23 @@ Postgres on Neon · Vercel (Singapore) · [sherpa-onnx](https://github.com/k2-fs
 Zeno never stores your audio, runs no ads or trackers, and lets you download or delete everything.
 It is not end-to-end encrypted, and during a hands-free chat whatever the mic hears goes to Sarvam.
 The full story is on the [Privacy page](https://try-zeno.vercel.app/legal/privacy).
+
+Zeno’s own analytics counts where visitors come from without cookies, and follows feature use only if you
+accept.
+
+## Built to be run, not just demoed
+
+The team behind Zeno gets an Admin page that answers what an owner actually asks:
+
+| Tab | The question |
+|---|---|
+| **Overview** | Are people coming back? Daily, weekly and monthly actives, day 1 and day 7 retention, signup cohorts |
+| **Acquisition** | Which link brought them? UTM tags, channels, first and last touch, and a link builder |
+| **Product** | Where do they drop off, and what do they use? |
+| **Companion** | Did Zeno get it right? How requests ended, what people undid, what was refused |
+| **Health** | Is anything broken or slow? Bug reports people send by voice, Sarvam failure rates and timings, app errors |
+
+Apart from the reports people chose to send, everything there is a count. The database role it runs as can’t read tasks, notes, money or what you said.
 
 ## Next up: your personal chief of staff
 

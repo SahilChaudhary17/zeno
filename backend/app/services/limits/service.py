@@ -124,6 +124,12 @@ async def refund_global_voice(db: AsyncSession, day: datetime, seconds: int) -> 
     await _give_back(db, GlobalLimit, {"bucket": "voice"}, day, seconds)
 
 
+async def take_telemetry(db: AsyncSession, count: int) -> bool:
+    """The endpoints are public, so what they may write in a day is capped."""
+    limit = get_settings().global_telemetry_per_day
+    return await _take(db, GlobalLimit, {"bucket": "telemetry"}, _utc_midnight(), count, limit)
+
+
 async def take_signup(db: AsyncSession) -> None:
     """Count one new account today, or refuse it."""
     limit = get_settings().signups_per_day

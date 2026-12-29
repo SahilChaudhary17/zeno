@@ -27,6 +27,7 @@ from app.custom_types.tools import (
 from app.orm.models import CompanionTurn, ToolExecution, User
 from app.services.companion.reply_composer import compose_reply
 from app.services.streaks import service as streaks
+from app.services.telemetry import service as telemetry
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
 from app.services.tools.registry import TOOLS
@@ -260,6 +261,13 @@ async def execute(
         if (stored := await stored_response(db, user.id, request_id)) is not None:
             return stored
         raise
+    if items:
+        await telemetry.emit(
+            db,
+            user,
+            "tools_executed",
+            {"tools": [i.tool for i in items], "source": source, "count": len(items)},
+        )
     return response
 
 
@@ -367,6 +375,8 @@ async def undo_executions(
     turn.response_json = response.model_dump(mode="json")
     db.add(turn)
     await db.commit()
+    scope = "batch" if batch_id else "item"
+    await telemetry.emit(db, user, "undo_used", {"count": len(rows), "scope": scope})
     return response
 
 

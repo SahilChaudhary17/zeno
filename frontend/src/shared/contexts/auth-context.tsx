@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiRequestError, useApi } from '@/shared/hooks/use-api'
+import { consent, currentTouch } from '@/shared/lib/attribution'
 import { AuthContext, type AuthState } from '@/shared/lib/auth-context-object'
 import type { LoginRequest, MeResponse, OnboardingRequest, SignupRequest } from '@/shared/types/api'
 
@@ -53,7 +54,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
       ...state,
       retry,
       login: (request: LoginRequest) => signIn('/auth/login', request),
-      signup: (request: SignupRequest) => signIn('/auth/signup', request),
+      signup: (request: SignupRequest) =>
+        signIn('/auth/signup', {
+          ...request,
+          analytics_consent: consent() === 'granted',
+          attribution: currentTouch(),
+        }),
       completeOnboarding: async (request: OnboardingRequest) => {
         const me = await api<MeResponse>('/onboarding/complete', { method: 'POST', body: request })
         setState({ status: 'authed', user: me.user })

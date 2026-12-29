@@ -13,6 +13,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   Sun,
   UserRound,
@@ -65,6 +66,13 @@ const NAV: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/lifestyle', label: strings.nav.lifestyle, icon: Sparkles },
   { to: '/settings', label: strings.nav.settings, icon: Settings },
 ]
+const ADMIN_LINK = { to: '/admin', label: strings.admin.title, icon: ShieldCheck }
+
+/** The sidebar's pages: admins get theirs before Settings. */
+function useNav() {
+  const { user } = useAuth()
+  return user?.role === 'admin' ? [...NAV.slice(0, -1), ADMIN_LINK, ...NAV.slice(-1)] : NAV
+}
 const TABS = 4 // the rest go under "More" on small screens
 const SIDEBAR_FIXED = 304
 const SIDEBAR_SLOT = 40
@@ -172,16 +180,17 @@ function SideLinks() {
   const height = useWindowHeight()
   const { pathname } = useLocation()
   // The sidebar's margins, padding and fixed buttons take SIDEBAR_FIXED px.
+  const nav = useNav()
   const slots = Math.floor((height - SIDEBAR_FIXED) / SIDEBAR_SLOT)
-  const shown = slots >= NAV.length ? NAV.length : Math.max(slots - 1, 1)
-  const rest = NAV.slice(shown)
+  const shown = slots >= nav.length ? nav.length : Math.max(slots - 1, 1)
+  const rest = nav.slice(shown)
 
   return (
     <>
-      {NAV.slice(0, shown).map(({ to, label, icon: Icon }) => (
+      {nav.slice(0, shown).map(({ to, label, icon: Icon }) => (
         <Tooltip key={to}>
           <TooltipTrigger asChild>
-            <NavLink to={to} end aria-label={label} className={cn(SIDE_LINK)}>
+            <NavLink to={to} end={to !== '/admin'} aria-label={label} className={cn(SIDE_LINK)}>
               <Icon className="size-4" />
             </NavLink>
           </TooltipTrigger>
@@ -226,6 +235,7 @@ function DemoBanner() {
 }
 
 function ShellInner() {
+  const nav = useNav()
   const [quickAddOpen, setQuickAddOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [activityOpen, setActivityOpen] = useState(false)
@@ -341,7 +351,7 @@ function ShellInner() {
               <History />
               Activity &amp; Undo
             </DropdownMenuItem>
-            {NAV.slice(TABS).map(({ to, label, icon: Icon }) => (
+            {nav.slice(TABS).map(({ to, label, icon: Icon }) => (
               <DropdownMenuItem key={to} asChild>
                 <NavLink to={to}>
                   <Icon />
@@ -359,7 +369,7 @@ function ShellInner() {
       <CommandPaletteDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
-        navItems={NAV.map(({ to, label }) => ({ to, label }))}
+        navItems={nav.map(({ to, label }) => ({ to, label }))}
         onQuickAdd={() => setQuickAddOpen(true)}
         onOpenActivity={() => setActivityOpen(true)}
       />

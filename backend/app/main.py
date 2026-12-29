@@ -10,9 +10,11 @@ from app.errors.handlers import register_error_handlers
 from app.middlewares.csrf import CsrfMiddleware
 from app.middlewares.request_log import RequestLogMiddleware, configure_logging
 from app.middlewares.security_headers import SecurityHeadersMiddleware
+from app.orm import admin_views  # noqa: F401  (registers the views)
 from app.orm.session import SessionLocal
 from app.routes import (
     account,
+    admin,
     auth,
     close_day,
     companion,
@@ -23,6 +25,7 @@ from app.routes import (
     notifications,
     onboarding,
     pages,
+    telemetry,
     tools,
     weather,
 )
@@ -81,6 +84,8 @@ def create_app() -> FastAPI:
         close_day.router,
         notifications.router,
         cron.router,
+        telemetry.router,
+        admin.router,
     ):
         app.include_router(router, prefix="/api/v1")
     return app

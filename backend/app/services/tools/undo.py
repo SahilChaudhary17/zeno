@@ -24,6 +24,7 @@ TABLES: dict[str, type[Any]] = {
     m.__tablename__: m
     for m in (
         models.Block,
+        models.Feedback,
         models.Task,
         models.Habit,
         models.HabitLog,

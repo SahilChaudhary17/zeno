@@ -10,6 +10,7 @@ so the model never sees database ids.
 
 | Tool | Args | Business rules | Tier | Undo | Summary template |
 |---|---|---|---|---|---|
+| `report.send` | `message` ≤500, `kind` (`bug`/`idea`, default `bug`) | a report about Zeno for its team; "report a bug: …" runs it without a model | 1 | delete | "Sent your report to the Zeno team" |
 | `block.create` | `title` ≤80, `date`, `start`, `end`, `kind` (`focus`/`habit`/`free`/`event`) | `end > start`, same day, no overlap with existing blocks (`overlap`) | 1 | delete | "Added {title} {start}–{end}" |
 | `block.update` | `block_ref`, optional `title`, `date`, `start`, `end` (≥ 1) | only `start` given → keep duration; no overlap | 1 | restore previous | "Moved {title} to {start}–{end}" |
 | `block.shift` | `date`, `minutes` 5–180, `from_time` | moves every block starting at/after `from_time`; none → `nothing_to_shift`; no crossing midnight (`past_midnight`) | 1 | restore previous | "Shifted {count} block(s) by {minutes} min" |
