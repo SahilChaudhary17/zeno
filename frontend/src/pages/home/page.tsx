@@ -11,7 +11,6 @@ import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { useDay } from '@/shared/hooks/use-day'
-import { useGoogleCalendarSync } from '@/shared/hooks/use-google-calendar-sync'
 import { useNow } from '@/shared/hooks/use-now'
 import { minutesIn } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
@@ -24,7 +23,6 @@ interface HomeContentProps {
 
 function HomeContent({ user, now }: HomeContentProps) {
   const { day, error, refresh } = useDay()
-  useGoogleCalendarSync()
 
   if (!day) {
     return (

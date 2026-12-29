@@ -146,7 +146,6 @@ test('trips can be completed once they start, and completed ones reopened', asyn
     category: 'trips',
     budget_minor: null,
     completed_on,
-    source: 'zeno' as const,
   })
   const sent = serveGoals(
     page([], {

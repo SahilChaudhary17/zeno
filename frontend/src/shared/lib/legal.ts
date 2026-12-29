@@ -1,7 +1,7 @@
 /**
  * Terms and privacy text. Every statement describes what the code does today: when behaviour
- * changes, change it here in the same commit. TODO(owner): legal review, the operator's name and
- * a contact address before public launch.
+ * changes, change it here in the same commit. TODO(owner): legal review, and the operator's name
+ * before public launch.
  */
 
 export interface LegalSection {
@@ -17,7 +17,7 @@ export interface LegalText {
 }
 
 export const privacy: LegalText = {
-  updated: '28 December 2026',
+  updated: '29 December 2026',
   intro:
     'Zeno is an early version of a smart companion for staying organised. This page says what it keeps, what leaves it and how to remove your data.',
   sections: [
@@ -68,11 +68,8 @@ export const privacy: LegalText = {
       ],
     },
     {
-      heading: 'Age and contact',
-      points: [
-        'Zeno is for people aged 16 and over.',
-        'A contact address will be published here before Zeno opens to the public.',
-      ],
+      heading: 'Age',
+      points: ['Zeno is for people aged 16 and over.'],
     },
   ],
   links: [{ label: 'Sarvam AI privacy policy', href: 'https://www.sarvam.ai/privacy-policy' }],

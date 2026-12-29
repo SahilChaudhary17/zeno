@@ -7,20 +7,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.custom_types.account import SettingsUpdate
-from app.errors.exceptions import (
-    BadRangeError,
-    GoogleConfirmRequiredError,
-    PasswordRequiredError,
-    WrongPasswordError,
-)
+from app.errors.exceptions import BadRangeError, DemoAccountError, WrongPasswordError
 from app.orm import auth_queries
 from app.orm.base import Base
 from app.orm.models import User, utcnow
-from app.services.auth import google_signin
 from app.services.auth import service as auth_service
 from app.services.auth.passwords import hash_password, verify_password
 from app.services.companion import sessions as companion_sessions
-from app.services.google_calendar import connection as calendar_connection
 from app.services.pages.common import out, plain
 
 _USER_FIELDS = ("display_name", "nickname", "timezone", "telemetry_consent")
@@ -39,8 +32,6 @@ def _content_tables() -> list[type[Any]]:
         "sarvam_usage",
         "rate_limits",
         "global_limits",
-        "oauth_flows",  # sign-ins in progress: secrets, not the person's data
-        "google_connections",  # an encrypted Google grant: a credential, not their data
     }
     return [
         by_table[t.name]
@@ -72,15 +63,10 @@ async def update_settings(db: AsyncSession, user: User, data: SettingsUpdate) ->
     await db.commit()
 
 
-async def change_password(
-    db: AsyncSession, user: User, current: str | None, new: str, token: str, binding: str | None
-) -> None:
-    """Change the password, or set the first one of an account made with Google: that needs
-    a fresh Google confirmation from this browser instead of a current password."""
-    if user.password_hash is None:
-        if not await google_signin.take_confirmation(db, binding, user):
-            raise GoogleConfirmRequiredError
-    elif current is None or not await verify_password(current, user.password_hash):
+async def change_password(db: AsyncSession, user: User, current: str, new: str, token: str) -> None:
+    if user.demo:
+        raise DemoAccountError
+    if not await verify_password(current, user.password_hash):
         raise WrongPasswordError
     user.password_hash = await hash_password(new)
     await auth_service.revoke_other_sessions(db, user, token)
@@ -112,13 +98,11 @@ async def export(db: AsyncSession, user: User) -> dict[str, Any]:
 
 
 async def delete_account(db: AsyncSession, user: User, password: str) -> None:
-    """Soft delete: the account is closed and signed out everywhere; its data stays. An account
-    made with Google sets a password first, and deletes with it."""
-    if user.password_hash is None:
-        raise PasswordRequiredError
+    """Soft delete: the account is closed and signed out everywhere; its data stays."""
+    if user.demo:
+        raise DemoAccountError
     if not await verify_password(password, user.password_hash):
         raise WrongPasswordError
-    await calendar_connection.close(db, user)  # Google access ends now, not after 90 days
     user.deleted_at = utcnow()
     await companion_sessions.end_all(db, user.id)
     await auth_queries.revoke_user_sessions(db, user.id, user.deleted_at)

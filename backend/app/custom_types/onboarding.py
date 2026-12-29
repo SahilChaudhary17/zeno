@@ -12,7 +12,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.custom_types.auth import known_timezone
+from app.custom_types.auth import known_timezone, supported_country
 from app.custom_types.tools import MAX_COUNT, MAX_MONEY
 
 DEFAULT_WATER_GLASSES = 8
@@ -42,6 +42,7 @@ class OnboardingRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: _Name
+    country: Annotated[str, AfterValidator(supported_country)] | None = None  # None: kept
     timezone: Annotated[str, AfterValidator(known_timezone)]
     water_glasses: int = Field(default=DEFAULT_WATER_GLASSES, ge=1, le=MAX_COUNT)
     steps: int = Field(default=DEFAULT_STEPS, ge=0, le=MAX_COUNT)

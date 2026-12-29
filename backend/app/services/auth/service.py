@@ -7,9 +7,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.configs.countries import COUNTRIES
+from app.configs.demo import DEMO_EMAIL
 from app.configs.settings import get_settings
 from app.custom_types.auth import LoginRequest, SignupRequest
-from app.errors.exceptions import EmailTakenError, InvalidCredentialsError, TooManyAttemptsError
+from app.errors.exceptions import (
+    DemoAccountError,
+    EmailTakenError,
+    InvalidCredentialsError,
+    TooManyAttemptsError,
+)
 from app.orm import auth_queries as queries
 from app.orm.models import LoginAttempt, User, UserSession, UserSettings, utcnow
 from app.services.auth.passwords import hash_password, verify_password
@@ -26,42 +32,34 @@ class AuthResult:
     token: str
 
 
-def hash_token(token: str) -> str:
-    """How a secret token is stored: only its SHA-256."""
+def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_session(db: AsyncSession, user_id: int) -> str:
-    """A signed-in session for this user. The caller commits."""
+def _new_session(db: AsyncSession, user_id: int) -> str:
     token = secrets.token_urlsafe(32)
     expires_at = utcnow() + timedelta(days=get_settings().session_ttl_days)
-    db.add(UserSession(token_hash=hash_token(token), user_id=user_id, expires_at=expires_at))
+    db.add(UserSession(token_hash=_token_hash(token), user_id=user_id, expires_at=expires_at))
     return token
 
 
-async def create_account(
-    db: AsyncSession,
-    *,
-    email: str,
-    password_hash: str | None,
-    display_name: str,
-    country: str,
-    timezone: str,
-) -> tuple[User, UserSettings]:
-    """A new account with its settings, flushed but not committed. The caller has checked the
-    Terms and age, and adds a session."""
-    if await queries.get_user_by_email(db, email):
+NEW_COUNTRY, NEW_TIMEZONE = "IN", "Asia/Kolkata"  # until onboarding asks
+
+
+async def signup(db: AsyncSession, data: SignupRequest) -> AuthResult:
+    if await queries.get_user_by_email(db, data.email):
         raise EmailTakenError
     await limits.take_signup(db)
-    region = COUNTRIES[country]
+    country_code = data.country or NEW_COUNTRY
+    country = COUNTRIES[country_code]
     user = User(
-        email=email,
-        password_hash=password_hash,
-        display_name=display_name,
-        country=country,
-        timezone=timezone,
-        locale=region.locale,
-        currency=region.currency,
+        email=data.email,
+        password_hash=await hash_password(data.password),
+        display_name=data.display_name or data.email.split("@")[0][:80],
+        country=country_code,
+        timezone=data.timezone or NEW_TIMEZONE,
+        locale=country.locale,
+        currency=country.currency,
         terms_accepted_at=utcnow(),
     )
     db.add(user)
@@ -72,28 +70,13 @@ async def create_account(
         raise EmailTakenError from exc
     settings = UserSettings(user_id=user.id)
     db.add(settings)
-    return user, settings
-
-
-async def signup(db: AsyncSession, data: SignupRequest) -> AuthResult:
-    if await queries.get_user_by_email(db, data.email):
-        raise EmailTakenError  # before hashing, which is slow on purpose
-    user, settings = await create_account(
-        db,
-        email=data.email,
-        password_hash=await hash_password(data.password),
-        display_name=data.display_name,
-        country=data.country,
-        timezone=data.timezone,
-    )
-    token = new_session(db, user.id)
+    token = _new_session(db, user.id)
     await db.commit()
     return AuthResult(user, settings, token)
 
 
-async def register_attempt(db: AsyncSession, email: str) -> None:
-    """Count a password guess before checking it, so parallel guesses can't skip it; refuse it
-    while this email is locked out."""
+async def _register_attempt(db: AsyncSession, email: str) -> None:
+    """Count this attempt before checking the password, so parallel guesses can't skip it."""
     now = utcnow()
     since = now - LOGIN_WINDOW
     await queries.delete_login_attempts(db, email, before=since)
@@ -108,14 +91,16 @@ async def register_attempt(db: AsyncSession, email: str) -> None:
 
 
 async def login(db: AsyncSession, data: LoginRequest) -> AuthResult:
-    await register_attempt(db, data.email)
+    # The demo password is public, so a lockout would only shut the demo to everyone else.
+    if data.email != DEMO_EMAIL:
+        await _register_attempt(db, data.email)
     user = await queries.get_user_by_email(db, data.email)
     valid = await verify_password(data.password, user.password_hash if user else None)
     if user is None or not valid or user.deleted_at:
         raise InvalidCredentialsError
     await queries.delete_login_attempts(db, data.email)
     user.last_active_at = utcnow()
-    token = new_session(db, user.id)
+    token = _new_session(db, user.id)
     settings = await queries.get_settings_row(db, user.id)
     await db.commit()
     return AuthResult(user, settings, token)
@@ -123,7 +108,7 @@ async def login(db: AsyncSession, data: LoginRequest) -> AuthResult:
 
 async def get_user_for_token(db: AsyncSession, token: str) -> User | None:
     now = utcnow()
-    user = await queries.get_user_for_token(db, hash_token(token), now)
+    user = await queries.get_user_for_token(db, _token_hash(token), now)
     if user and user.last_active_at.date() != now.date():
         user.last_active_at = now
         await db.commit()
@@ -135,18 +120,22 @@ async def get_user_settings(db: AsyncSession, user: User) -> UserSettings:
 
 
 async def logout(db: AsyncSession, token: str) -> None:
-    await companion_sessions.end_for_token(db, hash_token(token))
-    await queries.revoke_session(db, hash_token(token), utcnow())
+    user = await queries.get_user_for_token(db, _token_hash(token), utcnow())
+    if user and not user.demo:  # on the demo, other visitors' conversations carry on
+        await companion_sessions.end_for_token(db, _token_hash(token))
+    await queries.revoke_session(db, _token_hash(token), utcnow())
     await db.commit()
 
 
 async def revoke_other_sessions(db: AsyncSession, user: User, keep_token: str) -> None:
     """Sign out everywhere but here. The caller commits."""
     await companion_sessions.end_all(db, user.id)
-    await queries.revoke_user_sessions(db, user.id, utcnow(), keep=hash_token(keep_token))
+    await queries.revoke_user_sessions(db, user.id, utcnow(), keep=_token_hash(keep_token))
 
 
 async def logout_all(db: AsyncSession, user: User) -> None:
+    if user.demo:  # it would sign other visitors out
+        raise DemoAccountError
     await companion_sessions.end_all(db, user.id)
     await queries.revoke_user_sessions(db, user.id, utcnow())
     await db.commit()

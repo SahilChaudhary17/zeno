@@ -31,6 +31,7 @@ import {
 import { CompanionDock } from '@/shared/components/companion-dock'
 import { FocusAlarm } from '@/shared/components/focus-alarm'
 import { NotificationBell } from '@/shared/components/notification-bell'
+import { OwnAccountButton } from '@/shared/components/own-account-button'
 import { Button } from '@/shared/components/ui/button'
 import {
   DropdownMenu,
@@ -150,9 +151,11 @@ function AccountMenu() {
             <Link to="/profile">{strings.nav.profile}</Link>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => run(logout)}>{strings.nav.logout}</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => run(logoutAll)}>
-            {strings.nav.logoutAll}
-          </DropdownMenuItem>
+          {!user?.demo && (
+            <DropdownMenuItem onSelect={() => run(logoutAll)}>
+              {strings.nav.logoutAll}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       {error && (
@@ -208,6 +211,17 @@ function SideLinks() {
         </DropdownMenu>
       )}
     </>
+  )
+}
+
+function DemoBanner() {
+  const { user } = useAuth()
+  if (!user?.demo) return null
+  return (
+    <aside className="mx-3 mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2 text-center text-xs">
+      <p>{strings.demo.banner}</p>
+      <OwnAccountButton />
+    </aside>
   )
 }
 
@@ -281,6 +295,7 @@ function ShellInner() {
       </nav>
 
       <div className="pb-20 md:pb-0">
+        <DemoBanner />
         <Outlet />
       </div>
 

@@ -29,7 +29,7 @@ _NONE: frozenset[Intent] = frozenset()
 _TOPIC_NAMES = {
     "money": "expense bill jar trip",
     "health": "water steps sleep food workout mood yoga practice athlete",
-    "schedule": "block event reminder day stop close_day calendar",
+    "schedule": "block event reminder day stop close_day",
     "tasks": "task habit focus goal milestone",
     "notes": "note gratitude journal review",
     "study": "book reading card subject",
@@ -421,16 +421,6 @@ _add(
     notes.day_close,
     "Day closed",
     sources=_UI,
-    max_per_turn=1,
-)
-_add(
-    "calendar.sync",
-    "Sync, refresh or update the user's Google Calendar now: bring in its latest events.",
-    events.CalendarSyncArgs,
-    events.calendar_sync,
-    "Synced Google Calendar",
-    intents=("plan",),
-    sources=frozenset({"llm"}),
     max_per_turn=1,
 )
 _add(

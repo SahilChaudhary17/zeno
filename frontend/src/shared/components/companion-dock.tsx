@@ -5,6 +5,7 @@ import { CloseDayBar } from '@/shared/components/close-day-bar'
 import { PostcardDialog } from '@/shared/components/postcard-dialog'
 import { CompanionChat } from '@/shared/components/companion-chat'
 import { DayPanel, NoteForm } from '@/shared/components/day-panel'
+import { OwnAccountButton } from '@/shared/components/own-account-button'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
@@ -288,6 +289,8 @@ export function CompanionDock() {
                 }}
                 onUndo={(batchId) => void undo(batchId)}
               />
+
+              {companion.limited && user?.demo && <OwnAccountButton className="mb-2" />}
 
               {closing && (
                 <CloseDayBar closing={closing} busy={busy} onSkip={skipStep} onSettled={settled} />

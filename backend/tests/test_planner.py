@@ -146,7 +146,7 @@ async def test_other_users_rows_are_invisible(client: AsyncClient) -> None:
         "/api/v1/auth/signup",
         json={
             "email": "kim@example.com",
-            "password": "password123",
+            "password": "Password-123",
             "display_name": "Kim",
             "country": "US",
             "timezone": "Europe/London",
@@ -174,10 +174,10 @@ async def test_settings_export_and_delete(client: AsyncClient, db: Sessions) -> 
     password = PASSWORD
     changed = await client.post(
         "/api/v1/me/password",
-        json={"current_password": password, "new_password": "another-password"},
+        json={"current_password": password, "new_password": "Another-password1"},
     )
     if changed.status_code == 204:
-        password = "another-password"
+        password = "Another-password1"
     assert changed.status_code == 204, changed.text
     done = await client.request("DELETE", "/api/v1/privacy/account", json={"password": password})
     assert done.status_code == 204, done.text

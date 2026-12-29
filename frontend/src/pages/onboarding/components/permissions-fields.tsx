@@ -12,6 +12,17 @@ interface PermissionsFieldsProps {
 export function PermissionsFields({ answers }: PermissionsFieldsProps) {
   const [mic, setMic] = useState<'unknown' | 'allowed' | 'denied'>('unknown')
 
+  const [place, setPlace] = useState<'unknown' | 'allowed' | 'denied'>('unknown')
+
+  // Permission only: the banners read the location themselves once it is granted.
+  function askForLocation() {
+    if (!navigator.geolocation) return setPlace('denied')
+    navigator.geolocation.getCurrentPosition(
+      () => setPlace('allowed'),
+      (failure) => setPlace(failure.code === failure.PERMISSION_DENIED ? 'denied' : 'unknown'),
+    )
+  }
+
   async function askForMic() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -31,6 +42,22 @@ export function PermissionsFields({ answers }: PermissionsFieldsProps) {
         </Button>
         {mic === 'denied' && (
           <FieldDescription role="alert">{strings.onboarding.micDenied}</FieldDescription>
+        )}
+      </Field>
+      <Field>
+        <FieldDescription>{strings.onboarding.locationExplainer}</FieldDescription>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={askForLocation}
+          disabled={place === 'allowed'}
+        >
+          {place === 'allowed'
+            ? strings.onboarding.locationAllowed
+            : strings.onboarding.locationAllow}
+        </Button>
+        {place === 'denied' && (
+          <FieldDescription role="alert">{strings.onboarding.locationDenied}</FieldDescription>
         )}
       </Field>
       <Field orientation="horizontal">

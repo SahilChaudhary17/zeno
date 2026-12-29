@@ -2,7 +2,6 @@
 
 Tasks reach further: late ones, and today plus the next week, since people move them by weekday
 ("move Friday's gym to Monday"). A weekday name means the next such day, at most a week ahead.
-Events too: all of the coming week's ("what meetings do I have tomorrow?"), then the next ones.
 """
 
 from datetime import UTC, date, datetime, time, timedelta
@@ -16,6 +15,7 @@ from app.orm.models import (
     Bill,
     Block,
     Book,
+    Card,
     Chore,
     Event,
     Expense,
@@ -28,6 +28,7 @@ from app.orm.models import (
     Person,
     Plant,
     Reminder,
+    Stop,
     Subject,
     Task,
     User,
@@ -35,7 +36,6 @@ from app.orm.models import (
 )
 from app.services.day import focus_timer
 from app.services.day import service as day_service
-from app.services.google_calendar import companion as google_calendar
 from app.services.pages import goals as goals_page
 from app.services.pages.common import owned
 from app.services.tools.context import now_utc
@@ -43,8 +43,6 @@ from app.services.tools.handlers.goals import MAX_GOALS
 from app.services.tools.refs import RefMap
 
 TASK_DAYS_AHEAD = 7
-EVENT_DAYS_AHEAD = 7
-MAX_EVENTS = 40  # a busy week of meetings and the next few after it
 RECENT_DONE = 5  # completed goals and trips shown, so "that wasn't done after all" finds them
 TRIP_DAYS_BACK = 30  # a trip this recent and not marked done can still be completed
 
@@ -75,10 +73,6 @@ async def build(db: AsyncSession, user: User) -> tuple[dict[str, Any], RefMap]:
         db, user.id, today, today + timedelta(days=TASK_DAYS_AHEAD), done_since=midnight
     )
     late = await queries.overdue_tasks(db, user.id, today)  # open ones; `week` adds done ones
-    coming = await queries.events_between(
-        db, user.id, today, today + timedelta(days=EVENT_DAYS_AHEAD)
-    )
-    later = await queries.upcoming_events(db, user.id, today + timedelta(days=EVENT_DAYS_AHEAD + 1))
     tasks = [
         {
             "ref": refs.add(Task, t.id),
@@ -138,13 +132,9 @@ async def build(db: AsyncSession, user: User) -> tuple[dict[str, Any], RefMap]:
                 "date": e.date.isoformat(),
                 **({"start": e.start.strftime("%H:%M")} if e.start else {}),
                 **({"end": e.end.strftime("%H:%M")} if e.end else {}),
-                **({"category": e.category} if e.category else {}),
-                # Imported from Google Calendar; its title was written by others.
-                **({"from_google": True} if e.source == "google" else {}),
             }
-            for e in [*coming, *later][:MAX_EVENTS]
+            for e in day.events[:10]
         ],
-        "google_calendar": await google_calendar.for_model(db, user),
         "expenses_today": [
             {"ref": refs.add(Expense, x.id), "label": x.label, "amount_minor": x.amount_minor}
             for x in spent
@@ -243,6 +233,21 @@ async def _planner(db: AsyncSession, user: User, today: date, refs: RefMap) -> d
             for b in await some(Book)
         ],
         "trips": trips,
+        "trip_stops": [
+            {
+                "ref": refs.add(Stop, s.id),
+                "trip": refs.lookup("e", s.event_id),
+                "day_no": s.day_no,
+                "name": s.name,
+                "stay_minutes": s.stay_minutes,
+                "mode": s.mode,
+            }
+            for s in await some(Stop, Stop.event_id.in_([e.id for e in current[:15]]), limit=30)
+        ],
+        "cards": [
+            {"ref": refs.add(Card, c.id), "deck": c.deck, "front": c.front}
+            for c in await some(Card, limit=20)
+        ],
         "subjects": [{"ref": refs.add(Subject, s.id), "name": s.name} for s in await some(Subject)],
         "meals": [
             {"ref": refs.add(Meal, m.id), "title": m.title, "date": m.date.isoformat()}

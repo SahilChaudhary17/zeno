@@ -18,14 +18,12 @@ from app.custom_types.companion import (
 from app.custom_types.tools import CompanionResponse, Outcome, TurnMeta
 from app.orm.models import CompanionTurn, ToolExecution, User
 from app.services.companion import context, history, prompt_builder, sessions
-from app.services.google_calendar import companion as google_calendar
 from app.services.sarvam import client as sarvam
 from app.services.tools import executor
 from app.services.tools.registry import TOOLS
 
 ALSO_ALLOW = 0.5  # a second intent or topic in the same sentence unlocks its tools too
 CAPTURE = frozenset({"task.create", "note.add", "reminder.create"})  # catch-alls
-SYNC = "calendar.sync"
 MAX_TEXT = 12_000  # about ten minutes of speech
 # A direct command from the user, so no model is asked.
 UNDO = re.compile(
@@ -259,26 +257,17 @@ async def run_text(
     if isinstance(turn, ToolCallsTurn):
         if [c.tool for c in turn.tool_calls] == ["close_day.start"]:
             return await close_day()
-        calls = [(c.tool, c.args) for c in turn.tool_calls]
-        # A sync waits on Google and commits as it goes, so it runs beside the batch.
-        synced = None
-        if any(name == SYNC for name, _ in calls) and SYNC in allowed:
-            synced = await google_calendar.sync_reply(db, user)
-            calls = [call for call in calls if call[0] != SYNC]
-            if not calls:
-                return await reply("answer", synced)
         return await executor.execute(
             db,
             user,
             request_id=request_id,
-            calls=calls,
+            calls=[(c.tool, c.args) for c in turn.tool_calls],
             source="llm",
             allowed=allowed,
             refs=refs.ids,
             meta=meta,
             logged=await _logged(db, user.id, session.id),
             follow_up=_plain(turn.follow_up) if turn.follow_up else None,
-            note=synced,
         )
     if isinstance(turn, ClarifyTurn):
         return await reply("clarify", _plain(turn.question))

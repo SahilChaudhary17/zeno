@@ -20,7 +20,6 @@ const standup = (date: string): Meeting => ({
   title: 'Standup',
   kind: 'other',
   category: 'work',
-  source: 'zeno',
 })
 
 afterEach(() => vi.unstubAllGlobals())
@@ -30,7 +29,7 @@ test('meetings show in Your day next to blocks', async () => {
   openHome()
 
   expect(await screen.findByText('Standup')).toBeInTheDocument()
-  expect(screen.getByText('Deep work')).toBeInTheDocument()
+  expect(screen.getAllByText('Deep work')[0]).toBeInTheDocument() // the dial may name it too
   expect(screen.getByText('1 block · 1 meeting · 2h planned')).toBeInTheDocument()
 })
 

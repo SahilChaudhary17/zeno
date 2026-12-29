@@ -40,11 +40,3 @@ async def require_user(db: DbSession, token: SessionToken = None) -> User:
 
 
 CurrentUser = Annotated[User, Depends(require_user)]
-
-
-async def optional_user(db: DbSession, token: SessionToken = None) -> User | None:
-    """The signed-in user, or None: for pages a browser opens either way."""
-    return await service.get_user_for_token(db, token) if token else None
-
-
-MaybeUser = Annotated[User | None, Depends(optional_user)]

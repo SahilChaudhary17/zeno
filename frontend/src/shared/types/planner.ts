@@ -82,8 +82,6 @@ export interface PlanEvent {
   budget_minor: number | null
   /** Trips only: the day it was marked done. */
   completed_on: string | null
-  /** `google`: imported from Google Calendar. */
-  source: 'zeno' | 'google'
 }
 
 export interface PlanTask {

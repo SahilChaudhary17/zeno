@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiRequestError, useApi } from '@/shared/hooks/use-api'
 import { AuthContext, type AuthState } from '@/shared/lib/auth-context-object'
-import type {
-  GoogleSignupRequest,
-  LoginRequest,
-  MeResponse,
-  OnboardingRequest,
-  SignupRequest,
-} from '@/shared/types/api'
+import type { LoginRequest, MeResponse, OnboardingRequest, SignupRequest } from '@/shared/types/api'
 
 interface AuthProviderProps {
   children: ReactNode
@@ -42,7 +36,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [])
 
   const value = useMemo(() => {
-    const signIn = async (path: string, body: object) => {
+    const signIn = async (path: string, body: LoginRequest | SignupRequest) => {
       const me = await api<MeResponse>(path, { method: 'POST', body })
       setState({ status: 'authed', user: me.user })
     }
@@ -60,8 +54,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       retry,
       login: (request: LoginRequest) => signIn('/auth/login', request),
       signup: (request: SignupRequest) => signIn('/auth/signup', request),
-      googleLink: (password: string) => signIn('/auth/google/link', { password }),
-      googleSignup: (request: GoogleSignupRequest) => signIn('/auth/google/signup', request),
       completeOnboarding: async (request: OnboardingRequest) => {
         const me = await api<MeResponse>('/onboarding/complete', { method: 'POST', body: request })
         setState({ status: 'authed', user: me.user })

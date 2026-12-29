@@ -1,10 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { ConsentFields } from '@/pages/signup/components/consent-fields'
-import { CountryField } from '@/pages/signup/components/country-field'
-import { useCountryChoice } from '@/pages/signup/hooks/use-country-choice'
-import { GoogleButton } from '@/shared/components/google/google-button'
-import { OrDivider } from '@/shared/components/google/or-divider'
+import { CriteriaList, PasswordCriteria } from '@/shared/components/criteria-list'
 import { Button } from '@/shared/components/ui/button'
 import {
   Field,
@@ -16,39 +12,32 @@ import {
 import { Input } from '@/shared/components/ui/input'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { errorMessage } from '@/shared/lib/error-message'
+import { strongPassword, validEmail } from '@/shared/lib/password'
 import { strings } from '@/shared/lib/strings'
 
 export function SignupForm() {
   const { signup } = useAuth()
-  const countryChoice = useCountryChoice()
-  const [acceptTerms, setAcceptTerms] = useState(false)
-  const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const ready = validEmail(email) && strongPassword(password) && password === repeat
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const displayName = String(form.get('name')).trim()
-    const password = String(form.get('password'))
-
-    if (!displayName) return setError(strings.errors.nameRequired)
-    if (password !== String(form.get('confirm-password'))) {
-      return setError(strings.errors.passwordMismatch)
-    }
-    if (!acceptTerms || !ageConfirmed) return setError(strings.errors.mustAccept)
+    if (!ready) return // the lists under the fields say what is missing
 
     setError(null)
     setPending(true)
     try {
       await signup({
-        display_name: displayName,
-        email: String(form.get('email')),
+        email: email.trim(),
         password,
-        country: countryChoice.country,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        accept_terms: acceptTerms,
-        age_confirmed: ageConfirmed,
+        // The notice under the buttons says what creating an account accepts.
+        accept_terms: true,
+        age_confirmed: true,
       })
     } catch (caught) {
       setError(errorMessage(caught))
@@ -57,20 +46,26 @@ export function SignupForm() {
   }
 
   return (
-    <form className="flex flex-col gap-6" onSubmit={handleSubmit}>
-      <FieldGroup className="gap-5">
+    <form className="flex flex-col" onSubmit={handleSubmit}>
+      <FieldGroup className="gap-3 *:data-[slot=field]:gap-1.5">
         <div className="flex flex-col items-center gap-1 text-center">
           <h1 className="text-2xl font-bold">{strings.signup.title}</h1>
           <p className="text-sm text-balance text-muted-foreground">{strings.signup.subtitle}</p>
         </div>
-        <GoogleButton label={strings.google.signUp} />
-        <OrDivider />
         <Field>
-          <FieldLabel htmlFor="name">{strings.fields.name}</FieldLabel>
-          <Input id="name" name="name" autoComplete="name" maxLength={80} required />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="email">{strings.fields.email}</FieldLabel>
+          {/* The email's check sits beside its label, so it adds no height. */}
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel htmlFor="email">{strings.fields.email}</FieldLabel>
+            {email && (
+              <CriteriaList
+                idle={false}
+                className="flex"
+                items={[
+                  { id: 'email', label: strings.passwordRules.email, met: validEmail(email) },
+                ]}
+              />
+            )}
+          </div>
           <Input
             id="email"
             name="email"
@@ -80,9 +75,11 @@ export function SignupForm() {
             pattern="[^@\s]+@[^@\s]+\.[^@\s]+"
             maxLength={254}
             required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={!!email && !validEmail(email)}
           />
         </Field>
-        <CountryField choice={countryChoice} />
         <Field>
           <FieldLabel htmlFor="password">{strings.fields.password}</FieldLabel>
           <Input
@@ -93,8 +90,10 @@ export function SignupForm() {
             minLength={8}
             maxLength={128}
             required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={!!password && !strongPassword(password)}
           />
-          <FieldDescription>{strings.signup.passwordHint}</FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="confirm-password">{strings.fields.confirmPassword}</FieldLabel>
@@ -105,19 +104,28 @@ export function SignupForm() {
             autoComplete="new-password"
             maxLength={128}
             required
+            value={repeat}
+            onChange={(e) => setRepeat(e.target.value)}
+            aria-invalid={!!repeat && repeat !== password}
           />
+          <PasswordCriteria password={password} repeat={repeat} />
         </Field>
-        <ConsentFields
-          acceptTerms={acceptTerms}
-          onAcceptTerms={setAcceptTerms}
-          ageConfirmed={ageConfirmed}
-          onAgeConfirmed={setAgeConfirmed}
-        />
         {error && <FieldError>{error}</FieldError>}
         <Field>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !ready}>
             {pending ? strings.signup.pending : strings.signup.submit}
           </Button>
+          <p className="text-center text-xs text-balance text-muted-foreground">
+            {strings.signup.acceptPrefix}{' '}
+            <a href="/legal/terms" target="_blank" rel="noreferrer" className="underline">
+              {strings.legal.terms}
+            </a>{' '}
+            {strings.signup.acceptAnd}{' '}
+            <a href="/legal/privacy" target="_blank" rel="noreferrer" className="underline">
+              {strings.legal.privacy}
+            </a>{' '}
+            {strings.signup.acceptAge}
+          </p>
           <FieldDescription className="text-center">
             {strings.signup.hasAccount} <Link to="/login">{strings.signup.loginLink}</Link>
           </FieldDescription>

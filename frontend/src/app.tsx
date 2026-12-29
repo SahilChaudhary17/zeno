@@ -9,7 +9,6 @@ import Lifestyle from '@/pages/lifestyle/page'
 import Privacy from '@/pages/legal/sub-pages/privacy/page'
 import Terms from '@/pages/legal/sub-pages/terms/page'
 import Login from '@/pages/login/page'
-import GoogleLink from '@/pages/login/sub-pages/google/page'
 import NotFound from '@/pages/not-found/page'
 import Onboarding from '@/pages/onboarding/page'
 import People from '@/pages/people/page'
@@ -18,7 +17,6 @@ import Reading from '@/pages/reading/page'
 import Review from '@/pages/review/page'
 import Settings from '@/pages/settings/page'
 import Signup from '@/pages/signup/page'
-import GoogleSignup from '@/pages/signup/sub-pages/google/page'
 import Wallet from '@/pages/wallet/page'
 import { AppShell } from '@/shared/components/app-shell'
 import { RequireAuth } from '@/shared/components/require-auth'
@@ -62,9 +60,7 @@ export default function App() {
               </Route>
               <Route element={<RequireGuest />}>
                 <Route path="/login" element={<Login />} />
-                <Route path="/login/google" element={<GoogleLink />} />
                 <Route path="/signup" element={<Signup />} />
-                <Route path="/signup/google" element={<GoogleSignup />} />
               </Route>
               <Route path="/legal/privacy" element={<Privacy />} />
               <Route path="/legal/terms" element={<Terms />} />

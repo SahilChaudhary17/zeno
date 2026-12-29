@@ -53,7 +53,6 @@ so the model never sees database ids.
 | `gratitude.add` | `text` ≤200, `date` | ≤ 3 per date (`gratitude_full`) | 1 | delete | "Added to grateful-for" |
 | `day.close` | `date` | once per date (`already_closed`); UI only | 1 | delete | "Day closed" |
 | `close_day.start` | none | writes nothing; starts the close-the-day questions; model only | 1 | none | "Closing your day" |
-| `calendar.sync` | none | model only; run by the companion beside the batch, never by the executor (a sync waits on Google and commits as it goes); same per-minute limit as Sync now; replies in a sentence (synced, up to date, not connected, reconnect) | 1 | none: Google's events are the source | "Synced Google Calendar" |
 | `journal.write` | `text` ≤12000, `date`, `mode?` `append` (default) or `replace` | one entry per date, ≤12000 in total; previous text kept for undo | 1 | restore previous | "Journal saved" |
 | `steps.add` | `count` | Add steps walked today. | 1 | restore previous | "Added {count} steps ({total} today)" |
 | `sleep.log` | `date`, `bed`, `wake` | Record a night: bed time and wake time, dated the morning. | 1 | restore previous | "Sleep logged: {hours}" |
@@ -67,7 +66,7 @@ so the model never sees database ids.
 | `jar.create` | `name`, `target_minor`, optional `monthly_minor` | Start a savings jar with a target. | 1 | restore previous | "Started jar {name}" |
 | `jar.deposit` | `jar_ref`, `amount_minor` | Put money into a savings jar. | 1 | restore previous | "Saved {amount} in {name}" |
 | `jar.delete` | `jar_ref` | Remove a savings jar. | **2** | restore snapshot | "Removed jar {name}" |
-| `event.update` | `event_ref`, optional `title`, optional `date`, optional `start`, optional `end`, optional `category` | Move or rename a calendar event. An event imported from Google stops following Google once changed, unless only its category changed. | 1 | restore previous | "Updated {title} ({when})" |
+| `event.update` | `event_ref`, optional `title`, optional `date`, optional `start`, optional `end`, optional `category` | Move or rename a calendar event. | 1 | restore previous | "Updated {title} ({when})" |
 | `day.plan` | `date` | Fit the day's open tasks into free time. | 1 | restore previous | "Planned {count} task(s), {left} left over" |
 | `goal.create` | `name`, optional `why`, optional `target_date`, optional `first_step` | ≤ 12 open goals; completed ones don't count (`goal_limit`) | 1 | restore previous | "Added goal {name}" |
 | `goal.update` | `goal_ref`, optional `name`, optional `why`, optional `target_date`, optional `notes`, optional `jar_ref`, optional `habit_ref` | Change a goal or link a jar or habit to it. | 1 | restore previous | "Updated goal {name}" |

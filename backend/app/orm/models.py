@@ -13,10 +13,10 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
-    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.configs.demo import DEMO_EMAIL
 from app.orm.base import Base
 
 # SQLite (tests) only autoincrements INTEGER primary keys.
@@ -35,8 +35,7 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
-    # None: the account signs in only with Google, until a password is set.
-    password_hash: Mapped[str | None] = mapped_column(String(255))
+    password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(10), default="user")
     display_name: Mapped[str] = mapped_column(String(80))
     nickname: Mapped[str | None] = mapped_column(String(40))
@@ -55,6 +54,10 @@ class User(Base):
     def onboarded(self) -> bool:
         return self.onboarded_at is not None
 
+    @property
+    def demo(self) -> bool:
+        return self.email == DEMO_EMAIL
+
 
 class UserSession(Base):
     __tablename__ = "sessions"
@@ -67,49 +70,6 @@ class UserSession(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
-
-
-class UserIdentity(Base):
-    """A way to sign in other than the password: one Google account per user, and per Zeno
-    account. Matched by Google's permanent account ID (`subject`), never by email."""
-
-    __tablename__ = "user_identities"
-    __table_args__ = (
-        UniqueConstraint("provider", "subject", name="uq_user_identities_provider_subject"),
-        UniqueConstraint("user_id", "provider", name="uq_user_identities_user_id_provider"),
-    )
-
-    id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
-    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
-    provider: Mapped[str] = mapped_column(String(20))
-    subject: Mapped[str] = mapped_column(String(255))
-    email: Mapped[str] = mapped_column(String(254))  # as the provider last gave it
-    created_at: Mapped[datetime] = mapped_column(default=utcnow)
-    last_used_at: Mapped[datetime] = mapped_column(default=utcnow)
-
-
-class OAuthFlow(Base):
-    """One Google sign-in in progress, tied to one browser by a cookie. Short-lived and
-    single-use: `started` waits for Google's answer; `link` and `signup` wait for the person's
-    next step; `confirmed` lets a signed-in person set a first password."""
-
-    __tablename__ = "oauth_flows"
-
-    id: Mapped[int] = mapped_column(_PrimaryKey, primary_key=True)
-    binding_hash: Mapped[str] = mapped_column(String(64), index=True)  # sha256 of the cookie
-    state_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
-    intent: Mapped[str] = mapped_column(String(10))  # signin | link | reauth
-    stage: Mapped[str] = mapped_column(String(10))  # started | link | signup | confirmed
-    user_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
-    code_verifier: Mapped[str | None] = mapped_column(String(128))
-    nonce: Mapped[str | None] = mapped_column(String(64))
-    subject: Mapped[str | None] = mapped_column(String(255))
-    email: Mapped[str | None] = mapped_column(String(254))
-    name: Mapped[str | None] = mapped_column(String(80))
-    created_at: Mapped[datetime] = mapped_column(default=utcnow)
-    expires_at: Mapped[datetime] = mapped_column(index=True)
 
 
 class UserSettings(Base):
@@ -281,54 +241,9 @@ class Bill(_Owned, Base):
     deleted_at: Mapped[datetime | None]
 
 
-class GoogleConnection(_Owned, Base):
-    """One user's read-only access to a Google account's calendars. One per user. The refresh
-    token is stored only encrypted."""
-
-    __tablename__ = "google_connections"
-    __table_args__ = (UniqueConstraint("user_id", name="uq_google_connections_user_id"),)
-
-    subject: Mapped[str] = mapped_column(String(255))  # the Google account, by its ID
-    email: Mapped[str] = mapped_column(String(254))
-    refresh_token_enc: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(10), default="active")  # active | reconnect
-    last_synced_at: Mapped[datetime | None]
-    sync_started_at: Mapped[datetime | None]  # set while a sync runs: one at a time
-    last_error: Mapped[str | None] = mapped_column(String(40))
-    # Sarvam picks a category for each newly imported event, from its title alone.
-    auto_categorise: Mapped[bool] = mapped_column(default=True, server_default=true())
-    created_at: Mapped[datetime] = mapped_column(default=utcnow)
-
-
-class GoogleCalendar(_Owned, Base):
-    """A calendar of the connected Google account. Only `selected` ones are imported."""
-
-    __tablename__ = "google_calendars"
-    __table_args__ = (
-        UniqueConstraint(
-            "connection_id", "calendar_id", name="uq_google_calendars_connection_calendar"
-        ),
-    )
-
-    connection_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("google_connections.id", ondelete="CASCADE"), index=True
-    )
-    calendar_id: Mapped[str] = mapped_column(String(255))  # Google's ID
-    name: Mapped[str] = mapped_column(String(120))
-    color: Mapped[str | None] = mapped_column(String(9))
-    primary: Mapped[bool] = mapped_column(default=False)
-    selected: Mapped[bool] = mapped_column(default=False)
-
-
 class Event(_Owned, Base):
     __tablename__ = "events"
-    __table_args__ = (
-        _by_user_date("events"),
-        # One row per Google event and day: a multi-day event has one on each day.
-        UniqueConstraint(
-            "google_calendar_id", "external_id", "google_date", name="uq_events_google_event_day"
-        ),
-    )
+    __table_args__ = (_by_user_date("events"),)
 
     date: Mapped[date]
     title: Mapped[str] = mapped_column(String(80))
@@ -339,16 +254,6 @@ class Event(_Owned, Base):
     category: Mapped[str | None] = mapped_column(String(10))
     budget_minor: Mapped[int | None] = mapped_column(BigInteger)
     completed_on: Mapped[_Date | None]  # trips only: the day the user said it was done
-    # Imported from Google: `source` "google", its calendar, Google's event ID and the day it
-    # is on in Google (`date` can be moved in Zeno; this can't). Once edited in Zeno
-    # (`edited_at`), Google's changes no longer apply to it.
-    source: Mapped[str] = mapped_column(String(10), default="zeno", server_default="zeno")
-    google_calendar_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("google_calendars.id", ondelete="SET NULL")
-    )
-    external_id: Mapped[str | None] = mapped_column(String(1024))
-    google_date: Mapped[_Date | None]
-    edited_at: Mapped[datetime | None]
 
 
 class Note(_Owned, Base):

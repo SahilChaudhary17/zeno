@@ -36,20 +36,6 @@ class Settings(BaseSettings):
     wake_phrase: str = "Hey Zeno"
     wake_phrase_variants: str = "hey xeno,hey zino,hey zenno,hi zeno,hello zeno,okay zeno,yo zeno"
     wake_pause_ms: int = 2500  # quiet that ends a command
-    # Sign in with Google. Unset client ID: the Google button reports "not available".
-    google_client_id: str | None = None
-    google_client_secret: str | None = None
-    # Where the browser reaches the app; Google redirects back to it. No trailing slash.
-    public_origin: str = "http://localhost:5173"
-    # Google's endpoints. Tests and local UI checks point these at a stand-in.
-    google_auth_endpoint: str = "https://accounts.google.com/o/oauth2/v2/auth"
-    google_token_endpoint: str = "https://oauth2.googleapis.com/token"
-    google_jwks_url: str = "https://www.googleapis.com/oauth2/v3/certs"
-    google_starts_per_day: int = 5000  # across all users, so the flow table can't be flooded
-    google_revoke_endpoint: str = "https://oauth2.googleapis.com/revoke"
-    google_calendar_api: str = "https://www.googleapis.com/calendar/v3"
-    # Fernet key that encrypts stored Google refresh tokens. Unset: calendar import is off.
-    token_encryption_key: str | None = None
 
 
 @lru_cache

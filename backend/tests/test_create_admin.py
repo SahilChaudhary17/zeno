@@ -22,7 +22,7 @@ async def test_promotes_an_existing_account_without_changing_its_password(
 ) -> None:
     await signup(client)
     async with db() as session:
-        data = SignupRequest(**SIGNUP | {"password": "another-password"})
+        data = SignupRequest(**SIGNUP | {"password": "Another-password1"})
         assert "promoted" in await create_admin(session, data)
         assert (await session.scalars(select(User.role))).all() == ["admin"]
 

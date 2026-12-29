@@ -1,4 +1,4 @@
-import type { CountryChoice } from '@/pages/signup/hooks/use-country-choice'
+import type { CountryChoice } from '@/shared/hooks/use-country-choice'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field'
 import { NativeSelect, NativeSelectOption } from '@/shared/components/ui/native-select'
 import { strings } from '@/shared/lib/strings'
@@ -11,6 +11,7 @@ export function CountryField({ choice }: { choice: CountryChoice }) {
       <FieldLabel htmlFor="country">{strings.fields.country}</FieldLabel>
       <NativeSelect
         id="country"
+        name="country"
         className="w-full"
         autoComplete="country"
         value={country}

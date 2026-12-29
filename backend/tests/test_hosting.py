@@ -14,7 +14,7 @@ from tests.conftest import wav
 def signup(email: str) -> dict[str, object]:
     return {
         "email": email,
-        "password": "correct horse battery",
+        "password": "Correct horse battery 1",
         "display_name": "Test",
         "country": "IN",
         "timezone": "Asia/Kolkata",

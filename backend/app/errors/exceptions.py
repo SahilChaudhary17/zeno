@@ -40,6 +40,17 @@ class RateLimitedError(AppError):
     message = "That's a lot at once. Wait a minute and try again."
 
 
+class DemoLimitError(RateLimitedError):
+    code = "demo_limit"
+    message = "The shared demo account has hit its limit. Create your own free account to carry on."
+
+
+class DemoAccountError(AppError):
+    status_code = 403
+    code = "demo_account"
+    message = "That's turned off on the shared demo account. Create your own account to use it."
+
+
 class SignupsFullError(AppError):
     status_code = 429
     code = "signups_full"
@@ -92,39 +103,3 @@ class NothingToSayError(AppError):
     status_code = 404
     code = "not_found"
     message = "There's no reply to read out."
-
-
-class PasswordRequiredError(AppError):
-    status_code = 409
-    code = "password_required"
-    message = "Set a password first."
-
-
-class GoogleUnavailableError(AppError):
-    status_code = 503
-    code = "google_unavailable"
-    message = "Sign in with Google isn't available right now."
-
-
-class GoogleFlowExpiredError(AppError):
-    status_code = 410
-    code = "google_expired"
-    message = "That Google sign-in has expired. Start again."
-
-
-class GoogleConfirmRequiredError(AppError):
-    status_code = 403
-    code = "google_confirm_required"
-    message = "Confirm with Google first, then set your password within 5 minutes."
-
-
-class GoogleCalendarError(AppError):
-    status_code = 502
-    code = "google_calendar_failed"
-    message = "Google Calendar didn't answer. Try again in a while."
-
-
-class NotConnectedError(AppError):
-    status_code = 404
-    code = "not_connected"
-    message = "Google Calendar isn't connected."

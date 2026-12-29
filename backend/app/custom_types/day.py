@@ -68,7 +68,6 @@ class EventOut(_Row):
     start: time | None = None
     end: time | None = None
     category: str | None = None
-    source: Literal["zeno", "google"] = "zeno"
 
     @field_serializer("start", "end")
     def _hh_mm(self, value: time | None) -> str | None:
@@ -85,7 +84,6 @@ class MeetingOut(_Row):
     title: str
     kind: Literal["trip", "birthday", "other"]
     category: str | None = None
-    source: Literal["zeno", "google"] = "zeno"
 
     @field_serializer("start", "end")
     def _hh_mm(self, value: time) -> str:

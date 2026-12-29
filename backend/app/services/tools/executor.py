@@ -91,10 +91,8 @@ async def execute(
     meta: TurnMeta | None = None,
     logged: frozenset[str] = frozenset(),
     follow_up: str | None = None,
-    note: str | None = None,
 ) -> CompanionResponse:
-    """Run a batch. Rejections are reported per call; any crash rolls the whole batch back.
-    `note` goes before the reply: what was done for the same message outside the batch."""
+    """Run a batch. Rejections are reported per call; any crash rolls the whole batch back."""
     if (stored := await stored_response(db, user.id, request_id)) is not None:
         return stored
 
@@ -246,7 +244,7 @@ async def execute(
         outcome=outcome,
         transcript=meta.transcript,
         intent=meta.intent_out(),
-        reply_text=" ".join(part for part in (note, reply, follow_up) if part),
+        reply_text=f"{reply} {follow_up}" if follow_up else reply,
         follow_up=follow_up,
         executed=items,
         rejected=rejected,

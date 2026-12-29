@@ -59,9 +59,11 @@ export function About({ user }: { user: User }) {
         <Button variant="outline" onClick={() => attempt(logout)}>
           {strings.nav.logout}
         </Button>
-        <Button variant="outline" onClick={() => attempt(logoutAll)}>
-          {strings.nav.logoutAll}
-        </Button>
+        {!user.demo && (
+          <Button variant="outline" onClick={() => attempt(logoutAll)}>
+            {strings.nav.logoutAll}
+          </Button>
+        )}
       </div>
     </SectionCard>
   )

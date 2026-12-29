@@ -15,7 +15,7 @@ from app.custom_types.companion import (
     VoiceConfig,
 )
 from app.custom_types.tools import CompanionResponse
-from app.errors.exceptions import BadAudioError, NothingToSayError, RateLimitedError
+from app.errors.exceptions import BadAudioError, NothingToSayError
 from app.middlewares.auth import CurrentUser, DbSession
 from app.orm import auth_queries
 from app.services.audio import duration
@@ -30,6 +30,10 @@ router = APIRouter()
 MAX_SEGMENTS = 60  # ten minutes of speech, cut at pauses
 MAX_SEGMENT_BYTES = 2_000_000  # well over 30 s of browser opus, Sarvam's REST limit
 QUOTA = "You've used today's voice time. You can still type, and voice is back tomorrow."
+DEMO_QUOTA = (
+    "The shared demo account has used today's voice time. You can still type, or create your "
+    "own free account to keep talking."
+)
 
 
 @router.get("/companion/voice-config")
@@ -47,7 +51,7 @@ async def companion_text(
     data: CompanionTextRequest, db: DbSession, user: CurrentUser
 ) -> CompanionResponse:
     user_id = user.id
-    await limits.check_calls(db, user_id, "text")
+    await limits.check_calls(db, user, "text")
     if not await limits.take_companion_call(db):
         return CompanionResponse(
             request_id=data.request_id,
@@ -88,7 +92,7 @@ async def companion_transcribe(
     if len(audio) > MAX_SEGMENTS:
         raise BadAudioError()
     user_id = user.id
-    await limits.check_calls(db, user_id, "transcribe")
+    await limits.check_calls(db, user, "transcribe")
     clips = []
     for part in audio:
         mime = (part.content_type or "").split(";")[0]
@@ -107,9 +111,10 @@ async def companion_transcribe(
         )
 
     seconds_used = sum(seconds for _, _, seconds in clips)
-    charged = await limits.reserve_voice(db, user_id, seconds_used)
+    quota = DEMO_QUOTA if user.demo else QUOTA
+    charged = await limits.reserve_voice(db, user, seconds_used)
     if charged is None:
-        return stop(QUOTA, "quota_exceeded")
+        return stop(quota, "quota_exceeded")
     if not await limits.reserve_global_voice(db, charged, seconds_used):
         await limits.refund_voice(db, user_id, charged, seconds_used)
         return stop(orchestrator.BUSY, "quota_exceeded")
@@ -137,7 +142,7 @@ async def companion_transcribe(
 async def companion_speech(data: SpeechRequest, db: DbSession, user: CurrentUser) -> SpeechResponse:
     """A reply or a fixed line, spoken. The audio is made for this request and not stored."""
     user_id = user.id
-    await limits.check_calls(db, user_id, "speech")
+    await limits.check_calls(db, user, "speech")
     if data.line:
         text, asks_more = speech.LINES[data.line], False
     else:
@@ -145,8 +150,9 @@ async def companion_speech(data: SpeechRequest, db: DbSession, user: CurrentUser
         if not stored:
             raise NothingToSayError()
         text, asks_more = speech.spoken(stored)
-    if not await limits.reserve_speech(db, user_id, len(text)):
-        raise RateLimitedError
+    refusal = limits.over_limit(user)
+    if not await limits.reserve_speech(db, user, len(text)):
+        raise refusal
     usage.start()
     try:
         text, language = await speech.in_language(text, data.language)

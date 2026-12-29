@@ -31,8 +31,5 @@
     { "source": "/api/(.*)", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "frontend" } }
   ],
-  "crons": [
-    { "path": "/api/v1/cron/purge", "schedule": "0 3 * * *" },
-    { "path": "/api/v1/cron/google-sync", "schedule": "30 4 * * *" }
-  ]
+  "crons": [{ "path": "/api/v1/cron/purge", "schedule": "0 3 * * *" }]
 }
