@@ -48,7 +48,8 @@ No winging it. And until you say the magic words, nothing leaves your device.
 
 ## Sarvam runs the show
 
-Five models, one sentence, start to finish:
+Five Sarvam AI products: **Saaras**, **Sarvam Prism**, **Sarvam 105B**, **Sarvam Translate** and **Bulbul**.
+One sentence, start to finish:
 
 ```mermaid
 flowchart LR
@@ -61,13 +62,13 @@ flowchart LR
     TTS --> You
 ```
 
-| Model | Its gig |
-|---|---|
-| **Saaras** (`saaras:v4`) | Hears you, and figures out which language you’re speaking |
-| **Prism** (`sarvam-prism`) | Plan, log, note or question? Hands over only the tools that fit |
-| **Sarvam-105B** (`sarvam-105b`) | The brains: picks the actions, follows the conversation, asks when unsure |
-| **Sarvam-Translate** (`sarvam-translate:v1`) | Flips the reply into your language |
-| **Bulbul** (`bulbul:v4-flash`) | Says it out loud |
+| Sarvam product | Its gig | In the code |
+|---|---|---|
+| **Saaras** (`saaras:v4`) speech to text | Hears your commands and journal dictation, and spots the language | [`transcribe`](backend/app/services/sarvam/client.py) |
+| **Sarvam Prism** (`sarvam-prism`) decisions | Plan, log, note or question? Hands over only the tools that fit | [`triage`](backend/app/services/sarvam/client.py) |
+| **Sarvam 105B** (`sarvam-105b`) chat with tools | The brains: picks the actions, follows the conversation, asks when unsure | [`orchestrator.py`](backend/app/services/companion/orchestrator.py) |
+| **Sarvam Translate** (`sarvam-translate:v1`) | Flips the reply into your language | [`speech.py`](backend/app/services/companion/speech.py) |
+| **Bulbul** (`bulbul:v4-flash`) text to speech | Says it out loud | [`speak`](backend/app/services/sarvam/client.py) |
 
 It all goes through [`client.py`](backend/app/services/sarvam/client.py). One door in, one door out.
 
@@ -77,10 +78,23 @@ It all goes through [`client.py`](backend/app/services/sarvam/client.py). One do
 - Forcing tool calls made Sarvam-105B pick worse. Letting it think won.
 - If translation fumbles a number, you get the English. Nobody wants a surprise zero on their lunch bill.
 
+## Speaks your language
+
+Talk in **Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi or Odia**, or in
+English. With spoken replies on, Zeno answers aloud in the language you used. The screens and typed replies
+are in English, and the wake phrase is *“Hey Zeno”*.
+
 ## What you get
 
-- **Today at a glance:** a 24-hour dial, your top three, habits, focus timer, spending, streaks and a day score.
-- **The rest of life, covered:** calendar, goals, health, wallet, people, reading, journal, weekly review and lifestyle.
+- **Today at a glance:** a 24-hour dial, your top three, timeline, habits, water, steps, mood, spending,
+  weather, streaks and a day score.
+- **Focus on tap:** *“start a 25 minute focus”*, then pause, stretch or stop it by voice.
+- **Plan it:** calendar, day planning that fits tasks into free time, goals with milestones, and a weekly review.
+- **Money:** expenses, bills and savings jars.
+- **Health:** sleep, meals with a grocery list, and workouts.
+- **Mind:** a journal you can dictate, gratitude, moods and a reading shelf.
+- **People and home:** who to call, birthdays, rotating chores and plants.
+- **Lifestyle:** yoga and breathing, running goals, study subjects with flash cards, and trip itineraries.
 - **A clean finish:** say *“close my day”* and talk it through: leftovers, gratitude, how it went and
   tomorrow’s top task. You get a postcard.
 - **Tell us when it breaks:** say *“report a bug: the calendar won’t scroll”* and it reaches the team, without your name.
