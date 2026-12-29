@@ -327,7 +327,7 @@ async def postcard(db: AsyncSession, user: User, day: date) -> Postcard:
         tasks_done=sum(1 for t in snap.tasks if t.done),
         tasks_total=len(snap.tasks),
         habits_done=sum(1 for h in snap.habits if day in h.done_dates),
-        habits_total=len(snap.habits),
+        habits_total=sum(1 for h in snap.habits if h.due or day in h.done_dates),
         focus_minutes=snap.focus.minutes,
         blocks=len(snap.blocks),
         water=snap.water.value,

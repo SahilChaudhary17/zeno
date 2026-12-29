@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-NotificationKind = Literal["reminder", "block", "close_day", "bill", "water", "streak"]
+NotificationKind = Literal["reminder", "block", "close_day", "bill", "water", "streak", "focus"]
 
 
 class NotificationOut(BaseModel):

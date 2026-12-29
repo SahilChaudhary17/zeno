@@ -2,6 +2,7 @@ import { ListTodo, Plus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { SectionCard } from '@/shared/components/section-card'
 import { TaskRow } from '@/pages/home/components/task-row'
+import { taskFields } from '@/pages/home/lib/task-form'
 import type { HomeData } from '@/pages/home/types/home'
 import { ToolFormDialog } from '@/shared/components/tool-form-dialog'
 import { Button } from '@/shared/components/ui/button'
@@ -50,36 +51,7 @@ export function TodayList({ day }: Pick<HomeData, 'day'>) {
               {strings.home.add}
             </Button>
           }
-          fields={[
-            {
-              name: 'title',
-              label: strings.forms.taskTitle,
-              type: 'text',
-              maxLength: 120,
-              required: true,
-            },
-            {
-              name: 'minutes',
-              label: strings.forms.minutes,
-              type: 'number',
-              min: 5,
-              max: 480,
-            },
-            {
-              name: 'category',
-              label: strings.forms.category,
-              type: 'select',
-              initial: '',
-              options: [
-                { value: '', label: strings.forms.noCategory },
-                ...Object.entries(strings.forms.categories).map(([value, label]) => ({
-                  value,
-                  label,
-                })),
-              ],
-            },
-            { name: 'top_three', label: strings.forms.topThree, type: 'checkbox' },
-          ]}
+          fields={taskFields()}
           build={(v) => ({
             tool: 'task.create',
             args: {

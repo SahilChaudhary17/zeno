@@ -29,6 +29,7 @@ import {
   QuickAddDialog,
 } from '@/shared/components/shell-dialogs'
 import { CompanionDock } from '@/shared/components/companion-dock'
+import { FocusAlarm } from '@/shared/components/focus-alarm'
 import { NotificationBell } from '@/shared/components/notification-bell'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -349,6 +350,7 @@ function ShellInner() {
       />
       <ActivityDrawer open={activityOpen} onOpenChange={setActivityOpen} />
       <CompanionDock />
+      <FocusAlarm />
     </div>
   )
 }

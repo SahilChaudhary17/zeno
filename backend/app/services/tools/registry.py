@@ -4,6 +4,7 @@ from app.custom_types.tools import Intent, Source, ToolArgs, ToolSpec
 from app.services.tools.handlers import (
     blocks,
     events,
+    focus,
     goals,
     habits,
     health,
@@ -49,6 +50,7 @@ def _add(
     sources: frozenset[Source] = _BOTH,
     max_per_turn: int = 20,
     version: int = 1,
+    topic: str | None = None,
 ) -> None:
     assert name not in TOOLS, name
     TOOLS[name] = ToolSpec(
@@ -59,7 +61,7 @@ def _add(
         tier=tier,  # type: ignore[arg-type]
         handler=handler,  # type: ignore[arg-type]
         summary_template=template,
-        topic=_TOPIC_OF[name.split(".")[0]],
+        topic=topic or _TOPIC_OF[name.split(".")[0]],
         intents=frozenset(intents),
         sources=sources,
         max_per_turn=max_per_turn,
@@ -110,7 +112,8 @@ _add(
 )
 _add(
     "task.update",
-    "Edit a task's title, day, estimate, category or top-three flag.",
+    "Edit a task: rename it, move it to another day, change its estimate or category, or "
+    "star or unstar it for the top three.",
     tasks.TaskUpdateArgs,
     tasks.task_update,
     "Updated task {title}",
@@ -126,11 +129,11 @@ _add(
 )
 _add(
     "task.uncomplete",
-    "Mark a done task as not done.",
+    "Reopen a done task, when it was not done after all.",
     tasks.TaskRefArgs,
     tasks.task_uncomplete,
     "Reopened {title}",
-    sources=_UI,
+    intents=("log",),
 )
 _add(
     "task.set_top_three",
@@ -152,15 +155,32 @@ _add(
 )
 _add(
     "habit.create",
-    "Start tracking a habit.",
+    "Start tracking a habit: how many days a week, or which weekdays.",
     habits.HabitCreateArgs,
     habits.habit_create,
     "Started habit {name}",
     intents=("plan",),
 )
 _add(
+    "habit.update",
+    "Rename a habit, change how many days a week it aims for, or which weekdays.",
+    habits.HabitUpdateArgs,
+    habits.habit_update,
+    "Updated habit {name}",
+    intents=("plan",),
+)
+_add(
+    "habit.archive",
+    "Stop tracking a habit. Its past ticks are kept.",
+    habits.HabitRefArgs,
+    habits.habit_archive,
+    "Stopped tracking {name}",
+    tier=2,
+    intents=("plan",),
+)
+_add(
     "habit.log",
-    "Tick a habit for a day.",
+    "Tick a habit for a day. Only today or an earlier day.",
     habits.HabitLogArgs,
     habits.habit_log,
     "Logged {name}",
@@ -168,11 +188,11 @@ _add(
 )
 _add(
     "habit.unlog",
-    "Untick a habit for a day.",
+    "Untick a habit for a day it was ticked, when it was not done after all.",
     habits.HabitLogArgs,
     habits.habit_unlog,
     "Unticked {name}",
-    sources=_UI,
+    intents=("log",),
 )
 _add(
     "water.add",
@@ -200,20 +220,78 @@ _add(
 )
 _add(
     "focus.log",
-    "Log a finished focus session in minutes.",
+    "Log focus time done without the focus timer, in minutes.",
     health.FocusLogArgs,
     health.focus_log,
     "Logged {minutes} min focus",
     intents=("log",),
 )
+# The focus timer: one at a time, seen by the app and the companion alike.
+_TIMER: tuple[Intent, ...] = ("plan", "log")
+_add(
+    "focus.start",
+    "Start the focus timer (a pomodoro) for some minutes. Replaces a timer already going.",
+    focus.FocusStartArgs,
+    focus.focus_start,
+    "Focus timer started · {minutes} min",
+    intents=_TIMER,
+    max_per_turn=1,
+)
+_add(
+    "focus.pause",
+    "Pause the running focus timer.",
+    focus.NoArgs,
+    focus.focus_pause,
+    "Focus timer paused · {left} min left",
+    intents=_TIMER,
+    max_per_turn=1,
+)
+_add(
+    "focus.resume",
+    "Carry on with the paused focus timer.",
+    focus.NoArgs,
+    focus.focus_resume,
+    "Focus timer resumed · {left} min left",
+    intents=_TIMER,
+    max_per_turn=1,
+)
+_add(
+    "focus.update",
+    "Change the focus timer's length while it is going: `minutes` for a new whole length, or "
+    "`add_minutes` to add time (below 0 takes it off). The time already focused is kept.",
+    focus.FocusUpdateArgs,
+    focus.focus_update,
+    "Focus timer set to {minutes} min · {left} min left",
+    intents=_TIMER,
+    max_per_turn=1,
+)
+_add(
+    "focus.stop",
+    "Stop the focus timer early. The minutes focused so far are saved to the day unless "
+    "`save` is false (cancel, discard).",
+    focus.FocusStopArgs,
+    focus.focus_stop,
+    "Focus timer stopped{note}",
+    intents=_TIMER,
+    max_per_turn=1,
+)
 _add(
     "mood.set",
-    "Record how the day feels.",
+    "Record how a day felt: today or an earlier day this week. Replaces that day's mood.",
     health.MoodSetArgs,
     health.mood_set,
-    "Mood noted",
+    "Mood noted: {value}",
     intents=("log",),
-    max_per_turn=1,
+    max_per_turn=8,  # today and the 7 days before: "yesterday was rough, today is good"
+)
+_add(
+    "mood.clear",
+    "Remove the mood recorded for a day.",
+    health.MoodDateArgs,
+    health.mood_clear,
+    "Cleared the mood for {date}",
+    tier=2,
+    intents=("log",),
 )
 _add(
     "book.set_current",
@@ -275,7 +353,7 @@ _add(
 )
 _add(
     "event.create",
-    "Add an event, trip or birthday.",
+    "Add an event, trip or birthday. A trip is kind trip.",
     events.EventCreateArgs,
     events.event_create,
     "Added {title} on {when}",
@@ -283,7 +361,7 @@ _add(
 )
 _add(
     "event.delete",
-    "Remove an event.",
+    "Remove an event, or cancel a trip. Not for a trip that happened: that is trip.complete.",
     events.EventDeleteArgs,
     events.event_delete,
     "Removed {title}",
@@ -457,7 +535,7 @@ _add(
 )
 _add(
     "event.update",
-    "Move or rename a calendar event.",
+    "Move or rename a calendar event or trip.",
     events.EventUpdateArgs,
     events.event_update,
     "Updated {title} ({when})",
@@ -489,8 +567,26 @@ _add(
     intents=("plan",),
 )
 _add(
+    "goal.complete",
+    "Mark a goal completed: reached, achieved, done. It is kept, with the day it was reached; "
+    "a new date moves that day.",
+    goals.GoalCompleteArgs,
+    goals.goal_complete,
+    "Completed goal {name} on {date}",
+    intents=("log", "plan"),
+)
+_add(
+    "goal.reopen",
+    "Reopen a completed goal, when it was not reached after all.",
+    goals.GoalRefArgs,
+    goals.goal_reopen,
+    "Reopened goal {name}",
+    intents=("log", "plan"),
+)
+_add(
     "goal.delete",
-    "Delete a goal.",
+    "Delete a goal for good. Only when the user asks to delete, remove or drop it; never for a "
+    "goal that was reached.",
     goals.GoalRefArgs,
     goals.goal_delete,
     "Deleted goal {name}",
@@ -795,6 +891,24 @@ _add(
     lifestyle.stop_optimize,
     "Shorter route: saved {km} km",
     intents=("plan",),
+)
+_add(
+    "trip.complete",
+    "Mark a trip completed: the user is back, or it happened. It is kept, with the day it ended.",
+    events.TripCompleteArgs,
+    events.trip_complete,
+    "Completed trip {title} on {date}",
+    intents=("log", "plan"),
+    topic="schedule",
+)
+_add(
+    "trip.reopen",
+    "Reopen a completed trip, when it is not over after all.",
+    events.TripRefArgs,
+    events.trip_reopen,
+    "Reopened trip {title}",
+    intents=("log", "plan"),
+    topic="schedule",
 )
 _add(
     "trip.set_budget",

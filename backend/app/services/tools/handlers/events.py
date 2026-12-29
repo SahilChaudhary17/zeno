@@ -68,6 +68,15 @@ class EventDeleteArgs(ToolArgs):
     event_ref: Ref
 
 
+class TripCompleteArgs(ToolArgs):
+    event_ref: Ref
+    date: Date | None = None  # the day it ended; today when not said
+
+
+class TripRefArgs(ToolArgs):
+    event_ref: Ref
+
+
 class ReminderCreateArgs(ToolArgs):
     text: text(120)  # type: ignore[valid-type]
     date: Date
@@ -127,6 +136,34 @@ async def event_update(ctx: ToolContext, args: EventUpdateArgs) -> HandlerResult
 async def event_delete(ctx: ToolContext, args: EventDeleteArgs) -> HandlerResult:
     row = await ctx.owned(Event, args.event_ref)
     return await soft_delete(ctx, row, "events", {"title": row.title})
+
+
+async def _trip(ctx: ToolContext, ref: Ref) -> Event:
+    row = await ctx.owned(Event, ref)
+    if row.kind != "trip":
+        raise Rejection("rule_violation:not_a_trip", "Only a trip can be completed")
+    return row
+
+
+async def trip_complete(ctx: ToolContext, args: TripCompleteArgs) -> HandlerResult:
+    """Back home: the trip leaves the countdown and joins the completed ones."""
+    row = await _trip(ctx, args.event_ref)
+    day = args.date or ctx.today
+    if day > ctx.today:
+        raise Rejection("rule_violation:future_date", "A trip can't end on a day to come")
+    if day < row.date:
+        raise Rejection("rule_violation:bad_range", "A trip can't end before it starts")
+    if row.completed_on == day:
+        raise Rejection("rule_violation:no_change", "That trip is already completed")
+    summary = {"title": row.title, "date": day.isoformat()}
+    return await update(ctx, row, "events", summary, completed_on=day)
+
+
+async def trip_reopen(ctx: ToolContext, args: TripRefArgs) -> HandlerResult:
+    row = await _trip(ctx, args.event_ref)
+    if row.completed_on is None:
+        raise Rejection("rule_violation:no_change", "That trip isn't completed")
+    return await update(ctx, row, "events", {"title": row.title}, completed_on=None)
 
 
 def _reminder_time(ctx: ToolContext, on: Date, at_time: Time) -> datetime:

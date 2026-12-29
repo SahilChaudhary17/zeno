@@ -1,4 +1,6 @@
-import { Star, Trash2 } from 'lucide-react'
+import { Pencil, Star, Trash2 } from 'lucide-react'
+import { taskFields, taskUpdateArgs } from '@/pages/home/lib/task-form'
+import { ToolFormDialog } from '@/shared/components/tool-form-dialog'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Checkbox } from '@/shared/components/ui/checkbox'
@@ -40,6 +42,21 @@ export function TaskRow({ task }: { task: Task }) {
           </div>
         )}
       </div>
+      <ToolFormDialog
+        title={strings.forms.editTask}
+        trigger={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={pending}
+            aria-label={strings.forms.editTaskNamed(task.title)}
+          >
+            <Pencil className="size-3.5 text-muted-foreground" />
+          </Button>
+        }
+        fields={taskFields(task)}
+        build={(v) => ({ tool: 'task.update', args: taskUpdateArgs(task, v) })}
+      />
       <Button
         variant="ghost"
         size="icon-sm"

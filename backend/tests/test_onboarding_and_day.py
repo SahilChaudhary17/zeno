@@ -85,7 +85,11 @@ async def test_day_shows_only_the_signed_in_users_data(client: AsyncClient, db: 
     assert [b["start"] for b in alex["blocks"]][:2] == ["07:00", "09:00"]
     assert len(alex["tasks"]) == 6 and len(alex["overdue_tasks"]) == 1
     assert alex["money"] == {"currency": "USD", "budget_minor": 6000, "spent_minor": 1800}
-    assert alex["water"]["value"] == 3 and alex["focus"] == {"minutes": 50, "sessions": 1}
+    assert alex["water"]["value"] == 3 and alex["focus"] == {
+        "minutes": 50,
+        "sessions": 1,
+        "timer": None,
+    }
     assert alex["book"]["title"] == "Pride and Prejudice"
     assert [e["title"] for e in alex["events"]] == ["Ana's birthday", "Lisbon"]
     assert alex["mood"] == "good" and alex["history"][-1]["date"] == "2026-12-27"

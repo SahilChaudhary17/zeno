@@ -57,7 +57,7 @@ async def page(db: AsyncSession, user: User, start: date, end: date) -> dict[str
         for b in await _birthdays(db, uid, today, soon)
     ]
     next_steps = []
-    for goal in await owned(db, Goal, uid):
+    for goal in await owned(db, Goal, uid, Goal.completed_on.is_(None)):
         steps = await owned(
             db,
             Milestone,

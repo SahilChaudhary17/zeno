@@ -221,7 +221,7 @@ async def test_habits_mood_focus(client: AsyncClient) -> None:
     assert (await day(client))["mood"] == "low"
 
     await run(client, "focus.log", minutes=25, date=str(TODAY))
-    assert (await day(client))["focus"] == {"minutes": 25, "sessions": 1}
+    assert (await day(client))["focus"] == {"minutes": 25, "sessions": 1, "timer": None}
     rejected(await run(client, "focus.log", minutes=3, date=str(TODAY)), "invalid_args")
 
 
@@ -377,7 +377,7 @@ async def test_adversarial_batches(client: AsyncClient, db: Sessions) -> None:
             user,
             request_id="adversarial-2",
             source="llm",
-            calls=[("task.uncomplete", {"task_ref": "t1"}), ("task.delete", {"task_ref": "t1"})],
+            calls=[("day.close", {"date": str(TODAY)}), ("task.delete", {"task_ref": "t1"})],
             refs={},
         )
     assert [r.code for r in res.rejected] == ["tool_not_allowed", "unknown_ref"]
@@ -394,3 +394,29 @@ async def test_activity_lists_executions_and_undo(client: AsyncClient) -> None:
     assert (await client.get("/api/v1/activity")).json()[0]["status"] == "undone"
     assert (await day(client))["notes"] == []
     assert (await client.get("/api/v1/tools")).json()[0]["name"]
+
+
+async def test_timed_events_are_the_days_meetings(client: AsyncClient) -> None:
+    await onboard(client)
+    when = {"date": str(TODAY), "kind": "other"}
+    await run(client, "event.create", title="Standup", start="09:30", **when)
+    await run(client, "event.create", title="Review", start="14:00", end="15:15", **when)
+    await run(client, "event.create", title="Holiday", date=str(TODAY), kind="trip")
+    later = TODAY + timedelta(days=1)
+    await run(
+        client, "event.create", title="Tomorrow", date=str(later), kind="other", start="10:00"
+    )
+
+    meetings = (await day(client))["meetings"]
+
+    assert [(m["title"], m["start"], m["end"]) for m in meetings] == [
+        ("Standup", "09:30", "10:00"),
+        ("Review", "14:00", "15:15"),
+    ]
+    events = {e["title"]: e for e in (await day(client))["events"]}
+    assert events["Review"]["start"] == "14:00" and events["Review"]["end"] == "15:15"
+    assert events["Holiday"]["start"] is None
+    assert [m["title"] for m in (await day(client, later))["meetings"]] == ["Tomorrow"]
+
+    await run(client, "event.delete", event_ref=meetings[0]["id"])
+    assert [m["title"] for m in (await day(client))["meetings"]] == ["Review"]

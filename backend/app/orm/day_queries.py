@@ -1,9 +1,9 @@
 """Read queries behind DaySnapshot. Every one filters by user_id."""
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.orm.models import (
@@ -40,6 +40,21 @@ async def tasks(db: AsyncSession, user_id: int, day: date) -> Sequence[Task]:
         select(Task)
         .where(Task.user_id == user_id, Task.date == day, Task.deleted_at.is_(None))
         .order_by(Task.top_three.desc(), Task.id)
+    )
+    return (await db.scalars(query)).all()
+
+
+async def tasks_between(
+    db: AsyncSession, user_id: int, first: date, last: date, *, done_since: datetime | None = None
+) -> Sequence[Task]:
+    """Tasks dated `first` to `last`, by day; with `done_since`, also earlier ones done since."""
+    when: ColumnElement[bool] = Task.date.between(first, last)
+    if done_since is not None:
+        when = or_(when, and_(Task.date < first, Task.completed_at >= done_since))
+    query = (
+        select(Task)
+        .where(Task.user_id == user_id, Task.deleted_at.is_(None), when)
+        .order_by(Task.date, Task.top_three.desc(), Task.id)
     )
     return (await db.scalars(query)).all()
 

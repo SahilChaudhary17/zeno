@@ -1,15 +1,18 @@
+from collections.abc import Iterable
 from datetime import date as Date
 from typing import Literal
 
 from pydantic import model_validator
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
 from app.orm.models import Goal, Habit, Jar, Milestone
+from app.services.tools import undo
 from app.services.tools.context import ToolContext
 from app.services.tools.handlers._common import create, soft_delete, update
 
-MAX_GOALS = 12
+MAX_GOALS = 12  # open ones: reached goals stay on the mountain without counting
 MAX_MILESTONES = 20
 
 
@@ -38,6 +41,11 @@ class GoalUpdateArgs(ToolArgs):
 
 class GoalRefArgs(ToolArgs):
     goal_ref: Ref
+
+
+class GoalCompleteArgs(ToolArgs):
+    goal_ref: Ref
+    date: Date | None = None  # the day it was reached; today when not said
 
 
 class MilestoneAddArgs(ToolArgs):
@@ -72,12 +80,24 @@ async def _steps(ctx: ToolContext, goal_id: int) -> list[Milestone]:
     return list(rows)
 
 
-async def goal_create(ctx: ToolContext, args: GoalCreateArgs) -> HandlerResult:
-    count = await ctx.db.scalar(
-        select(func.count()).where(Goal.user_id == ctx.uid, Goal.deleted_at.is_(None))
+async def _open_goals(db: AsyncSession, uid: int) -> int:
+    count = await db.scalar(
+        select(func.count()).where(
+            Goal.user_id == uid, Goal.deleted_at.is_(None), Goal.completed_on.is_(None)
+        )
     )
-    if (count or 0) >= MAX_GOALS:
-        raise Rejection("rule_violation:goal_limit", f"You can keep up to {MAX_GOALS} goals")
+    return count or 0
+
+
+def _goal_limit() -> Rejection:
+    return Rejection(
+        "rule_violation:goal_limit", f"You can work on up to {MAX_GOALS} goals at a time"
+    )
+
+
+async def goal_create(ctx: ToolContext, args: GoalCreateArgs) -> HandlerResult:
+    if await _open_goals(ctx.db, ctx.uid) >= MAX_GOALS:
+        raise _goal_limit()
     goal = Goal(user_id=ctx.uid, name=args.name, why=args.why, target_date=args.target_date)
     made = await create(ctx, goal, "goals", {"name": args.name})
     if args.first_step:
@@ -97,9 +117,39 @@ async def goal_update(ctx: ToolContext, args: GoalUpdateArgs) -> HandlerResult:
     return await update(ctx, goal, "goals", {"name": name}, **changes)
 
 
+async def goal_complete(ctx: ToolContext, args: GoalCompleteArgs) -> HandlerResult:
+    """Reached: the goal stays, at the summit, with the day. A new day moves that day."""
+    goal = await ctx.owned(Goal, args.goal_ref)
+    day = args.date or ctx.today
+    if day > ctx.today:
+        raise Rejection("rule_violation:future_date", "A goal can't be reached on a day to come")
+    if goal.completed_on == day:
+        raise Rejection("rule_violation:no_change", "That goal is already completed")
+    summary = {"name": goal.name, "date": day.isoformat()}
+    return await update(ctx, goal, "goals", summary, completed_on=day)
+
+
+async def goal_reopen(ctx: ToolContext, args: GoalRefArgs) -> HandlerResult:
+    goal = await ctx.owned(Goal, args.goal_ref)
+    if goal.completed_on is None:
+        raise Rejection("rule_violation:no_change", "That goal isn't completed")
+    if await _open_goals(ctx.db, ctx.uid) >= MAX_GOALS:
+        raise _goal_limit()
+    return await update(ctx, goal, "goals", {"name": goal.name}, completed_on=None)
+
+
 async def goal_delete(ctx: ToolContext, args: GoalRefArgs) -> HandlerResult:
     goal = await ctx.owned(Goal, args.goal_ref)
     return await soft_delete(ctx, goal, "goals", {"name": goal.name})
+
+
+async def _undo_keeps_goal_limit(db: AsyncSession, uid: int, ids: Iterable[int]) -> None:
+    """Undoing a completion or a delete reopens a goal; never past the limit."""
+    if await _open_goals(db, uid) > MAX_GOALS:
+        raise undo.UndoRuleError(f"Can't undo; you're already working on {MAX_GOALS} goals.")
+
+
+undo.check_after("goals", _undo_keeps_goal_limit)
 
 
 async def milestone_add(ctx: ToolContext, args: MilestoneAddArgs) -> HandlerResult:

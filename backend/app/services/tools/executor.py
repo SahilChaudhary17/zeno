@@ -344,6 +344,8 @@ async def undo_executions(
             zone = ZoneInfo(user.timezone)
             taken = Counter(r.created_at.replace(tzinfo=UTC).astimezone(zone).date() for r in rows)
             await streaks.remove_activity(db, user.id, taken, datetime.now(zone).date())
+    except undo.UndoRuleError as error:
+        raise UndoRejectedError(str(error)) from error
     except (undo.UndoConflictError, IntegrityError) as error:  # or the row was made again
         raise UndoRejectedError("Can't undo; that item changed since.") from error
 

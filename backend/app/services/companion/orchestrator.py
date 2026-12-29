@@ -44,7 +44,10 @@ CLOSE_DAY = re.compile(
 )
 CLOSING = "Let's close your day."
 
-UNSUPPORTED = "That's outside what I can do. I handle your plan, habits, health, reading and money."
+UNSUPPORTED = (
+    "That's outside what I can do. I handle your plan, goals, trips, habits, health, reading and "
+    "money."
+)
 CHITCHAT = "Hi. What's next?"
 UNSURE = "I didn't quite get that. What should I do?"
 NOT_UNDERSTOOD = "Sorry, I missed that. Can you say it another way?"
@@ -217,7 +220,9 @@ async def run_text(
             )
             if scores[label] < get_settings().intent_min_confidence and not on_topic:
                 return await reply("clarify", UNSURE)
-            if label == "unsupported":
+            # Something the planner keeps was clearly heard ("what are my goals?"): let the model
+            # look at the snapshot, which can still answer unsupported, rather than refuse here.
+            if label == "unsupported" and not on_topic:
                 return await reply("unsupported", UNSUPPORTED)
 
     labels = {k for k in sarvam.INTENT_QUESTIONS if scores[k] >= ALSO_ALLOW} | {label}

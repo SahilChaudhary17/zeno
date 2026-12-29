@@ -13,15 +13,18 @@ import {
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { NativeSelect } from '@/shared/components/ui/native-select'
+import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
 import { useTool } from '@/shared/hooks/use-tool'
 import { strings } from '@/shared/lib/strings'
+import { WEEKDAYS } from '@/shared/lib/weekdays'
 
 export type FieldValue = string | boolean
 
 export interface FormField {
   name: string
   label: string
-  type: 'text' | 'number' | 'date' | 'time' | 'select' | 'checkbox'
+  /** `weekdays`: a comma-separated list of `mon`…`sun`, in week order. */
+  type: 'text' | 'number' | 'date' | 'time' | 'select' | 'checkbox' | 'weekdays'
   options?: { value: string; label: string }[]
   initial?: FieldValue
   required?: boolean
@@ -29,6 +32,9 @@ export interface FormField {
   max?: number
   step?: number
   maxLength?: number
+  hint?: string | ((values: FormValues) => string)
+  /** Shown only while this holds for the current values. */
+  showIf?: (values: FormValues) => boolean
 }
 
 export type FormValues = Record<string, FieldValue>
@@ -87,8 +93,46 @@ export function ToolFormDialog({
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4">
           {fields.map((field) => {
+            if (field.showIf && !field.showIf(values)) return null
             const id = `field-${field.name}`
             const set = (value: FieldValue) => setValues((v) => ({ ...v, [field.name]: value }))
+            if (field.type === 'weekdays') {
+              const chosen = String(values[field.name]).split(',').filter(Boolean)
+              return (
+                <div key={field.name} className="flex flex-col gap-2">
+                  <span id={id} className="text-sm leading-none font-medium">
+                    {field.label}
+                  </span>
+                  <ToggleGroup
+                    type="multiple"
+                    variant="outline"
+                    role="group"
+                    aria-labelledby={id}
+                    className="w-full"
+                    value={chosen}
+                    onValueChange={(days) =>
+                      set(WEEKDAYS.filter((d) => days.includes(d)).join(','))
+                    }
+                  >
+                    {WEEKDAYS.map((d) => (
+                      <ToggleGroupItem
+                        key={d}
+                        value={d}
+                        aria-label={strings.weekdays.long[d]}
+                        className="flex-1"
+                      >
+                        {strings.weekdays.short[d]}
+                      </ToggleGroupItem>
+                    ))}
+                  </ToggleGroup>
+                  {field.hint && (
+                    <p className="text-xs text-muted-foreground">
+                      {typeof field.hint === 'function' ? field.hint(values) : field.hint}
+                    </p>
+                  )}
+                </div>
+              )
+            }
             if (field.type === 'checkbox') {
               return (
                 <div key={field.name} className="flex items-center gap-2">

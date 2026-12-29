@@ -27,6 +27,7 @@ from app.orm.models import (
     UserSettings,
 )
 from app.orm.upsert import insert_if_missing
+from app.services.day import focus_timer
 from app.services.day.clock import DAY_ENDS_AT
 from app.services.streaks.service import current_streak
 from app.services.tools.context import now_utc
@@ -219,13 +220,17 @@ async def refresh(db: AsyncSession, user: User, now: datetime | None = None) -> 
     if not user.onboarded:
         return None
     now = now or now_utc()
+    # A focus timer that has run out is logged and announced at once, quiet hours or not: the
+    # user started it. Its end is the next moment to look, whatever the toggle says.
+    await focus_timer.settle(db, user, now)
+    timer = await focus_timer.current(db, user.id)
     settings = await auth_queries.get_settings_row(db, user.id)
     wanted = enabled(settings)
     clock = _Clock(user.timezone, settings)
     candidates = await _reminders(db, user.id, now)
     candidates += await _nudges(db, user, settings, clock, now)
 
-    upcoming: list[datetime] = []
+    upcoming: list[datetime] = [timer.ends_at] if timer and timer.ends_at else []
     for item in candidates:
         if not wanted[item.kind]:
             continue

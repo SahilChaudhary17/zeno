@@ -7,6 +7,8 @@ An inverse is a list of ops applied in order inside one transaction:
   {"op": "insert", "table", "values"}                  bring back a hard-deleted row
 """
 
+from collections import defaultdict
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import date, datetime, time
 from typing import Any
 
@@ -65,6 +67,20 @@ class UndoConflictError(Exception):
     """A row changed after the tool ran, so reverting would clobber the change."""
 
 
+class UndoRuleError(UndoConflictError):
+    """Reverting would break a business rule that later changes rely on. Its text says which."""
+
+
+# Per table: a rule to check once an undo has put its rows back, given their ids.
+Check = Callable[[AsyncSession, int, Iterable[int]], Awaitable[None]]
+_CHECKS: dict[str, Check] = {}
+
+
+def check_after(table: str, check: Check) -> None:
+    """Have every undo that touches `table` run `check`, which raises UndoRuleError to refuse."""
+    _CHECKS[table] = check
+
+
 def delete_op(table: str, row_id: int, expect: dict[str, Any] | None = None) -> Op:
     op: Op = {"op": "delete", "table": table, "id": row_id}
     if expect:
@@ -110,6 +126,7 @@ def _same(left: Any, right: Any) -> bool:
 
 
 async def apply_ops(db: AsyncSession, user_id: int, ops: list[Op]) -> None:
+    touched: dict[str, set[int]] = defaultdict(set)
     for op in ops:
         model = TABLES[op["table"]]
         if op["op"] == "insert":
@@ -127,4 +144,8 @@ async def apply_ops(db: AsyncSession, user_id: int, ops: list[Op]) -> None:
         else:
             for key, value in op["set"].items():
                 setattr(row, key, _coerce(model, key, value))
+            touched[op["table"]].add(row.id)
     await db.flush()
+    for table, ids in touched.items():
+        if check := _CHECKS.get(table):
+            await check(db, user_id, ids)

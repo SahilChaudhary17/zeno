@@ -59,7 +59,7 @@ async def page(db: AsyncSession, user: User, weeks_back: int) -> dict[str, Any]:
     thanks = await owned(db, Gratitude, uid, Gratitude.date >= monday, Gratitude.date <= week[-1])
     steps = await owned(db, Milestone, uid, order=(Milestone.position, Milestone.id))
     goals = []
-    for goal in await owned(db, Goal, uid):
+    for goal in await owned(db, Goal, uid, Goal.completed_on.is_(None)):
         mine = [s for s in steps if s.goal_id == goal.id]
         upcoming = next((s for s in mine if not s.done), None)
         goals.append(
