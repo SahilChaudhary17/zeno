@@ -6,7 +6,7 @@ Life doesn’t arrive in neat little forms, so stop filling them in. Just say *�
 happened or what’s coming up, and watch it land where it belongs. Under the hood it’s
 [Sarvam AI](https://www.sarvam.ai) all the way through. Built for the *Stop Procrastinating* track.
 
-### [▶ Try it live](https://try-zeno.vercel.app)
+### [▶ Try it live](https://try-zeno.vercel.app/?utm_source=github&utm_medium=referral&utm_campaign=yearend_hackathon&utm_content=readme_top)
 
 **Demo:** [watch the 54-second video](.github/assets/zeno-demo.mp4), then jump into the
 [demo account](#skip-the-sign-up).
@@ -16,7 +16,7 @@ happened or what’s coming up, and watch it land where it belongs. Under the ho
 ## Skip the sign-up
 
 Borrow Alex’s life for a bit. Hit **Just looking? Use the demo account** on the
-[login page](https://try-zeno.vercel.app) and you’re in.
+[login page](https://try-zeno.vercel.app/?utm_source=github&utm_medium=referral&utm_campaign=yearend_hackathon&utm_content=readme_demo) and you’re in.
 
 Alex has months of habits, spending, sleep, goals, books and a Lisbon trip, so every chart has
 something to say. It’s shared, so keep your own secrets out of it. It tidies itself up for each new
