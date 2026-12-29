@@ -25,6 +25,22 @@ _EXPENSE_WORDS = {
 }
 
 
+_CATEGORY_WORDS = {
+    "work": r"meeting|standup|stand-up|review|sync|interview|1:1|client|project|sprint|demo",
+    "health": r"gym|doctor|dentist|yoga|run|workout|hospital|physio|therapy",
+    "family": r"birthday|mom|dad|family|anniversary|wedding|kids|dinner with",
+    "money": r"bill|bank|tax|rent|payment|insurance|salary",
+    "trips": r"flight|trip|hotel|train|travel|airport|check-in",
+    "me": r"holiday|festival|haircut|movie|day off|diwali|christmas|new year",
+}
+
+
+def categorise(title: str) -> str | None:
+    """A category from words in an event title, like the model's guess."""
+    t = title.lower()
+    return next((c for c, words in _CATEGORY_WORDS.items() if re.search(rf"\b({words})", t)), None)
+
+
 def _num(word: str) -> int:
     return _NUMBERS.get(word.lower(), 0) or int(word)
 
@@ -39,7 +55,7 @@ def triage(text: str) -> dict[str, float]:
         scores["question"] = 0.95
         return scores
     if re.search(
-        r"\b(move|moved|push|add|remind|schedule|block|buy|need to|"
+        r"\b(move|moved|push|add|remind|schedule|block|buy|need to|sync|refresh|"
         r"delete|remove|cancel|late|plan|stop tracking|rename|archive|a week|timer|pomodoro|"
         r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b",
         t,
@@ -267,6 +283,8 @@ def _planner(c: str, snap: dict[str, Any], iso: str) -> dict[str, Any] | str | N
 
 
 def _parse(clause: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
+    if re.search(r"\b(sync|refresh)\b.*\bcalendar\b|\bcalendar\b.*\b(sync|refresh)", clause, re.I):
+        return _call("calendar.sync")
     """A call, a clarifying question, or None when the clause isn't understood."""
     c = clause.lower()
     today = date.fromisoformat(snap["today"])
@@ -376,7 +394,19 @@ def _parse(clause: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
     return None
 
 
-def _answer(snap: dict[str, Any]) -> str:
+def _calendar_answer(snap: dict[str, Any]) -> str:
+    google = snap["google_calendar"]
+    if not google["connected"]:
+        return "Your Google Calendar isn't connected. You can connect it in Settings."
+    if google["needs_reconnect"]:
+        return "Zeno lost access to your Google Calendar. Reconnect it in Settings."
+    when = google["last_synced"] or "not yet"
+    return f"Your Google Calendar is connected. Last synced {when}."
+
+
+def _answer(snap: dict[str, Any], text: str = "") -> str:
+    if re.search(r"\bgoogle\b|\bcalendar\b.*\b(connected|synced?)\b", text, re.I):
+        return _calendar_answer(snap)
     open_tasks = [t["title"] for t in snap["tasks"] if not t["done"] and t["date"] == snap["today"]]
     ahead = [b for b in snap["blocks"] if b["date"] == snap["today"] and b["end"] > snap["now"]]
     parts = []
@@ -440,7 +470,7 @@ def complete(user_json: str) -> str:
             {"type": "tool_calls", "tool_calls": meant} if meant else {"type": "unsupported"}
         )
     if triage(text)["question"] > 0.5:
-        return json.dumps({"type": "answer", "answer": _answer(snap)[:400]})
+        return json.dumps({"type": "answer", "answer": _answer(snap, text)[:400]})
     calls: list[dict[str, Any]] = []
     questions: list[str] = []
     if found := _follow_up(text.lower(), data.get("history", []), snap):

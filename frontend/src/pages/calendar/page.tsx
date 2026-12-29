@@ -9,6 +9,7 @@ import { Button } from '@/shared/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/shared/components/ui/toggle-group'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { useDay } from '@/shared/hooks/use-day'
+import { useGoogleCalendarSync } from '@/shared/hooks/use-google-calendar-sync'
 import { usePage } from '@/shared/hooks/use-page'
 import { addDays, formatDate, mondayOf, todayIn } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
@@ -19,6 +20,7 @@ const t = strings.calendar
 export default function CalendarPageView() {
   const { user } = useAuth()
   const { day } = useDay()
+  useGoogleCalendarSync()
   const today = day?.date ?? todayIn(user?.timezone ?? 'UTC', new Date())
   const locale = user?.locale ?? 'en-US'
   const [view, setView] = useState<'month' | 'week'>('month')

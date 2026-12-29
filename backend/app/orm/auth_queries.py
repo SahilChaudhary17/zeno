@@ -3,7 +3,14 @@ from datetime import datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.orm.models import LoginAttempt, User, UserSession, UserSettings
+from app.orm.models import (
+    LoginAttempt,
+    OAuthFlow,
+    User,
+    UserIdentity,
+    UserSession,
+    UserSettings,
+)
 
 
 async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
@@ -62,3 +69,47 @@ async def delete_login_attempts(
     if before is not None:
         query = query.where(LoginAttempt.created_at < before)
     await db.execute(query)
+
+
+async def get_identity(db: AsyncSession, provider: str, subject: str) -> UserIdentity | None:
+    query = select(UserIdentity).where(
+        UserIdentity.provider == provider, UserIdentity.subject == subject
+    )
+    return await db.scalar(query)
+
+
+async def get_user_identity(db: AsyncSession, user_id: int, provider: str) -> UserIdentity | None:
+    query = select(UserIdentity).where(
+        UserIdentity.user_id == user_id, UserIdentity.provider == provider
+    )
+    return await db.scalar(query)
+
+
+async def delete_expired_flows(db: AsyncSession, now: datetime) -> None:
+    await db.execute(delete(OAuthFlow).where(OAuthFlow.expires_at <= now))
+
+
+async def get_started_flow(db: AsyncSession, state_hash: str, now: datetime) -> OAuthFlow | None:
+    query = select(OAuthFlow).where(
+        OAuthFlow.state_hash == state_hash,
+        OAuthFlow.stage == "started",
+        OAuthFlow.expires_at > now,
+    )
+    return await db.scalar(query)
+
+
+async def get_flow(
+    db: AsyncSession, binding_hash: str, stages: tuple[str, ...], now: datetime
+) -> OAuthFlow | None:
+    """The newest live flow of this browser at one of `stages`."""
+    query = (
+        select(OAuthFlow)
+        .where(
+            OAuthFlow.binding_hash == binding_hash,
+            OAuthFlow.stage.in_(stages),
+            OAuthFlow.expires_at > now,
+        )
+        .order_by(OAuthFlow.id.desc())
+        .limit(1)
+    )
+    return await db.scalar(query)

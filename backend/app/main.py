@@ -18,6 +18,8 @@ from app.routes import (
     companion,
     cron,
     day,
+    google_auth,
+    google_calendar,
     health,
     me,
     notifications,
@@ -70,6 +72,8 @@ def create_app() -> FastAPI:
     for router in (
         health.router,
         auth.router,
+        google_auth.router,
+        google_calendar.router,
         me.router,
         onboarding.router,
         day.router,

@@ -42,7 +42,9 @@ class SettingsUpdate(BaseModel):
 class PasswordChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    current_password: str = Field(min_length=1, max_length=128)
+    # None only when the account has no password yet (made with Google): setting the first one
+    # needs a fresh Google confirmation instead.
+    current_password: str | None = Field(default=None, min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 
 

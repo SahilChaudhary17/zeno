@@ -20,6 +20,7 @@ const standup = (date: string): Meeting => ({
   title: 'Standup',
   kind: 'other',
   category: 'work',
+  source: 'zeno',
 })
 
 afterEach(() => vi.unstubAllGlobals())

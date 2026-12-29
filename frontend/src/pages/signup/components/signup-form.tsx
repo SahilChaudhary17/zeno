@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { useCountries } from '@/pages/signup/hooks/use-countries'
+import { ConsentFields } from '@/pages/signup/components/consent-fields'
+import { CountryField } from '@/pages/signup/components/country-field'
+import { useCountryChoice } from '@/pages/signup/hooks/use-country-choice'
+import { GoogleButton } from '@/shared/components/google/google-button'
+import { OrDivider } from '@/shared/components/google/or-divider'
 import { Button } from '@/shared/components/ui/button'
-import { Checkbox } from '@/shared/components/ui/checkbox'
 import {
   Field,
   FieldDescription,
@@ -11,27 +14,17 @@ import {
   FieldLabel,
 } from '@/shared/components/ui/field'
 import { Input } from '@/shared/components/ui/input'
-import { NativeSelect, NativeSelectOption } from '@/shared/components/ui/native-select'
 import { useAuth } from '@/shared/hooks/use-auth'
 import { errorMessage } from '@/shared/lib/error-message'
 import { strings } from '@/shared/lib/strings'
 
-function browserRegion(): string | undefined {
-  return new Intl.Locale(navigator.language).region
-}
-
 export function SignupForm() {
   const { signup } = useAuth()
-  const { countries, error: countriesError } = useCountries()
-  const [choice, setChoice] = useState<string | null>(null)
+  const countryChoice = useCountryChoice()
   const [acceptTerms, setAcceptTerms] = useState(false)
   const [ageConfirmed, setAgeConfirmed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
-
-  // Preselect the browser's region until the user picks one.
-  const country = choice ?? countries.find((c) => c.code === browserRegion())?.code ?? ''
-  const currency = countries.find((c) => c.code === country)?.currency
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -52,7 +45,7 @@ export function SignupForm() {
         display_name: displayName,
         email: String(form.get('email')),
         password,
-        country,
+        country: countryChoice.country,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         accept_terms: acceptTerms,
         age_confirmed: ageConfirmed,
@@ -70,6 +63,8 @@ export function SignupForm() {
           <h1 className="text-2xl font-bold">{strings.signup.title}</h1>
           <p className="text-sm text-balance text-muted-foreground">{strings.signup.subtitle}</p>
         </div>
+        <GoogleButton label={strings.google.signUp} />
+        <OrDivider />
         <Field>
           <FieldLabel htmlFor="name">{strings.fields.name}</FieldLabel>
           <Input id="name" name="name" autoComplete="name" maxLength={80} required />
@@ -87,33 +82,7 @@ export function SignupForm() {
             required
           />
         </Field>
-        <Field>
-          <FieldLabel htmlFor="country">{strings.fields.country}</FieldLabel>
-          <NativeSelect
-            id="country"
-            className="w-full"
-            autoComplete="country"
-            value={country}
-            onChange={(event) => setChoice(event.target.value)}
-            required
-          >
-            <NativeSelectOption value="" disabled>
-              {strings.signup.countryPlaceholder}
-            </NativeSelectOption>
-            {countries.map((c) => (
-              <NativeSelectOption key={c.code} value={c.code}>
-                {c.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-          {countriesError ? (
-            <FieldError>{countriesError}</FieldError>
-          ) : (
-            <FieldDescription>
-              {currency ? strings.signup.currencyHint(currency) : strings.signup.currencyHintEmpty}
-            </FieldDescription>
-          )}
-        </Field>
+        <CountryField choice={countryChoice} />
         <Field>
           <FieldLabel htmlFor="password">{strings.fields.password}</FieldLabel>
           <Input
@@ -138,36 +107,12 @@ export function SignupForm() {
             required
           />
         </Field>
-        <Field orientation="horizontal">
-          <Checkbox
-            id="terms"
-            checked={acceptTerms}
-            onCheckedChange={(checked) => setAcceptTerms(checked === true)}
-          />
-          <FieldLabel htmlFor="terms" className="font-normal">
-            <span>
-              {strings.signup.acceptPrefix}{' '}
-              <a href="/legal/terms" target="_blank" rel="noreferrer" className="underline">
-                {strings.legal.terms}
-              </a>{' '}
-              {strings.signup.acceptAnd}{' '}
-              <a href="/legal/privacy" target="_blank" rel="noreferrer" className="underline">
-                {strings.legal.privacy}
-              </a>
-              .
-            </span>
-          </FieldLabel>
-        </Field>
-        <Field orientation="horizontal">
-          <Checkbox
-            id="age"
-            checked={ageConfirmed}
-            onCheckedChange={(checked) => setAgeConfirmed(checked === true)}
-          />
-          <FieldLabel htmlFor="age" className="font-normal">
-            {strings.signup.age}
-          </FieldLabel>
-        </Field>
+        <ConsentFields
+          acceptTerms={acceptTerms}
+          onAcceptTerms={setAcceptTerms}
+          ageConfirmed={ageConfirmed}
+          onAgeConfirmed={setAgeConfirmed}
+        />
         {error && <FieldError>{error}</FieldError>}
         <Field>
           <Button type="submit" disabled={pending}>

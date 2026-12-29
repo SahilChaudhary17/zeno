@@ -54,6 +54,22 @@ export function relativeDay(from: string, to: string, locale: string): string {
   )
 }
 
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['day', 86_400],
+  ['hour', 3_600],
+  ['minute', 60],
+]
+
+/** "just now", "5 minutes ago", "yesterday": how long ago a UTC instant was. */
+export function relativeTime(instant: string, now: Date, locale: string): string {
+  const seconds = Math.round((new Date(instant).getTime() - now.getTime()) / 1000)
+  const format = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  for (const [unit, size] of UNITS) {
+    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit)
+  }
+  return format.format(0, 'second')
+}
+
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = minutes % 60

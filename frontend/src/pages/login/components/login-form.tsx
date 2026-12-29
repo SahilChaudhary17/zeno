@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { GoogleButton } from '@/shared/components/google/google-button'
+import { OrDivider } from '@/shared/components/google/or-divider'
 import { Button } from '@/shared/components/ui/button'
 import {
   Field,
@@ -10,12 +12,14 @@ import {
 } from '@/shared/components/ui/field'
 import { Input } from '@/shared/components/ui/input'
 import { useAuth } from '@/shared/hooks/use-auth'
+import { useGoogleResult } from '@/shared/hooks/use-google-result'
 import { errorMessage } from '@/shared/lib/error-message'
 import { strings } from '@/shared/lib/strings'
 
 export function LoginForm() {
   const { login } = useAuth()
-  const [error, setError] = useState<string | null>(null)
+  const google = useGoogleResult()
+  const [error, setError] = useState<string | null>(google.error)
   const [pending, setPending] = useState(false)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -38,6 +42,8 @@ export function LoginForm() {
           <h1 className="text-2xl font-bold">{strings.login.title}</h1>
           <p className="text-sm text-balance text-muted-foreground">{strings.login.subtitle}</p>
         </div>
+        <GoogleButton label={strings.google.continue} />
+        <OrDivider />
         <Field>
           <FieldLabel htmlFor="email">{strings.fields.email}</FieldLabel>
           <Input

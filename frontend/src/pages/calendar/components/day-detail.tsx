@@ -1,6 +1,7 @@
 import { CalendarDays, Wand2 } from 'lucide-react'
 import { DeleteButton } from '@/shared/components/delete-button'
 import { EmptyHint } from '@/shared/components/empty-hint'
+import { FromGoogle } from '@/shared/components/google/from-google'
 import { SectionCard } from '@/shared/components/section-card'
 import { ToolFormDialog } from '@/shared/components/tool-form-dialog'
 import { Button } from '@/shared/components/ui/button'
@@ -111,6 +112,7 @@ export function DayDetail({ data, events, date, locale }: DayDetailProps) {
           <li key={`e${e.id}`} className="flex items-center gap-2">
             {e.start && <span className="text-muted-foreground tabular-nums">{e.start}</span>}
             <span className="flex-1">{e.title}</span>
+            {e.source === 'google' && <FromGoogle />}
             <ToolFormDialog
               trigger={
                 <Button size="sm" variant="ghost">

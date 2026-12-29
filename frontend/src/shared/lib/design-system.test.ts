@@ -12,7 +12,13 @@ const RAW_VALUE = /#[0-9a-fA-F]{6}\b|\b(rgba?|hsla?|oklch)\(|(fill|stroke|color)
 test('no screen uses a colour outside the design tokens', () => {
   const offenders = Object.entries(sources)
     // chart.tsx only names recharts' default colours in selectors, to replace them.
-    .filter(([path]) => !path.includes('.test.') && !path.endsWith('/ui/chart.tsx'))
+    // google-mark.tsx is Google's "G", which its branding rules require in its own colours.
+    .filter(
+      ([path]) =>
+        !path.includes('.test.') &&
+        !path.endsWith('/ui/chart.tsx') &&
+        !path.endsWith('/google/google-mark.tsx'),
+    )
     .flatMap(([path, source]) =>
       source
         .split('\n')

@@ -77,6 +77,10 @@ class TripRefArgs(ToolArgs):
     event_ref: Ref
 
 
+class CalendarSyncArgs(ToolArgs):
+    pass
+
+
 class ReminderCreateArgs(ToolArgs):
     text: text(120)  # type: ignore[valid-type]
     date: Date
@@ -124,6 +128,10 @@ async def event_update(ctx: ToolContext, args: EventUpdateArgs) -> HandlerResult
     if "start" in changes and "end" not in changes and row.start and row.end:
         changes["end"] = _later(changes["start"], _minutes(row.start, row.end))
     _check_times(changes.get("start", row.start), changes.get("end", row.end))
+    # Zeno's edit wins: Google no longer changes it. A new category alone isn't such an edit,
+    # so correcting Sarvam's pick keeps the event following Google.
+    if row.source == "google" and changes.keys() - {"category"}:
+        changes["edited_at"] = ctx.now
     title = changes.get("title", row.title)
     when = _when(
         changes.get("date", row.date),
@@ -136,6 +144,12 @@ async def event_update(ctx: ToolContext, args: EventUpdateArgs) -> HandlerResult
 async def event_delete(ctx: ToolContext, args: EventDeleteArgs) -> HandlerResult:
     row = await ctx.owned(Event, args.event_ref)
     return await soft_delete(ctx, row, "events", {"title": row.title})
+
+
+async def calendar_sync(ctx: ToolContext, args: CalendarSyncArgs) -> HandlerResult:
+    """Never runs here: the companion syncs beside the executor, whose batch can't wait on
+    Google or hold a sync's own commits."""
+    raise Rejection("rule_violation:not_here", "The calendar syncs from the companion")
 
 
 async def _trip(ctx: ToolContext, ref: Ref) -> Event:

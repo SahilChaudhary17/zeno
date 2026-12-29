@@ -42,6 +42,60 @@ export interface LoginRequest {
   password: string
 }
 
+/** What a Google sign-in is waiting on: the existing account's password, or the rest of a new
+ * account. */
+export interface GooglePending {
+  kind: 'link' | 'signup'
+  email: string
+  name: string | null
+}
+
+/** A new account from Google. The email comes from Google, not from here. */
+export interface GoogleSignupRequest {
+  display_name: string
+  country: string
+  timezone: string
+  accept_terms: boolean
+  age_confirmed: boolean
+}
+
+export interface GoogleCalendarItem {
+  id: number
+  name: string
+  /** Google's calendar ID: tells apart two calendars with the same name. */
+  address: string
+  color: string | null
+  primary: boolean
+  selected: boolean
+}
+
+export interface GoogleCalendarStatus {
+  available: boolean
+  connected: boolean
+  email: string | null
+  status: 'active' | 'reconnect' | null
+  last_synced_at: string | null // UTC
+  failed: boolean
+  /** Sarvam sorts newly imported events into categories, from their titles. */
+  auto_categorise: boolean
+  calendars: GoogleCalendarItem[]
+}
+
+export interface GoogleSyncResult {
+  added: number
+  updated: number
+  removed: number
+  skipped: 'not_connected' | 'reconnect' | 'recent' | 'running' | null
+}
+
+export type EventSource = 'zeno' | 'google'
+
+export interface SignInMethods {
+  password: boolean
+  google_email: string | null
+  google_available: boolean
+}
+
 export interface SignupRequest extends LoginRequest {
   display_name: string
   country: string
@@ -79,6 +133,7 @@ export interface Meeting {
   title: string
   kind: 'trip' | 'birthday' | 'other'
   category: string | null
+  source: EventSource
 }
 
 export interface Block {
@@ -148,6 +203,7 @@ export interface DaySnapshot {
     start: string | null
     end: string | null
     category: string | null
+    source: EventSource
   }[]
   meetings: Meeting[] // timed events on `date`, by start
   notes: { id: number; text: string; created_at: string }[]
@@ -213,13 +269,7 @@ export interface Postcard {
 }
 
 export type NotificationKind =
-  | 'reminder'
-  | 'block'
-  | 'close_day'
-  | 'bill'
-  | 'water'
-  | 'streak'
-  | 'focus'
+  'reminder' | 'block' | 'close_day' | 'bill' | 'water' | 'streak' | 'focus'
 
 export interface NotificationItem {
   id: number

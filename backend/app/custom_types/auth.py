@@ -105,3 +105,47 @@ class MeResponse(BaseModel):
 class CountryOut(BaseModel):
     code: str
     currency: str
+
+
+GoogleIntent = Literal["signin", "link", "reauth", "calendar"]
+
+
+class GooglePendingOut(BaseModel):
+    """The step a Google sign-in is waiting on: the password of the account with this email,
+    or the rest of a new account."""
+
+    kind: Literal["link", "signup"]
+    email: str
+    name: str | None
+
+
+class GoogleLinkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=128)
+
+
+class GoogleSignupRequest(BaseModel):
+    """A new account from Google: the email comes from Google, never from this request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        max_length=80
+    )
+    country: Annotated[str, AfterValidator(_supported_country)]
+    timezone: Annotated[str, AfterValidator(known_timezone)]
+    accept_terms: Literal[True]
+    age_confirmed: Literal[True]
+
+
+class GoogleUnlinkRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=128)
+
+
+class SignInMethodsOut(BaseModel):
+    password: bool
+    google_email: str | None  # the linked Google account, or None
+    google_available: bool  # the server is set up for Google

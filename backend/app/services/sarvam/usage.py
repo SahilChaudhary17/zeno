@@ -2,6 +2,8 @@
 
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import ContextVar
 from time import perf_counter
 from typing import Any
@@ -46,6 +48,23 @@ def record(
                 "status": status,
             }
         )
+
+
+@contextmanager
+def counted(db: AsyncSession, user_id: int) -> Iterator[None]:
+    """Count the calls made inside with `db`'s transaction, for work outside a request that
+    collects them already (a calendar sync from the cron job or a page). Inside one, its own
+    collection counts them."""
+    if _calls.get() is not None:
+        yield
+        return
+    token = _calls.set([])
+    try:
+        yield
+    finally:
+        calls = _calls.get() or []
+        _calls.reset(token)
+        db.add_all(SarvamUsage(user_id=user_id, **c) for c in calls)
 
 
 def any_succeeded() -> bool:

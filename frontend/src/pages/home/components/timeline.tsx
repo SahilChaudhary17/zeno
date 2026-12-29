@@ -2,6 +2,7 @@ import { CalendarClock, ClockArrowDown, Plus, Trash2, Users } from 'lucide-react
 import { useState } from 'react'
 import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
+import { FromGoogle } from '@/shared/components/google/from-google'
 import { ToolFormDialog } from '@/shared/components/tool-form-dialog'
 import { Button } from '@/shared/components/ui/button'
 import { useDaySnapshot } from '@/shared/hooks/use-day-snapshot'
@@ -30,12 +31,18 @@ type Item = {
   end: string
   kind: Block['kind']
   meeting: boolean
+  google: boolean
 }
 type Placed = Item & { lane: number; lanes: number }
 
 const LABEL_WIDTH = '3.5rem'
 
-const fromBlock = (b: Block): Item => ({ ...b, key: `block-${b.id}`, meeting: false })
+const fromBlock = (b: Block): Item => ({
+  ...b,
+  key: `block-${b.id}`,
+  meeting: false,
+  google: false,
+})
 const fromMeeting = (m: Meeting): Item => ({
   key: `meeting-${m.id}`,
   id: m.id,
@@ -44,6 +51,7 @@ const fromMeeting = (m: Meeting): Item => ({
   end: m.end,
   kind: 'event',
   meeting: true,
+  google: m.source === 'google',
 })
 
 /** Minutes inside [from, to) that at least one item covers: time two items share counts once. */
@@ -261,6 +269,7 @@ export function Timeline({ day, user, now }: HomeData) {
               }}
             >
               <div className="min-w-0 truncate">
+                {b.google && <FromGoogle className="mr-1 align-[-2px]" />}
                 {b.meeting && (
                   <Users
                     className="mr-1 inline size-3.5 align-[-2px]"

@@ -120,4 +120,11 @@ cd frontend && npm install && npm run dev
 No API key needed: the default demo mode (`SARVAM_MOCK=1`) uses a simple parser and a sample voice
 line. For real AI, set `SARVAM_API_KEY` and `SARVAM_MOCK=0`.
 
+Sign in with Google is optional: set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_ORIGIN`,
+and register `<PUBLIC_ORIGIN>/api/v1/auth/google/callback` as a redirect URI on the OAuth client.
+
+Importing from Google Calendar also needs `TOKEN_ENCRYPTION_KEY` (see `.env.example`), the Google
+Calendar API enabled and the `calendar.readonly` scope on the consent screen. The import is one-way
+and read-only: Zeno never writes to Google, and an event edited in Zeno keeps Zeno's version.
+
 [Changelog](CHANGELOG.md)

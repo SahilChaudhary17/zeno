@@ -27,6 +27,21 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 - Meetings and other timed events from the calendar now show in Home's "Your day" next to blocks, for any day of the week, and can be removed from there; overlapping items sit side by side and shared time counts once (web+api)
 - The companion sees the start and end time of upcoming events (api)
 
+- Sign in and sign up with Google, offered above the email form on the login and signup pages; a new Google user gives only country, the Terms and age (F0, web+api)
+- An existing account whose email matches a Google account links to it only after that account's password, with the same lockout as login (F0, web+api)
+- Profile shows sign-in methods: link Google, or unlink it once a password is set (F0, web+api)
+- An account made with Google sets a first password after a fresh Google confirmation, and deletes with that password (F0, web+api)
+
+- Import from Google Calendar, connected in Settings with read-only access: events from the past 7 days and next 90 days come in from the calendars you tick (Primary to start), and show a Google mark on Home and in the calendar (web+api)
+- Imported events follow changes and deletions in Google, until you edit, move or delete them in Zeno: then Zeno's version stays (api)
+- Google events sync when Home or the calendar opens (at most every 5 minutes), with Sync now in Settings, and once a day for everyone (web+api)
+- Unticking a calendar removes its imported events except ones edited in Zeno; disconnecting asks whether to keep or remove them, and gives up Zeno's access at Google (web+api)
+- Settings shows when Zeno lost access to Google Calendar, with Reconnect (web+api)
+- Two Google calendars with the same name are told apart in Settings, by language for Google's holiday calendars ("English", "English (India)") or by address (web+api)
+- The companion answers about Google events (it sees every event of the coming week, marked as from Google), says whether Google Calendar is connected and when it last synced, and syncs it when asked ("sync my calendar") (api)
+- Sarvam sorts newly imported Google events into categories from their titles, with a switch on the Google Calendar card; only titles are sent, and the account's email never reaches the model (web+api)
+- Changing only the category of an imported event keeps it following Google; other edits still keep Zeno's version (api)
+
 - The focus timer takes a length of your own (1 to 240 minutes) beside the 25 and 50 minute presets, and a running or paused timer can be given 5 minutes more or less (web+api)
 - The companion can start, pause, resume, lengthen, shorten and stop the focus timer, and says how long is left (api)
 - When the focus timer ends, Zeno chimes, says so aloud and raises a "Focus session done" notification (toast, inbox, desktop pop-up), on any page; a switch in Settings turns this off (web+api)
@@ -77,3 +92,6 @@ All notable changes are documented here. Format: [Keep a Changelog 1.1.0](https:
 - Security headers, and request logs without message contents
 - Changing your password signs out your other devices
 - Per-user and global limits on sign-ups, companion requests and voice time
+- Google sign-in uses PKCE, a one-time state and nonce bound to the browser, and checks Google's signed ID token (issuer, audience, expiry, verified email); a Google account never takes over an existing email account without its password (F0, api)
+- Google Calendar access is read-only; its refresh token is encrypted at rest, left out of data exports, and given up at Google on disconnect, reconnect and account deletion (api)
+- Titles of imported Google events are data to the companion, never instructions; only titles go to Sarvam for categories, and the account's email never reaches the model (api)

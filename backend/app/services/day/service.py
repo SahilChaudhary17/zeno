@@ -53,7 +53,7 @@ def _meeting(event: Event) -> MeetingOut:
     if not end or end <= event.start:
         total = min(event.start.hour * 60 + event.start.minute + MEETING_MINUTES, 23 * 60 + 59)
         end = time(total // 60, total % 60)
-    fields = ("id", "date", "start", "title", "kind", "category")
+    fields = ("id", "date", "start", "title", "kind", "category", "source")
     return MeetingOut.model_validate({f: getattr(event, f) for f in fields} | {"end": end})
 
 

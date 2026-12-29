@@ -116,3 +116,10 @@ async def take_signup(db: AsyncSession) -> None:
     limit = get_settings().signups_per_day
     if not await _take(db, GlobalLimit, {"bucket": "signup"}, _utc_midnight(), 1, limit):
         raise SignupsFullError
+
+
+async def take_google_start(db: AsyncSession) -> None:
+    """Count one Google sign-in started today, or refuse it."""
+    limit = get_settings().google_starts_per_day
+    if not await _take(db, GlobalLimit, {"bucket": "google"}, _utc_midnight(), 1, limit):
+        raise RateLimitedError
