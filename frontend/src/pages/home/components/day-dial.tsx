@@ -5,7 +5,7 @@ import { strings } from '@/shared/lib/strings'
 const RADIUS = 92
 const HOURS = [0, 6, 12, 18]
 
-/** 24 hour ring: midnight at the top. The centre shows the current or next block. */
+/** 24 hour ring: midnight at the bottom, running clockwise. The centre shows the current or next block. */
 export function DayDial({ day, now }: Pick<HomeData, 'day' | 'now'>) {
   const current = day.blocks.find((b) => toMinutes(b.start) <= now && now < toMinutes(b.end))
   const next = day.blocks.find((b) => toMinutes(b.start) > now)
@@ -39,7 +39,7 @@ export function DayDial({ day, now }: Pick<HomeData, 'day' | 'now'>) {
               pathLength={1440}
               strokeDasharray={`${Math.max(length - 8, 4)} 1440`}
               strokeDashoffset={-(start + 4)}
-              transform="rotate(-90 120 120)"
+              transform="rotate(90 120 120)"
             >
               <title>{`${b.start}–${b.end} ${b.title}`}</title>
             </circle>
@@ -53,10 +53,10 @@ export function DayDial({ day, now }: Pick<HomeData, 'day' | 'now'>) {
           stroke="var(--highlight)"
           strokeWidth="3"
           strokeLinecap="round"
-          transform={`rotate(${(now / 1440) * 360} 120 120)`}
+          transform={`rotate(${180 + (now / 1440) * 360} 120 120)`}
         />
         {HOURS.map((hour) => {
-          const angle = (hour / 24) * 2 * Math.PI
+          const angle = (hour / 24) * 2 * Math.PI + Math.PI
           return (
             <text
               key={hour}

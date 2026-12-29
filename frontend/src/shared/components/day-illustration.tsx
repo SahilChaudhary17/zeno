@@ -17,7 +17,11 @@ export function DayIllustration() {
   return (
     <div className="relative hidden flex-col items-center justify-center gap-10 isolate overflow-hidden p-10 pb-56 text-on-scene lg:flex">
       <Scenery scene="home" phase={phase} weather="clear" />
-      <svg viewBox="0 0 240 240" className="w-full max-w-sm" aria-hidden="true">
+      <svg
+        viewBox="0 0 240 240"
+        className="max-h-[42svh] w-full max-w-sm shrink"
+        aria-hidden="true"
+      >
         <circle
           cx="120"
           cy="120"

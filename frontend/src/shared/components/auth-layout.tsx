@@ -10,8 +10,8 @@ interface AuthLayoutProps {
 /** Two-column layout from the shadcn login-02 / signup-02 blocks. */
 export function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <div className="grid min-h-svh lg:grid-cols-2">
-      <div className="flex flex-col gap-4 p-6 md:p-10">
+    <div className="grid min-h-svh lg:h-svh lg:grid-cols-2 lg:grid-rows-1">
+      <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-4 md:px-8 md:py-3">
         <div className="flex justify-center gap-2 md:justify-start">
           <span className="flex items-center gap-2 font-medium">
             <span className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">

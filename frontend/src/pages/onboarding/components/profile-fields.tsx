@@ -1,15 +1,17 @@
 import type { Answers } from '@/pages/onboarding/types/onboarding'
-import { Field, FieldDescription, FieldLabel } from '@/shared/components/ui/field'
+import { CountryField } from '@/shared/components/country/country-field'
+import { Field, FieldLabel } from '@/shared/components/ui/field'
 import { Input } from '@/shared/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/shared/components/ui/native-select'
+import { useCountryChoice } from '@/shared/hooks/use-country-choice'
 import { strings } from '@/shared/lib/strings'
 
 interface ProfileFieldsProps {
   answers: Answers
-  currency: string
 }
 
-export function ProfileFields({ answers, currency }: ProfileFieldsProps) {
+export function ProfileFields({ answers }: ProfileFieldsProps) {
+  const countryChoice = useCountryChoice(answers.country)
   const zones = Intl.supportedValuesOf('timeZone')
   const current = answers.timezone
   const options = current && !zones.includes(current) ? [current, ...zones] : zones
@@ -20,6 +22,7 @@ export function ProfileFields({ answers, currency }: ProfileFieldsProps) {
         <FieldLabel htmlFor="name">{strings.fields.name}</FieldLabel>
         <Input id="name" name="name" defaultValue={answers.display_name} maxLength={80} required />
       </Field>
+      <CountryField choice={countryChoice} />
       <Field>
         <FieldLabel htmlFor="timezone">{strings.onboarding.timezone}</FieldLabel>
         <NativeSelect id="timezone" name="timezone" className="w-full" defaultValue={current}>
@@ -29,7 +32,6 @@ export function ProfileFields({ answers, currency }: ProfileFieldsProps) {
             </NativeSelectOption>
           ))}
         </NativeSelect>
-        <FieldDescription>{strings.onboarding.currency(currency)}</FieldDescription>
       </Field>
     </>
   )

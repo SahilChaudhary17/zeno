@@ -9,7 +9,7 @@ from sqlalchemy import select, update
 from app.orm.models import LoginAttempt, User, UserSession, utcnow
 from app.services.auth.service import LOGIN_WINDOW
 
-PASSWORD = "correct-horse-battery"
+PASSWORD = "Correct-horse-battery1"
 SIGNUP: dict[str, Any] = {
     "email": "alex@example.com",
     "password": PASSWORD,
@@ -174,3 +174,16 @@ async def test_nickname_is_set_and_cleared(client: AsyncClient) -> None:
     assert res.json()["user"]["nickname"] == "Lex"
     res = await client.patch("/api/v1/me/settings", json={"nickname": ""})
     assert res.json()["user"]["nickname"] is None
+
+
+async def test_signup_needs_only_email_password_and_consent(client: AsyncClient) -> None:
+    body = {
+        "email": "new.person@example.com",
+        "password": "Long-enough-1",
+        "accept_terms": True,
+        "age_confirmed": True,
+    }
+    res = await client.post("/api/v1/auth/signup", json=body)
+    assert res.status_code == 201, res.text
+    user = res.json()["user"]
+    assert (user["display_name"], user["country"], user["onboarded"]) == ("new.person", "IN", False)

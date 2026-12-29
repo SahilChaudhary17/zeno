@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, status
 from app.configs.settings import get_settings
 from app.errors.exceptions import NotAuthenticatedError
 from app.middlewares.auth import DbSession
+from app.services.demo import service as demo
 from app.services.privacy.purge import purge_deleted_accounts
 
 router = APIRouter(prefix="/cron")
@@ -19,3 +20,4 @@ async def purge(db: DbSession, authorization: Annotated[str, Header()] = "") -> 
     if not secret or not compare_digest(authorization.encode(), f"Bearer {secret}".encode()):
         raise NotAuthenticatedError
     await purge_deleted_accounts(db)
+    await demo.prepare(db)  # a fresh demo account for the new day

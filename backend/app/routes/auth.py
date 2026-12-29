@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Response, status
 
 from app.configs.countries import COUNTRIES
+from app.configs.demo import DEMO_EMAIL, DEMO_PASSWORD
 from app.custom_types.auth import (
     CountryOut,
     LoginRequest,
@@ -9,6 +10,7 @@ from app.custom_types.auth import (
     SignupRequest,
     UserOut,
 )
+from app.errors.exceptions import EmailTakenError
 from app.middlewares.auth import (
     CurrentUser,
     DbSession,
@@ -17,6 +19,7 @@ from app.middlewares.auth import (
     set_session_cookie,
 )
 from app.services.auth import service
+from app.services.demo import service as demo
 
 router = APIRouter(prefix="/auth")
 
@@ -36,11 +39,15 @@ async def countries() -> list[CountryOut]:
 
 @router.post("/signup", status_code=status.HTTP_201_CREATED)
 async def signup(data: SignupRequest, response: Response, db: DbSession) -> MeResponse:
+    if data.email == DEMO_EMAIL:  # made only by the demo itself
+        raise EmailTakenError
     return _signed_in(response, await service.signup(db, data))
 
 
 @router.post("/login")
 async def login(data: LoginRequest, response: Response, db: DbSession) -> MeResponse:
+    if data.email == DEMO_EMAIL and data.password == DEMO_PASSWORD:
+        await demo.prepare(db)  # made on first use, and refilled when stale
     return _signed_in(response, await service.login(db, data))
 
 

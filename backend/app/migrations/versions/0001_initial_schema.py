@@ -2,7 +2,7 @@
 
 Revision ID: 0001
 Revises:
-Create Date: 2026-12-28 00:30:27.654528
+Create Date: 2026-12-29 14:28:07.486991
 
 """
 
@@ -209,24 +209,6 @@ def upgrade() -> None:
         sa.UniqueConstraint("user_id", "date", name="uq_days_user_id_date"),
     )
     op.create_table(
-        "events",
-        sa.Column("date", sa.Date(), nullable=False),
-        sa.Column("title", sa.String(length=80), nullable=False),
-        sa.Column("kind", sa.String(length=10), nullable=False),
-        sa.Column("deleted_at", sa.DateTime(), nullable=True),
-        sa.Column("start", sa.Time(), nullable=True),
-        sa.Column("end", sa.Time(), nullable=True),
-        sa.Column("category", sa.String(length=10), nullable=True),
-        sa.Column("budget_minor", sa.BigInteger(), nullable=True),
-        sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False),
-        sa.Column("user_id", sa.BigInteger(), nullable=False),
-        sa.ForeignKeyConstraint(
-            ["user_id"], ["users.id"], name=op.f("fk_events_user_id_users"), ondelete="CASCADE"
-        ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_events")),
-    )
-    op.create_index("ix_events_user_id_date", "events", ["user_id", "date"], unique=False)
-    op.create_table(
         "expenses",
         sa.Column("date", sa.Date(), nullable=False),
         sa.Column("amount_minor", sa.BigInteger(), nullable=False),
@@ -284,6 +266,7 @@ def upgrade() -> None:
         sa.Column("notes", sa.String(length=1000), nullable=True),
         sa.Column("jar_id", sa.BigInteger(), nullable=True),
         sa.Column("habit_id", sa.BigInteger(), nullable=True),
+        sa.Column("completed_on", sa.Date(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("deleted_at", sa.DateTime(), nullable=True),
         sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False),
@@ -310,6 +293,7 @@ def upgrade() -> None:
         "habits",
         sa.Column("name", sa.String(length=40), nullable=False),
         sa.Column("target_per_week", sa.Integer(), nullable=False),
+        sa.Column("weekdays_mask", sa.Integer(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("archived_at", sa.DateTime(), nullable=True),
         sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False),
@@ -397,6 +381,27 @@ def upgrade() -> None:
         sa.PrimaryKeyConstraint("id", name=op.f("pk_notes")),
     )
     op.create_index("ix_notes_user_id_created_at", "notes", ["user_id", "created_at"], unique=False)
+    op.create_table(
+        "notifications",
+        sa.Column("kind", sa.String(length=10), nullable=False),
+        sa.Column("title", sa.String(length=80), nullable=False),
+        sa.Column("body", sa.String(length=200), nullable=False),
+        sa.Column("link", sa.String(length=80), nullable=False),
+        sa.Column("dedupe_key", sa.String(length=80), nullable=False),
+        sa.Column("due_at", sa.DateTime(), nullable=False),
+        sa.Column("created_at", sa.DateTime(), nullable=False),
+        sa.Column("read_at", sa.DateTime(), nullable=True),
+        sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False),
+        sa.Column("user_id", sa.BigInteger(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["user_id"],
+            ["users.id"],
+            name=op.f("fk_notifications_user_id_users"),
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_notifications")),
+        sa.UniqueConstraint("user_id", "dedupe_key", name="uq_notifications_user_id_dedupe_key"),
+    )
     op.create_table(
         "people",
         sa.Column("name", sa.String(length=60), nullable=False),
@@ -783,27 +788,24 @@ def upgrade() -> None:
         "ix_reading_logs_user_id_date", "reading_logs", ["user_id", "date"], unique=False
     )
     op.create_table(
-        "stops",
-        sa.Column("event_id", sa.BigInteger(), nullable=False),
-        sa.Column("day_no", sa.Integer(), nullable=False),
-        sa.Column("position", sa.Integer(), nullable=False),
-        sa.Column("name", sa.String(length=80), nullable=False),
-        sa.Column("stay_minutes", sa.Integer(), nullable=False),
-        sa.Column("x", sa.Integer(), nullable=False),
-        sa.Column("y", sa.Integer(), nullable=False),
-        sa.Column("mode", sa.String(length=10), nullable=False),
+        "events",
+        sa.Column("date", sa.Date(), nullable=False),
+        sa.Column("title", sa.String(length=80), nullable=False),
+        sa.Column("kind", sa.String(length=10), nullable=False),
         sa.Column("deleted_at", sa.DateTime(), nullable=True),
+        sa.Column("start", sa.Time(), nullable=True),
+        sa.Column("end", sa.Time(), nullable=True),
+        sa.Column("category", sa.String(length=10), nullable=True),
+        sa.Column("budget_minor", sa.BigInteger(), nullable=True),
+        sa.Column("completed_on", sa.Date(), nullable=True),
         sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False),
         sa.Column("user_id", sa.BigInteger(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["event_id"], ["events.id"], name=op.f("fk_stops_event_id_events"), ondelete="CASCADE"
+            ["user_id"], ["users.id"], name=op.f("fk_events_user_id_users"), ondelete="CASCADE"
         ),
-        sa.ForeignKeyConstraint(
-            ["user_id"], ["users.id"], name=op.f("fk_stops_user_id_users"), ondelete="CASCADE"
-        ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_stops")),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_events")),
     )
-    op.create_index("ix_stops_user_id_event_id", "stops", ["user_id", "event_id"], unique=False)
+    op.create_index("ix_events_user_id_date", "events", ["user_id", "date"], unique=False)
     op.create_table(
         "tool_executions",
         sa.Column("turn_id", sa.BigInteger(), nullable=False),
@@ -846,39 +848,41 @@ def upgrade() -> None:
         unique=False,
     )
     op.create_table(
-        "notifications",
-        sa.Column("kind", sa.String(length=10), nullable=False),
-        sa.Column("title", sa.String(length=80), nullable=False),
-        sa.Column("body", sa.String(length=200), nullable=False),
-        sa.Column("link", sa.String(length=80), nullable=False),
-        sa.Column("dedupe_key", sa.String(length=80), nullable=False),
-        sa.Column("due_at", sa.DateTime(), nullable=False),
-        sa.Column("created_at", sa.DateTime(), nullable=False),
-        sa.Column("read_at", sa.DateTime(), nullable=True),
+        "stops",
+        sa.Column("event_id", sa.BigInteger(), nullable=False),
+        sa.Column("day_no", sa.Integer(), nullable=False),
+        sa.Column("position", sa.Integer(), nullable=False),
+        sa.Column("name", sa.String(length=80), nullable=False),
+        sa.Column("stay_minutes", sa.Integer(), nullable=False),
+        sa.Column("x", sa.Integer(), nullable=False),
+        sa.Column("y", sa.Integer(), nullable=False),
+        sa.Column("mode", sa.String(length=10), nullable=False),
+        sa.Column("deleted_at", sa.DateTime(), nullable=True),
         sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=False),
         sa.Column("user_id", sa.BigInteger(), nullable=False),
         sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["users.id"],
-            name=op.f("fk_notifications_user_id_users"),
-            ondelete="CASCADE",
+            ["event_id"], ["events.id"], name=op.f("fk_stops_event_id_events"), ondelete="CASCADE"
         ),
-        sa.PrimaryKeyConstraint("id", name=op.f("pk_notifications")),
-        sa.UniqueConstraint("user_id", "dedupe_key", name="uq_notifications_user_id_dedupe_key"),
+        sa.ForeignKeyConstraint(
+            ["user_id"], ["users.id"], name=op.f("fk_stops_user_id_users"), ondelete="CASCADE"
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_stops")),
     )
+    op.create_index("ix_stops_user_id_event_id", "stops", ["user_id", "event_id"], unique=False)
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     """Downgrade schema."""
     # ### commands auto generated by Alembic - please adjust! ###
-    op.drop_table("notifications")
+    op.drop_index("ix_stops_user_id_event_id", table_name="stops")
+    op.drop_table("stops")
     op.drop_index("ix_tool_executions_user_id_created_at", table_name="tool_executions")
     op.drop_index(op.f("ix_tool_executions_turn_id"), table_name="tool_executions")
     op.drop_index(op.f("ix_tool_executions_batch_id"), table_name="tool_executions")
     op.drop_table("tool_executions")
-    op.drop_index("ix_stops_user_id_event_id", table_name="stops")
-    op.drop_table("stops")
+    op.drop_index("ix_events_user_id_date", table_name="events")
+    op.drop_table("events")
     op.drop_index("ix_reading_logs_user_id_date", table_name="reading_logs")
     op.drop_table("reading_logs")
     op.drop_index("ix_milestones_user_id_goal_id", table_name="milestones")
@@ -916,6 +920,7 @@ def downgrade() -> None:
     op.drop_table("plants")
     op.drop_index("ix_people_user_id", table_name="people")
     op.drop_table("people")
+    op.drop_table("notifications")
     op.drop_index("ix_notes_user_id_created_at", table_name="notes")
     op.drop_table("notes")
     op.drop_index("ix_meals_user_id_date", table_name="meals")
@@ -937,8 +942,6 @@ def downgrade() -> None:
     op.drop_table("focus_sessions")
     op.drop_index("ix_expenses_user_id_date", table_name="expenses")
     op.drop_table("expenses")
-    op.drop_index("ix_events_user_id_date", table_name="events")
-    op.drop_table("events")
     op.drop_table("days")
     op.drop_table("day_closes")
     op.drop_table("daily_activity")

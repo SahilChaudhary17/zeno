@@ -1,4 +1,4 @@
-import { CalendarClock, ClockArrowDown, Plus, Trash2 } from 'lucide-react'
+import { CalendarClock, ClockArrowDown, Plus, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { SectionCard } from '@/shared/components/section-card'
 import type { HomeData } from '@/pages/home/types/home'
@@ -9,7 +9,7 @@ import { useTool } from '@/shared/hooks/use-tool'
 import { addDays, formatDate, formatDuration, mondayOf, toMinutes } from '@/shared/lib/format'
 import { strings } from '@/shared/lib/strings'
 import { cn } from '@/shared/lib/utils'
-import type { Block } from '@/shared/types/api'
+import type { Block, Meeting } from '@/shared/types/api'
 
 const FIRST_HOUR = 6
 const HOUR_HEIGHT = 44 // px
@@ -21,16 +21,74 @@ const KIND: Record<Block['kind'], string> = {
   event: 'border-chart-4 bg-chart-4/10',
 }
 
-const span = (b: Block) => toMinutes(b.end) - toMinutes(b.start)
-const sum = (values: number[]) => values.reduce((total, n) => total + n, 0)
+/** A block or a meeting, as one row of the timeline. */
+type Item = {
+  key: string
+  id: number
+  title: string
+  start: string
+  end: string
+  kind: Block['kind']
+  meeting: boolean
+}
+type Placed = Item & { lane: number; lanes: number }
 
-/** Minutes of `blocks` that fall inside [from, to). */
-function overlap(blocks: Block[], from: number, to: number) {
-  return sum(
-    blocks.map((b) =>
-      Math.max(0, Math.min(to, toMinutes(b.end)) - Math.max(from, toMinutes(b.start))),
-    ),
+const LABEL_WIDTH = '3.5rem'
+
+const fromBlock = (b: Block): Item => ({ ...b, key: `block-${b.id}`, meeting: false })
+const fromMeeting = (m: Meeting): Item => ({
+  key: `meeting-${m.id}`,
+  id: m.id,
+  title: m.title,
+  start: m.start,
+  end: m.end,
+  kind: 'event',
+  meeting: true,
+})
+
+/** Minutes inside [from, to) that at least one item covers: time two items share counts once. */
+function overlap(items: Item[], from: number, to: number) {
+  const ranges = items
+    .map((i) => [Math.max(from, toMinutes(i.start)), Math.min(to, toMinutes(i.end))])
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0])
+  let total = 0
+  let reached = from
+  for (const [a, b] of ranges) {
+    if (b > reached) total += b - Math.max(a, reached)
+    reached = Math.max(reached, b)
+  }
+  return total
+}
+
+/** Side-by-side lanes for items whose times overlap, so none hides another. */
+function place(items: Item[]): Placed[] {
+  const sorted = [...items].sort(
+    (a, b) => toMinutes(a.start) - toMinutes(b.start) || toMinutes(a.end) - toMinutes(b.end),
   )
+  const placed: Placed[] = []
+  let group: Placed[] = []
+  let laneEnds: number[] = []
+  let groupEnd = -1
+  const close = () => group.forEach((p) => (p.lanes = laneEnds.length))
+  for (const item of sorted) {
+    const start = toMinutes(item.start)
+    const end = Math.max(toMinutes(item.end), start + 1)
+    if (start >= groupEnd) {
+      close()
+      group = []
+      laneEnds = []
+    }
+    let lane = laneEnds.findIndex((e) => e <= start)
+    if (lane === -1) lane = laneEnds.push(end) - 1
+    else laneEnds[lane] = end
+    const row = { ...item, lane, lanes: 1 }
+    group.push(row)
+    placed.push(row)
+    groupEnd = Math.max(groupEnd, end)
+  }
+  close()
+  return placed
 }
 
 function nowHhmm(minutes: number): string {
@@ -45,25 +103,31 @@ export function Timeline({ day, user, now }: HomeData) {
   const other = useDaySnapshot(selected)
   const shown = selected === day.date ? day : other.day?.date === selected ? other.day : null
   const blocks = shown?.blocks ?? []
+  const meetings = shown?.meetings ?? []
+  const items = [...blocks.map(fromBlock), ...meetings.map(fromMeeting)]
   const isToday = selected === day.date
 
-  const first = Math.min(FIRST_HOUR, ...blocks.map((b) => Math.floor(toMinutes(b.start) / 60)))
+  const first = Math.min(FIRST_HOUR, ...items.map((i) => Math.floor(toMinutes(i.start) / 60)))
   const hours = Array.from({ length: 24 - first }, (_, i) => first + i)
   const y = (minutes: number) => ((minutes - first * 60) / 60) * HOUR_HEIGHT
-  const planned = sum(blocks.map(span))
+  const planned = overlap(items, 0, 24 * 60)
   const passed = selected < day.date ? 24 * 60 : isToday ? now : 0
   const week = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(day.date), i))
   const stats = [
     [strings.home.planned, formatDuration(planned)],
-    [strings.home.freeTime, formatDuration(WAKING - overlap(blocks, 6 * 60, 22 * 60))],
-    [strings.home.doneSoFar, formatDuration(overlap(blocks, 0, passed))],
-    [strings.home.blocksLeft, String(blocks.filter((b) => toMinutes(b.end) > passed).length)],
+    [strings.home.freeTime, formatDuration(WAKING - overlap(items, 6 * 60, 22 * 60))],
+    [strings.home.doneSoFar, formatDuration(overlap(items, 0, passed))],
+    [strings.home.blocksLeft, String(items.filter((i) => toMinutes(i.end) > passed).length)],
   ]
 
   return (
     <SectionCard
       title={strings.home.yourDay}
-      description={strings.home.blocksSummary(blocks.length, formatDuration(planned))}
+      description={strings.home.blocksSummary(
+        blocks.length,
+        formatDuration(planned),
+        meetings.length,
+      )}
       icon={CalendarClock}
       action={
         <div className="flex items-center gap-1.5">
@@ -182,19 +246,27 @@ export function Timeline({ day, user, now }: HomeData) {
               {String(hour).padStart(2, '0')}:00
             </div>
           ))}
-          {blocks.map((b) => (
+          {place(items).map((b) => (
             <div
-              key={b.id}
+              key={b.key}
               className={cn(
-                'group absolute right-0 left-14 flex items-start justify-between gap-1 overflow-hidden rounded-md border-l-4 px-2 py-0.5 text-sm',
+                'group absolute flex items-start justify-between gap-1 overflow-hidden rounded-md border-l-4 px-2 py-0.5 text-sm',
                 KIND[b.kind],
               )}
               style={{
                 top: y(toMinutes(b.start)),
                 height: Math.max(y(toMinutes(b.end)) - y(toMinutes(b.start)), 24),
+                left: `calc(${LABEL_WIDTH} + (100% - ${LABEL_WIDTH}) * ${b.lane / b.lanes})`,
+                width: `calc((100% - ${LABEL_WIDTH}) / ${b.lanes})`,
               }}
             >
               <div className="min-w-0 truncate">
+                {b.meeting && (
+                  <Users
+                    className="mr-1 inline size-3.5 align-[-2px]"
+                    aria-label={strings.home.meeting}
+                  />
+                )}
                 <span className="font-medium">{b.title}</span>{' '}
                 <span className="text-xs text-muted-foreground">
                   {b.start}–{b.end}
@@ -205,8 +277,12 @@ export function Timeline({ day, user, now }: HomeData) {
                 size="icon-sm"
                 className="size-5 shrink-0 opacity-0 group-hover:opacity-100 focus:opacity-100"
                 disabled={pending}
-                aria-label={`${strings.forms.deleteBlock}: ${b.title}`}
-                onClick={() => void run('block.delete', { block_ref: b.id })}
+                aria-label={`${b.meeting ? strings.forms.deleteMeeting : strings.forms.deleteBlock}: ${b.title}`}
+                onClick={() =>
+                  void (b.meeting
+                    ? run('event.delete', { event_ref: b.id })
+                    : run('block.delete', { block_ref: b.id }))
+                }
               >
                 <Trash2 className="size-3" />
               </Button>
@@ -226,7 +302,7 @@ export function Timeline({ day, user, now }: HomeData) {
         </h3>
         <div className="flex h-10 items-end gap-0.5">
           {hours.map((hour) => {
-            const busy = overlap(blocks, hour * 60, (hour + 1) * 60)
+            const busy = overlap(items, hour * 60, (hour + 1) * 60)
             return (
               <span
                 key={hour}

@@ -40,6 +40,17 @@ class RateLimitedError(AppError):
     message = "That's a lot at once. Wait a minute and try again."
 
 
+class DemoLimitError(RateLimitedError):
+    code = "demo_limit"
+    message = "The shared demo account has hit its limit. Create your own free account to carry on."
+
+
+class DemoAccountError(AppError):
+    status_code = 403
+    code = "demo_account"
+    message = "That's turned off on the shared demo account. Create your own account to use it."
+
+
 class SignupsFullError(AppError):
     status_code = 429
     code = "signups_full"

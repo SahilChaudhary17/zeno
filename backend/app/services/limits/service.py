@@ -10,9 +10,10 @@ from typing import Any
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.configs.demo import DEMO_ALLOWANCE
 from app.configs.settings import get_settings
-from app.errors.exceptions import RateLimitedError, SignupsFullError
-from app.orm.models import GlobalLimit, RateLimit, utcnow
+from app.errors.exceptions import DemoLimitError, RateLimitedError, SignupsFullError
+from app.orm.models import GlobalLimit, RateLimit, User, utcnow
 from app.orm.upsert import insert_if_missing
 
 
@@ -55,13 +56,24 @@ async def _give_back(
     await db.commit()
 
 
-async def check_calls(db: AsyncSession, user_id: int, bucket: str) -> None:
+def over_limit(user: User) -> RateLimitedError:
+    """What to raise when a user's own allowance is used up."""
+    return DemoLimitError() if user.demo else RateLimitedError()
+
+
+def _allowance(user: User, limit: int) -> int:
+    return limit * DEMO_ALLOWANCE if user.demo else limit
+
+
+async def check_calls(db: AsyncSession, user: User, bucket: str) -> None:
     """Count one call in this minute, or refuse it."""
     minute = utcnow().replace(second=0, microsecond=0)
-    limit = get_settings().companion_calls_per_minute
-    owner = {"user_id": user_id, "bucket": bucket}
+    limit = _allowance(user, get_settings().companion_calls_per_minute)
+    owner = {"user_id": user.id, "bucket": bucket}
+    # Made now: taking a unit commits, and the caller's `user` may not be readable after.
+    refusal = over_limit(user)
     if not await _take(db, RateLimit, owner, minute, 1, limit):
-        raise RateLimitedError
+        raise refusal
 
 
 def _utc_midnight() -> datetime:
@@ -69,11 +81,11 @@ def _utc_midnight() -> datetime:
     return utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-async def reserve_voice(db: AsyncSession, user_id: int, seconds: int) -> datetime | None:
+async def reserve_voice(db: AsyncSession, user: User, seconds: int) -> datetime | None:
     """Take voice time from today. Returns the day charged, or None if not enough is left."""
     day = _utc_midnight()
-    limit = get_settings().voice_seconds_per_day
-    owner = {"user_id": user_id, "bucket": "voice"}
+    limit = _allowance(user, get_settings().voice_seconds_per_day)
+    owner = {"user_id": user.id, "bucket": "voice"}
     return day if await _take(db, RateLimit, owner, day, seconds, limit) else None
 
 
@@ -81,11 +93,12 @@ async def refund_voice(db: AsyncSession, user_id: int, day: datetime, seconds: i
     await _give_back(db, RateLimit, {"user_id": user_id, "bucket": "voice"}, day, seconds)
 
 
-async def reserve_speech(db: AsyncSession, user_id: int, chars: int) -> bool:
+async def reserve_speech(db: AsyncSession, user: User, chars: int) -> bool:
     """Take characters to be spoken from today's allowance, the user's and everyone's."""
     day, settings = _utc_midnight(), get_settings()
-    owner = {"user_id": user_id, "bucket": "speech"}
-    if not await _take(db, RateLimit, owner, day, chars, settings.speech_chars_per_day):
+    owner = {"user_id": user.id, "bucket": "speech"}
+    limit = _allowance(user, settings.speech_chars_per_day)
+    if not await _take(db, RateLimit, owner, day, chars, limit):
         return False
     everyone = settings.global_speech_chars_per_day
     if await _take(db, GlobalLimit, {"bucket": "speech"}, day, chars, everyone):

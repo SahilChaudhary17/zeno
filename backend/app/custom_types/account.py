@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
-from app.custom_types.auth import known_timezone
+from app.custom_types.auth import NewPassword, known_timezone
 from app.custom_types.notifications import NotificationKind
 from app.custom_types.tools import MAX_COUNT, MAX_MONEY
 
@@ -43,7 +43,7 @@ class PasswordChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     current_password: str = Field(min_length=1, max_length=128)
-    new_password: str = Field(min_length=8, max_length=128)
+    new_password: NewPassword
 
 
 class AccountDelete(BaseModel):

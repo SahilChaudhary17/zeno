@@ -1,4 +1,5 @@
 // Mirrors backend/app/custom_types/. Change both in one commit.
+import type { Weekday } from '@/shared/lib/weekdays'
 
 export interface User {
   id: number
@@ -12,6 +13,7 @@ export interface User {
   currency: string
   telemetry_consent: boolean
   onboarded: boolean
+  demo?: boolean // the shared demo account
 }
 
 interface UserSettings {
@@ -42,8 +44,8 @@ export interface LoginRequest {
 }
 
 export interface SignupRequest extends LoginRequest {
-  display_name: string
-  country: string
+  display_name?: string // asked in onboarding
+  country?: string // asked in onboarding
   timezone: string
   accept_terms: boolean
   age_confirmed: boolean
@@ -55,6 +57,7 @@ export interface ApiError {
 
 export interface OnboardingRequest {
   display_name: string
+  country?: string
   timezone: string
   water_glasses?: number
   steps?: number
@@ -68,6 +71,17 @@ export interface OnboardingRequest {
 }
 
 export type Mood = 'rough' | 'low' | 'okay' | 'good'
+
+/** An event with a start time, as the home timeline draws it. */
+export interface Meeting {
+  id: number
+  date: string
+  start: string
+  end: string
+  title: string
+  kind: 'trip' | 'birthday' | 'other'
+  category: string | null
+}
 
 export interface Block {
   id: number
@@ -94,11 +108,25 @@ export interface Habit {
   target_per_week: number
   done_dates: string[]
   streak: number
+  /** The days it is for, `mon`…`sun`; empty: any days. */
+  weekdays: Weekday[]
+  /** Meant for the snapshot's date. */
+  due: boolean
 }
 
 interface Progress {
   value: number
   target: number
+}
+
+/** The one focus timer, kept by the server. Paused when not running. */
+export interface FocusTimer {
+  id: string
+  date: string // the day it counts toward
+  minutes: number // the whole length
+  running: boolean
+  left_seconds: number
+  ends_at: string | null // UTC, while running
 }
 
 export interface DaySnapshot {
@@ -110,11 +138,20 @@ export interface DaySnapshot {
   habits: Habit[]
   water: Progress
   steps: Progress
-  focus: { minutes: number; sessions: number }
+  focus: { minutes: number; sessions: number; timer: FocusTimer | null }
   book: { id: number; title: string; total_pages: number; current_page: number } | null
   money: { currency: string; budget_minor: number | null; spent_minor: number }
   bills: { id: number; name: string; amount_minor: number; currency: string; due_date: string }[]
-  events: { id: number; date: string; title: string; kind: 'trip' | 'birthday' | 'other' }[]
+  events: {
+    id: number
+    date: string
+    title: string
+    kind: 'trip' | 'birthday' | 'other'
+    start: string | null
+    end: string | null
+    category: string | null
+  }[]
+  meetings: Meeting[] // timed events on `date`, by start
   notes: { id: number; text: string; created_at: string }[]
   mood: Mood | null
   gratitude: { id: number; text: string }[]
@@ -177,7 +214,8 @@ export interface Postcard {
   streak: number
 }
 
-export type NotificationKind = 'reminder' | 'block' | 'close_day' | 'bill' | 'water' | 'streak'
+export type NotificationKind =
+  'reminder' | 'block' | 'close_day' | 'bill' | 'water' | 'streak' | 'focus'
 
 export interface NotificationItem {
   id: number

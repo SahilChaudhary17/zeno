@@ -42,6 +42,10 @@ class MoodSetArgs(ToolArgs):
     date: Date
 
 
+class MoodDateArgs(ToolArgs):
+    date: Date
+
+
 async def water_add(ctx: ToolContext, args: WaterAddArgs) -> HandlerResult:
     today = ctx.today
     row = WaterLog(user_id=ctx.uid, date=today, glasses=args.glasses)
@@ -99,17 +103,33 @@ async def focus_log(ctx: ToolContext, args: FocusLogArgs) -> HandlerResult:
     return await create(ctx, row, "focus_sessions", {"minutes": args.minutes})
 
 
+def _mood_day(ctx: ToolContext, day: Date) -> Date:
+    ctx.check_date(day)
+    if day > ctx.today:
+        raise Rejection("rule_violation:future_date", "A day to come has no mood yet")
+    return day
+
+
 async def mood_set(ctx: ToolContext, args: MoodSetArgs) -> HandlerResult:
-    ctx.check_date(args.date)
+    _mood_day(ctx, args.date)
+    summary = {"value": args.value}
     row = await ctx.db.scalar(select(Day).where(Day.user_id == ctx.uid, Day.date == args.date))
     if row is None:
         row = Day(user_id=ctx.uid, date=args.date, mood=args.value)
-        return await create(ctx, row, "days", {}, reused=True)
-    before = row.mood
-    row.mood = args.value
-    await ctx.db.flush()
-    inverse = [undo.update_op("days", row.id, {"mood": before}, {"mood": args.value})]
-    return HandlerResult({}, inverse)
+        return await create(ctx, row, "days", summary, reused=True)
+    if row.mood == args.value:
+        raise Rejection("no_change", f"That day is already marked {args.value}")
+    return await update(ctx, row, "days", summary, mood=args.value)
+
+
+async def mood_clear(ctx: ToolContext, args: MoodDateArgs) -> HandlerResult:
+    """Tier 2: the day keeps its row, without a mood; undo puts the mood back."""
+    _mood_day(ctx, args.date)
+    row = await ctx.db.scalar(select(Day).where(Day.user_id == ctx.uid, Day.date == args.date))
+    if row is None or row.mood is None:
+        raise Rejection("rule_violation:not_set", "No mood is set for that day")
+    summary = {"date": args.date.isoformat(), "value": row.mood}
+    return await update(ctx, row, "days", summary, mood=None)
 
 
 Muscle = Literal["legs", "core", "back", "chest", "arms", "shoulders", "full"]

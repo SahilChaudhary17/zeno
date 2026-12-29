@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.configs.demo import DEMO_EMAIL
 from app.orm.base import Base
 
 # SQLite (tests) only autoincrements INTEGER primary keys.
@@ -52,6 +53,10 @@ class User(Base):
     @property
     def onboarded(self) -> bool:
         return self.onboarded_at is not None
+
+    @property
+    def demo(self) -> bool:
+        return self.email == DEMO_EMAIL
 
 
 class UserSession(Base):
@@ -161,6 +166,8 @@ class Habit(_Owned, Base):
 
     name: Mapped[str] = mapped_column(String(40))
     target_per_week: Mapped[int]
+    # Which weekdays it is for, Monday = bit 0; None = any days (app.services.day.weekdays).
+    weekdays_mask: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     archived_at: Mapped[datetime | None]
 
@@ -246,6 +253,7 @@ class Event(_Owned, Base):
     end: Mapped[time | None]
     category: Mapped[str | None] = mapped_column(String(10))
     budget_minor: Mapped[int | None] = mapped_column(BigInteger)
+    completed_on: Mapped[_Date | None]  # trips only: the day the user said it was done
 
 
 class Note(_Owned, Base):
@@ -370,6 +378,7 @@ class Goal(_Owned, Base):
     notes: Mapped[str | None] = mapped_column(String(1000))
     jar_id: Mapped[int | None] = mapped_column(BigInteger)
     habit_id: Mapped[int | None] = mapped_column(BigInteger)
+    completed_on: Mapped[_Date | None]  # reached; null while still being worked on
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     deleted_at: Mapped[datetime | None]
 

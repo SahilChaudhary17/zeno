@@ -1,0 +1,103 @@
+/*
+ * The goals page banner: sky, mountain and road. It is a picture, the same in light and dark themes, so its colours live
+ * here rather than in index.css, as with the banner scenery. Original artwork.
+ */
+.climb {
+  --climb-sky-1: #bcd7ee;
+  --climb-sky-2: #f3e3e6;
+  --climb-sky-3: #fdf8f7;
+  --climb-sky-4: #ffffff;
+  --climb-ridge: #1f3a60;
+  --climb-rock-1: #2a4a74;
+  --climb-rock-2: #0b1831;
+  --climb-light: #33598a;
+  --climb-shade: #07122a;
+  --climb-snow-1: #ffffff;
+  --climb-snow-2: #c6ddef;
+  --climb-pole: #3f6fa6;
+  --climb-flag: #f2600c;
+  --climb-road: #76abd0;
+  --climb-road-shadow: #0a1630;
+  --climb-line: #ffffff;
+  --climb-ink: #1f2a3c;
+  --climb-ink-soft: #4a566a;
+  --climb-label: #fffffff2;
+  --climb-done: #1f8a5b;
+  /* Marker colours, in turn from the summit down. */
+  --climb-pin-1: #f47b2a;
+  --climb-pin-2: #2fae8f;
+  --climb-pin-3: #a184e0;
+  --climb-pin-4: #5fa9d3;
+  --climb-pin-5: #e8566c;
+  --climb-pin-6: #d9a52b;
+  --climb-pin-hole: #ffffff;
+}
+
+.climb-sky {
+  background: linear-gradient(
+    var(--climb-sky-1),
+    var(--climb-sky-2) 45%,
+    var(--climb-sky-3) 75%,
+    var(--climb-sky-4)
+  );
+}
+.climb .rock-1 {
+  stop-color: var(--climb-rock-1);
+}
+.climb .rock-2 {
+  stop-color: var(--climb-rock-2);
+}
+.climb .snow-1 {
+  stop-color: var(--climb-snow-1);
+}
+.climb .snow-2 {
+  stop-color: var(--climb-snow-2);
+}
+.climb .ridge {
+  fill: var(--climb-ridge);
+}
+.climb .light {
+  fill: var(--climb-light);
+  opacity: 0.45;
+}
+.climb .shade {
+  fill: var(--climb-shade);
+  opacity: 0.45;
+}
+.climb .pole {
+  stroke: var(--climb-pole);
+}
+.climb .flag {
+  fill: var(--climb-flag);
+}
+.climb .road {
+  fill: var(--climb-road);
+}
+.climb .road-shadow {
+  fill: var(--climb-road-shadow);
+  opacity: 0.55;
+}
+.climb .centre-line {
+  stroke: var(--climb-line);
+  stroke-opacity: 0.8;
+}
+.climb .ink {
+  color: var(--climb-ink);
+}
+.climb .ink-soft {
+  color: var(--climb-ink-soft);
+}
+.climb .label {
+  background: var(--climb-label);
+  color: var(--climb-ink);
+}
+.climb .done {
+  color: var(--climb-done);
+}
+.climb .pin-hole {
+  fill: var(--climb-pin-hole);
+}
+.climb .marker:focus-visible {
+  outline: 2px solid var(--climb-pin-hole);
+  outline-offset: 2px;
+}

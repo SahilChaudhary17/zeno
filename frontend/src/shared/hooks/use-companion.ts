@@ -4,12 +4,7 @@ import { useApi } from '@/shared/hooks/use-api'
 import { useDay } from '@/shared/hooks/use-day'
 import { errorMessage } from '@/shared/lib/error-message'
 import { strings } from '@/shared/lib/strings'
-import type {
-  CloseDayReply,
-  CompanionResponse,
-  Task,
-  Transcription,
-} from '@/shared/types/api'
+import type { CloseDayReply, CompanionResponse, Task, Transcription } from '@/shared/types/api'
 
 const IDLE_MS = 10 * 60_000 // the server's COMPANION_IDLE_MINUTES
 
@@ -42,6 +37,7 @@ export function useCompanion() {
   const { refresh } = useDay()
   const [thread, setThread] = useState<Turn[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [limited, setLimited] = useState(false) // a usage limit was hit
   const [busy, setBusy] = useState(false)
   const [mock, setMock] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
@@ -57,6 +53,12 @@ export function useCompanion() {
   }, [])
 
   /** Asked again each time the panel opens: the server's setting can change under an open tab. */
+  const report = useCallback((caught: unknown) => {
+    const { code } = (caught ?? {}) as { code?: string }
+    if (code === 'demo_limit') setLimited(true)
+    setError(errorMessage(caught))
+  }, [])
+
   const checkMode = useCallback(() => {
     api<{ mock: boolean }>('/health')
       .then((health) => setMock(health.mock))
@@ -72,6 +74,7 @@ export function useCompanion() {
     keepClosing(null)
     setThread([])
     setError(null)
+    setLimited(false)
   }, [api, keepClosing])
 
   useEffect(() => {
@@ -97,13 +100,13 @@ export function useCompanion() {
         refresh()
         return { response, current: session.current.id === mine }
       } catch (caught) {
-        setError(errorMessage(caught))
+        report(caught)
         return null
       } finally {
         setBusy(false)
       }
     },
-    [api, refresh],
+    [api, refresh, report],
   )
 
   const undo = useCallback(
@@ -126,6 +129,7 @@ export function useCompanion() {
       const { batch_id: batch, executed } = response
       if (batch && executed.length) toast.applied(executed.length, () => void undo(batch))
       if (!current) return // closed while we waited
+      if (response.outcome === 'quota_exceeded') setLimited(true)
       const tookBack = response.outcome === 'executed' && !executed.length // "undo that"
       setThread((old) => [...(tookBack ? markUndone(old) : old), { response, undone: false }])
     },
@@ -154,13 +158,13 @@ export function useCompanion() {
         show(reply.response, current)
         return reply.response
       } catch (caught) {
-        setError(errorMessage(caught))
+        report(caught)
         return null
       } finally {
         setBusy(false)
       }
     },
-    [api, refresh, keepClosing, show],
+    [api, refresh, keepClosing, show, report],
   )
 
   const startClosing = useCallback(() => closeDay('/close-day/start', {}), [closeDay])
@@ -234,14 +238,14 @@ export function useCompanion() {
         const response = heard.transcript ? await turn(heard.transcript, id) : null
         return { response, language, taken: false }
       } catch (caught) {
-        setError(errorMessage(caught))
+        report(caught)
         return null
       } finally {
         setTranscribing(false)
         setBusy(false)
       }
     },
-    [api, sessionId, show, turn],
+    [api, sessionId, show, turn, report],
   )
 
   const fail = useCallback(() => setError(strings.companion.micDenied), [])
@@ -251,6 +255,7 @@ export function useCompanion() {
     pending,
     transcribing,
     error,
+    limited,
     busy,
     mock,
     checkMode,

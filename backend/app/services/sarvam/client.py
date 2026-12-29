@@ -54,16 +54,20 @@ _CHAT_OPTIONS = {"max_retries": 1, "timeout_in_seconds": 60}
 INTENT_QUESTIONS = {
     "plan": "Does the message ask to schedule, move, change or remove something still to be done "
     "or kept on a list (a task, time block, event, bill, reminder, habit, grocery, chore, goal "
-    "or plan for the day)? Recording water, steps, money spent or other measurements is not "
-    "planning.",
+    "or plan for the day), or to start, pause, change or stop a focus timer? Recording water, "
+    "steps, money spent or other measurements is not planning.",
     "log": "Does the message give something to record that was done or measured (water, steps, "
-    "pages, money spent or saved, sleep, exercise, a habit or task finished, a call made, a "
-    "plant watered, mood)? This includes requests like 'add 2 glasses of water', and "
-    "corrections such as 'lunch was 350, not 400' or 'take back one glass'.",
+    "pages, money spent or saved, sleep, exercise, a habit or task finished, a goal reached, a "
+    "trip completed, a call made, a plant watered, mood)? This includes requests like 'add 2 "
+    "glasses of water', and corrections such as 'lunch was 350, not 400' or 'take back one glass'.",
     "note": "Does the message ask to write down a note or something the speaker is grateful for?",
-    "question": "Does the message ask a question about the speaker's own day?",
+    "question": "Does the message ask a question about the speaker's own day or anything this "
+    "planner keeps for them: their tasks, plans, goals, trips, habits, health, mood, money, "
+    "reading or people?",
     "chitchat": "Is the message only a greeting or small talk?",
-    "unsupported": "Does the message ask for something a personal day planner cannot do?",
+    "unsupported": "Does the message ask for something a personal day planner cannot do? Asking "
+    "about the speaker's own tasks, goals, trips, habits, health, money, reading or people is "
+    "something it can do.",
 }
 
 
@@ -73,8 +77,8 @@ _ABOUT = {
     "money": "money: spending, an expense or its amount, a bill, savings or a trip budget",
     "health": "health or the body: water, steps, sleep, food eaten, exercise, yoga or mood",
     "schedule": "something at a date or time: a meeting, appointment, event, time block, reminder, "
-    "the day's plan or a trip stop",
-    "tasks": "a to-do, task, habit, goal, milestone or focus session",
+    "the day's plan, a trip or a trip stop",
+    "tasks": "a to-do, task, habit, goal, milestone, focus session or focus timer",
     "notes": "a note, journal entry, gratitude or review",
     "study": "books, reading, study subjects or flash cards",
     "home": "groceries or another list, a meal plan, a chore, a plant or keeping up with a person",

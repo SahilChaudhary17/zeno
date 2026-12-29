@@ -1,18 +1,22 @@
+from collections.abc import Iterable
 from datetime import date as Date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.custom_types.tools import HandlerResult, Ref, Rejection, ToolArgs, text
 from app.orm.models import Task
 from app.services.tools import undo
 from app.services.tools.context import ToolContext
-from app.services.tools.handlers._common import create, soft_delete
+from app.services.tools.handlers._common import create, soft_delete, update
 
 Category = Literal["work", "money", "health", "life", "home"]
 Minutes = Annotated[int, Field(ge=5, le=480)]
 TOP_THREE = 3
+NO_MINUTES = 0  # task.update: remove the estimate
+NO_CATEGORY = "none"  # task.update: remove the category
 
 
 class TaskCreateArgs(ToolArgs):
@@ -28,8 +32,12 @@ class TaskUpdateArgs(ToolArgs):
     title: text(120) | None = None  # type: ignore[valid-type]
     date: Date | None = None
     top_three: bool | None = None
-    minutes: Minutes | None = None
-    category: Category | None = None
+    minutes: Annotated[
+        Minutes | Literal[0] | None, Field(description="Minutes, 5 to 480. 0 removes the estimate.")
+    ] = None
+    category: Annotated[
+        Category | Literal["none"] | None, Field(description='"none" removes the category.')
+    ] = None
 
     @model_validator(mode="after")
     def _something(self) -> "TaskUpdateArgs":
@@ -48,22 +56,28 @@ class SetTopThreeArgs(ToolArgs):
     date: Date
 
 
-async def _top_count(ctx: ToolContext, day: Date, ignore: int | None = None) -> int:
+async def _top_count(db: AsyncSession, uid: int, day: Date, ignore: int | None = None) -> int:
+    """Top-three tasks a day holds. Done ones keep their place: they were that day's three."""
     query = select(func.count()).where(
-        Task.user_id == ctx.uid,
+        Task.user_id == uid,
         Task.date == day,
         Task.top_three.is_(True),
         Task.deleted_at.is_(None),
     )
     if ignore is not None:
         query = query.where(Task.id != ignore)
-    return int(await ctx.db.scalar(query) or 0)
+    return int(await db.scalar(query) or 0)
+
+
+def _full(ctx: ToolContext, day: Date) -> Rejection:
+    when = "" if day == ctx.today else f" for {day:%a} {day.day} {day:%b}"
+    return Rejection("rule_violation:top_three_full", f"Your top three{when} is already full")
 
 
 async def task_create(ctx: ToolContext, args: TaskCreateArgs) -> HandlerResult:
     day = ctx.check_date(args.date or ctx.today)
-    if args.top_three and await _top_count(ctx, day) >= TOP_THREE:
-        raise Rejection("rule_violation:top_three_full", "Your top three is already full")
+    if args.top_three and await _top_count(ctx.db, ctx.uid, day) >= TOP_THREE:
+        raise _full(ctx, day)
     row = Task(
         user_id=ctx.uid,
         date=day,
@@ -76,25 +90,29 @@ async def task_create(ctx: ToolContext, args: TaskCreateArgs) -> HandlerResult:
 
 
 async def task_update(ctx: ToolContext, args: TaskUpdateArgs) -> HandlerResult:
+    """Changes only what differs, so the app can send its whole form."""
     row = await ctx.owned(Task, args.task_ref)
-    cols = ("title", "date", "top_three", "estimate_minutes", "category")
-    before = {c: getattr(row, c) for c in cols}
-    day = ctx.check_date(args.date) if args.date else row.date
-    top = row.top_three if args.top_three is None else args.top_three
-    if top and (not row.top_three or day != row.date):
-        if await _top_count(ctx, day, ignore=row.id) >= TOP_THREE:
-            raise Rejection("rule_violation:top_three_full", "Your top three is already full")
-    row.title = args.title or row.title
-    row.date = day
+    wanted: dict[str, Any] = {}  # column -> value; None is a real value for the last two
+    if args.title is not None:
+        wanted["title"] = args.title
+    if args.date is not None:
+        wanted["date"] = ctx.check_date(args.date)
     if args.top_three is not None:
-        row.top_three = args.top_three
+        wanted["top_three"] = args.top_three
     if args.minutes is not None:
-        row.estimate_minutes = args.minutes
+        wanted["estimate_minutes"] = None if args.minutes == NO_MINUTES else args.minutes
     if args.category is not None:
-        row.category = args.category
-    await ctx.db.flush()
-    after = {c: getattr(row, c) for c in cols}
-    return HandlerResult({"title": row.title}, [undo.update_op("tasks", row.id, before, after)])
+        wanted["category"] = None if args.category == NO_CATEGORY else args.category
+    changes = {k: v for k, v in wanted.items() if v != getattr(row, k)}
+    if not changes:
+        raise Rejection("no_change", "That task already looks like that")
+    day = changes.get("date", row.date)
+    top = changes.get("top_three", row.top_three)
+    # A task joining a day's top three, by being starred or by moving there, needs a free place.
+    if top and ("date" in changes or "top_three" in changes):
+        if await _top_count(ctx.db, ctx.uid, day, ignore=row.id) >= TOP_THREE:
+            raise _full(ctx, day)
+    return await update(ctx, row, "tasks", {"title": changes.get("title", row.title)}, **changes)
 
 
 async def task_complete(ctx: ToolContext, args: TaskRefArgs) -> HandlerResult:
@@ -146,3 +164,20 @@ async def task_set_top_three(ctx: ToolContext, args: SetTopThreeArgs) -> Handler
 async def task_delete(ctx: ToolContext, args: TaskRefArgs) -> HandlerResult:
     row = await ctx.owned(Task, args.task_ref)
     return await soft_delete(ctx, row, "tasks", {"title": row.title})
+
+
+async def _undo_keeps_top_three(db: AsyncSession, uid: int, ids: Iterable[int]) -> None:
+    """Undo may move a task back, or restore it, into a day whose top three filled since."""
+    days = await db.scalars(
+        select(Task.date).where(
+            Task.id.in_(list(ids)), Task.top_three.is_(True), Task.deleted_at.is_(None)
+        )
+    )
+    for day in set(days):
+        if await _top_count(db, uid, day) > TOP_THREE:
+            raise undo.UndoRuleError(
+                f"Can't undo; the top three for {day:%a} {day.day} {day:%b} is full now."
+            )
+
+
+undo.check_after("tasks", _undo_keeps_top_three)

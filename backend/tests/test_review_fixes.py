@@ -121,7 +121,7 @@ async def test_password_change_signs_out_other_sessions(client: AsyncClient) -> 
     client.cookies.clear()
     assert (await login(client, email=SIGNUP["email"])).status_code == 200
     mine = client.cookies["zeno_session"]
-    body = {"current_password": PASSWORD, "new_password": "another-password"}
+    body = {"current_password": PASSWORD, "new_password": "Another-password1"}
     assert (await client.post("/api/v1/me/password", json=body)).status_code == 204
     assert (await client.get("/api/v1/me")).status_code == 200
     assert client.cookies["zeno_session"] == mine

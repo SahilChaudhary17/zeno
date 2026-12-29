@@ -70,8 +70,8 @@ async def test_onboarding_and_day_need_a_session(client: AsyncClient) -> None:
 
 async def test_day_shows_only_the_signed_in_users_data(client: AsyncClient, db: Sessions) -> None:
     async with db() as session:
-        await seed(session, "demo-password", TODAY)
-        await seed(session, "demo-password", TODAY)  # running twice must not duplicate
+        await seed(session, "Demo-password1", TODAY)
+        await seed(session, "Demo-password1", TODAY)  # running twice must not duplicate
     await signup(client, email=SIGNUP["email"].replace("alex", "other"))
 
     other = (await client.get(f"/api/v1/day/{TODAY}")).json()
@@ -80,19 +80,25 @@ async def test_day_shows_only_the_signed_in_users_data(client: AsyncClient, db: 
     assert other["book"] is None and other["water"]["value"] == 0
 
     client.cookies.clear()
-    await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "demo-password"})
+    await client.post("/api/v1/auth/login", json={"email": EMAIL, "password": "Demo-password1"})
     alex = (await client.get(f"/api/v1/day/{TODAY}")).json()
     assert [b["start"] for b in alex["blocks"]][:2] == ["07:00", "09:00"]
-    assert len(alex["tasks"]) == 6 and len(alex["overdue_tasks"]) == 1
-    assert alex["money"] == {"currency": "USD", "budget_minor": 6000, "spent_minor": 1800}
-    assert alex["water"]["value"] == 3 and alex["focus"] == {"minutes": 50, "sessions": 1}
+    assert len(alex["tasks"]) == 6 and len(alex["overdue_tasks"]) == 2
+    assert alex["money"] == {"currency": "INR", "budget_minor": 300000, "spent_minor": 31000}
+    assert alex["water"]["value"] == 3 and alex["focus"] == {
+        "minutes": 50,
+        "sessions": 1,
+        "timer": None,
+    }
     assert alex["book"]["title"] == "Pride and Prejudice"
-    assert [e["title"] for e in alex["events"]] == ["Ana's birthday", "Lisbon"]
-    assert alex["mood"] == "good" and alex["history"][-1]["date"] == "2026-12-27"
+    assert {"Ana's birthday", "Lisbon"} <= {e["title"] for e in alex["events"]}
+    assert alex["mood"] is None and alex["history"][-1]["date"] == "2026-12-27"
+    assert alex["streak"] == {"current": 12, "longest": 21}
 
     async with db() as session:
         assert await session.scalar(select(func.count()).select_from(User)) == 2
-        assert await session.scalar(select(func.count()).select_from(Task)) == 7
+        # Refilled, not added to: today, late and coming tasks, then 34 past days of three.
+        assert await session.scalar(select(func.count()).select_from(Task)) == 13 + 34 * 3
 
 
 async def test_security_headers_and_request_id(client: AsyncClient) -> None:

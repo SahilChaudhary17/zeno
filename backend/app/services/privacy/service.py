@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.custom_types.account import SettingsUpdate
-from app.errors.exceptions import BadRangeError, WrongPasswordError
+from app.errors.exceptions import BadRangeError, DemoAccountError, WrongPasswordError
 from app.orm import auth_queries
 from app.orm.base import Base
 from app.orm.models import User, utcnow
@@ -64,6 +64,8 @@ async def update_settings(db: AsyncSession, user: User, data: SettingsUpdate) ->
 
 
 async def change_password(db: AsyncSession, user: User, current: str, new: str, token: str) -> None:
+    if user.demo:
+        raise DemoAccountError
     if not await verify_password(current, user.password_hash):
         raise WrongPasswordError
     user.password_hash = await hash_password(new)
@@ -97,6 +99,8 @@ async def export(db: AsyncSession, user: User) -> dict[str, Any]:
 
 async def delete_account(db: AsyncSession, user: User, password: str) -> None:
     """Soft delete: the account is closed and signed out everywhere; its data stays."""
+    if user.demo:
+        raise DemoAccountError
     if not await verify_password(password, user.password_hash):
         raise WrongPasswordError
     user.deleted_at = utcnow()

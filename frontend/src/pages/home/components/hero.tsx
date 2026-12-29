@@ -3,6 +3,7 @@ import { CloseDayButton } from '@/pages/home/components/close-day-button'
 import { DayDial } from '@/pages/home/components/day-dial'
 import type { HomeData } from '@/pages/home/types/home'
 import { Scenery } from '@/shared/components/scenery/scenery'
+import { SkyPicker } from '@/shared/components/sky-picker'
 import { Progress } from '@/shared/components/ui/progress'
 import { formatDate } from '@/shared/lib/format'
 import { useSky } from '@/shared/hooks/use-sky'
@@ -17,8 +18,8 @@ function clock(minutes: number): string {
 }
 
 export function Hero({ day, user, now }: HomeData) {
-  const { report } = useSky()
-  const phase = phaseAt(now, report?.sunrise, report?.sunset)
+  const { report, choice } = useSky()
+  const phase = choice.phase ?? phaseAt(now, report?.sunrise, report?.sunset)
   const Weather = WEATHER_ICONS[report?.condition ?? 'clear']
   const topThree = day.tasks.filter((t) => t.top_three)
   const topLeft = topThree.filter((t) => !t.done).length
@@ -51,25 +52,30 @@ export function Hero({ day, user, now }: HomeData) {
 
   return (
     <section className="relative isolate flex flex-col items-center gap-6 overflow-hidden rounded-3xl p-6 pb-10 text-on-scene md:min-h-96 md:flex-row md:p-8">
-      <Scenery scene="home" phase={phase} weather={report?.condition ?? 'clear'} />
+      <Scenery
+        scene="home"
+        phase={phase}
+        weather={choice.weather ?? report?.condition ?? 'clear'}
+      />
+      <SkyPicker className="self-end md:absolute md:top-4 md:right-4" />
       <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
         <p className="text-xs font-semibold tracking-wide uppercase">
-          {report ? (
-            // The link is the credit Open-Meteo's licence asks for next to its data.
-            <a
-              href="https://open-meteo.com/"
-              target="_blank"
-              rel="noreferrer"
-              title={strings.sky.credit}
-              className="hover:underline"
-            >
-              <Weather className="mr-1 inline size-3.5 align-[-2px]" />
-              {Math.round(report.temperature_c)}°C {strings.sky.names[report.condition]}
-            </a>
-          ) : (
-            strings.home.live
-          )}{' '}
-          ·{' '}
+          {report && (
+            <>
+              {/* The link is the credit Open-Meteo's licence asks for next to its data. */}
+              <a
+                href="https://open-meteo.com/"
+                target="_blank"
+                rel="noreferrer"
+                title={strings.sky.credit}
+                className="hover:underline"
+              >
+                <Weather className="mr-1 inline size-3.5 align-[-2px]" />
+                {Math.round(report.temperature_c)}°C {strings.sky.names[report.condition]}
+              </a>
+              {' · '}
+            </>
+          )}
           {formatDate(day.date, user.locale, { weekday: 'short', day: 'numeric', month: 'short' })}{' '}
           · {clock(now)}
         </p>

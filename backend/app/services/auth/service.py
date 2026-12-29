@@ -7,9 +7,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.configs.countries import COUNTRIES
+from app.configs.demo import DEMO_EMAIL
 from app.configs.settings import get_settings
 from app.custom_types.auth import LoginRequest, SignupRequest
-from app.errors.exceptions import EmailTakenError, InvalidCredentialsError, TooManyAttemptsError
+from app.errors.exceptions import (
+    DemoAccountError,
+    EmailTakenError,
+    InvalidCredentialsError,
+    TooManyAttemptsError,
+)
 from app.orm import auth_queries as queries
 from app.orm.models import LoginAttempt, User, UserSession, UserSettings, utcnow
 from app.services.auth.passwords import hash_password, verify_password
@@ -37,17 +43,21 @@ def _new_session(db: AsyncSession, user_id: int) -> str:
     return token
 
 
+NEW_COUNTRY, NEW_TIMEZONE = "IN", "Asia/Kolkata"  # until onboarding asks
+
+
 async def signup(db: AsyncSession, data: SignupRequest) -> AuthResult:
     if await queries.get_user_by_email(db, data.email):
         raise EmailTakenError
     await limits.take_signup(db)
-    country = COUNTRIES[data.country]
+    country_code = data.country or NEW_COUNTRY
+    country = COUNTRIES[country_code]
     user = User(
         email=data.email,
         password_hash=await hash_password(data.password),
-        display_name=data.display_name,
-        country=data.country,
-        timezone=data.timezone,
+        display_name=data.display_name or data.email.split("@")[0][:80],
+        country=country_code,
+        timezone=data.timezone or NEW_TIMEZONE,
         locale=country.locale,
         currency=country.currency,
         terms_accepted_at=utcnow(),
@@ -81,7 +91,9 @@ async def _register_attempt(db: AsyncSession, email: str) -> None:
 
 
 async def login(db: AsyncSession, data: LoginRequest) -> AuthResult:
-    await _register_attempt(db, data.email)
+    # The demo password is public, so a lockout would only shut the demo to everyone else.
+    if data.email != DEMO_EMAIL:
+        await _register_attempt(db, data.email)
     user = await queries.get_user_by_email(db, data.email)
     valid = await verify_password(data.password, user.password_hash if user else None)
     if user is None or not valid or user.deleted_at:
@@ -108,7 +120,9 @@ async def get_user_settings(db: AsyncSession, user: User) -> UserSettings:
 
 
 async def logout(db: AsyncSession, token: str) -> None:
-    await companion_sessions.end_for_token(db, _token_hash(token))
+    user = await queries.get_user_for_token(db, _token_hash(token), utcnow())
+    if user and not user.demo:  # on the demo, other visitors' conversations carry on
+        await companion_sessions.end_for_token(db, _token_hash(token))
     await queries.revoke_session(db, _token_hash(token), utcnow())
     await db.commit()
 
@@ -120,6 +134,8 @@ async def revoke_other_sessions(db: AsyncSession, user: User, keep_token: str) -
 
 
 async def logout_all(db: AsyncSession, user: User) -> None:
+    if user.demo:  # it would sign other visitors out
+        raise DemoAccountError
     await companion_sessions.end_all(db, user.id)
     await queries.revoke_user_sessions(db, user.id, utcnow())
     await db.commit()

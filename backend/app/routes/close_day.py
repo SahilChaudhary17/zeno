@@ -14,14 +14,14 @@ router = APIRouter(prefix="/close-day")
 
 @router.post("/start")
 async def start(data: CloseDayStart, db: DbSession, user: CurrentUser) -> CloseDayReply:
-    await limits.check_calls(db, user.id, "text")
+    await limits.check_calls(db, user, "text")
     return await close.start(db, user, data.request_id)
 
 
 @router.post("/answer")
 async def answer(data: CloseDayAnswer, db: DbSession, user: CurrentUser) -> CloseDayReply:
     user_id = user.id
-    await limits.check_calls(db, user_id, "text")
+    await limits.check_calls(db, user, "text")
     usage.start()
     reply = await close.answer(db, user, data)
     await usage.save(db, user_id)

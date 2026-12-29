@@ -1,17 +1,25 @@
 import { Download, KeyRound, ShieldAlert } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
+import { PasswordCriteria } from '@/shared/components/criteria-list'
+import { OwnAccountButton } from '@/shared/components/own-account-button'
 import { SectionCard } from '@/shared/components/section-card'
 import { Button } from '@/shared/components/ui/button'
 import { Input } from '@/shared/components/ui/input'
 import { Label } from '@/shared/components/ui/label'
 import { useApi } from '@/shared/hooks/use-api'
 import { errorMessage } from '@/shared/lib/error-message'
+import { strongPassword } from '@/shared/lib/password'
 import { strings } from '@/shared/lib/strings'
 
 const t = strings.settings
 
-export function Account() {
+interface AccountProps {
+  /** The shared demo account: nothing that would take it from others. */
+  demo?: boolean
+}
+
+export function Account({ demo }: AccountProps) {
   const api = useApi()
   const [current, setCurrent] = useState('')
   const [fresh, setFresh] = useState('')
@@ -56,6 +64,28 @@ export function Account() {
     })
   }
 
+  const exportCard = (
+    <SectionCard title={t.data} icon={Download}>
+      <Button variant="outline" className="self-start" onClick={download}>
+        {t.export}
+      </Button>
+    </SectionCard>
+  )
+  if (demo) {
+    return (
+      <div className="flex flex-col gap-4">
+        <SectionCard
+          title={strings.demo.accountTitle}
+          icon={KeyRound}
+          description={strings.demo.accountOff}
+        >
+          <OwnAccountButton className="self-start" />
+        </SectionCard>
+        {exportCard}
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <SectionCard title={t.password} icon={KeyRound}>
@@ -79,16 +109,13 @@ export function Account() {
             value={fresh}
             onChange={(e) => setFresh(e.target.value)}
           />
-          <Button type="submit" className="self-start">
+          <PasswordCriteria password={fresh} />
+          <Button type="submit" className="self-start" disabled={!strongPassword(fresh)}>
             {t.password}
           </Button>
         </form>
       </SectionCard>
-      <SectionCard title={t.data} icon={Download}>
-        <Button variant="outline" className="self-start" onClick={download}>
-          {t.export}
-        </Button>
-      </SectionCard>
+      {exportCard}
       <SectionCard title={t.delete} icon={ShieldAlert} description={t.deleteHint}>
         <form onSubmit={remove} className="flex flex-col gap-2">
           <Label htmlFor="delete-password">{t.confirmPassword}</Label>

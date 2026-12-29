@@ -40,7 +40,9 @@ class HabitOut(_Row):
     name: str
     target_per_week: int
     done_dates: list[date]  # within the Monday-Sunday week of the snapshot
-    streak: int = 0  # consecutive ticked days ending today or yesterday
+    streak: int = 0  # ticked days in a row, of the days it is for; today may still be open
+    weekdays: list[str] = []  # the days it is for, "mon" to "sun"; empty: any days
+    due: bool = True  # meant for the snapshot's date
 
 
 class BookOut(_Row):
@@ -63,6 +65,29 @@ class EventOut(_Row):
     date: date
     title: str
     kind: Literal["trip", "birthday", "other"]
+    start: time | None = None
+    end: time | None = None
+    category: str | None = None
+
+    @field_serializer("start", "end")
+    def _hh_mm(self, value: time | None) -> str | None:
+        return value.strftime("%H:%M") if value else None
+
+
+class MeetingOut(_Row):
+    """An event with a start time on the snapshot date, as Home's timeline draws it."""
+
+    id: int
+    date: date
+    start: time
+    end: time  # the event's own end, or a default length when it has none
+    title: str
+    kind: Literal["trip", "birthday", "other"]
+    category: str | None = None
+
+    @field_serializer("start", "end")
+    def _hh_mm(self, value: time) -> str:
+        return value.strftime("%H:%M")
 
 
 class NoteOut(_Row):
@@ -86,9 +111,19 @@ class MoneyOut(BaseModel):
     spent_minor: int
 
 
+class FocusTimerOut(BaseModel):
+    id: str
+    date: date  # the day it counts toward
+    minutes: int  # the whole length
+    running: bool  # false: paused
+    left_seconds: int
+    ends_at: str | None  # UTC, while running
+
+
 class FocusOut(BaseModel):
     minutes: int
     sessions: int
+    timer: FocusTimerOut | None = None
 
 
 class GratitudeOut(_Row):
@@ -121,6 +156,7 @@ class DaySnapshot(BaseModel):
     money: MoneyOut
     bills: list[BillOut]  # unpaid, soonest first
     events: list[EventOut]  # from the snapshot date on, soonest first
+    meetings: list[MeetingOut]  # timed events on the snapshot date, by start
     notes: list[NoteOut]  # newest first
     mood: Mood | None
     gratitude: list[GratitudeOut]

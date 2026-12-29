@@ -80,6 +80,8 @@ export interface PlanEvent {
   end: string | null
   category: string | null
   budget_minor: number | null
+  /** Trips only: the day it was marked done. */
+  completed_on: string | null
 }
 
 export interface PlanTask {
@@ -126,6 +128,8 @@ export interface Goal {
   target_date: string | null
   jar_id: number | null
   habit_id: number | null
+  /** The day it was reached; null while still being worked on. */
+  completed_on: string | null
   milestones: Milestone[]
   percent: number
   days_left: number | null
@@ -138,7 +142,9 @@ export interface GoalsPage {
   goals: Goal[]
   jars: { id: number; name: string }[]
   habits: { id: number; name: string }[]
+  /** To come, and just over but not yet marked done. */
   trips: (PlanEvent & { packing: ListItem[] })[]
+  completed_trips: PlanEvent[]
   week: string[]
   tasks: PlanTask[]
 }

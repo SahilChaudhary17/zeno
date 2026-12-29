@@ -22,7 +22,7 @@ export default function ProfilePage() {
         data && (
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <About user={data.user} />
-            <Account />
+            <Account demo={data.user.demo} />
           </div>
         )
       }

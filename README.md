@@ -10,9 +10,22 @@ happened or what’s coming up, and watch it land where it belongs. Under the ho
 
 ![Zeno home screen with the day dial, top tasks, habits, water, steps and spending](.github/assets/home.png)
 
+## Skip the sign-up
+
+Borrow Alex’s life for a bit. The login page has a **Just looking? Use the demo account** button, or type it in:
+
+| Email | Password |
+|---|---|
+| `alex@zeno.demo` | `ZenoDemo@2026` |
+
+Alex has months of habits, spending, sleep, goals, books and a Lisbon trip, so every chart has
+something to say. It’s shared, so keep your own secrets out of it. It tidies itself up for each new
+day, and again once the last visitor has gone quiet. Hit a limit? Make your own account, it takes a
+minute.
+
 ## Try this in 30 seconds
 
-Sign up, tap the mic and throw this at it:
+Open the demo or sign up, tap the mic and throw this at it:
 
 > *“I drank two glasses of water, spent 200 on lunch, and remind me to call mum tomorrow at 9.”*
 
@@ -68,7 +81,9 @@ It all goes through [`client.py`](backend/app/services/sarvam/client.py). One do
 
 - **Today at a glance:** a 24-hour dial, your top three, habits, focus timer, spending, streaks and a day score.
 - **The rest of life, covered:** calendar, goals, health, wallet, people, reading, journal, weekly review and lifestyle.
-- **A clean finish:** close the day, note a win and line up tomorrow’s top task.
+- **A clean finish:** say *“close my day”* and talk it through: leftovers, gratitude, how it went and
+  tomorrow’s top task. You get a postcard.
+- **Nudges that find you:** reminders, bills, water and streaks, while Zeno is open.
 
 ## The AI suggests, the backend decides
 
@@ -83,7 +98,7 @@ flowchart LR
     G --> H
 ```
 
-- **No free-form writes.** The model picks from [88 typed tools](backend/TOOLS.md) and nothing else.
+- **No free-form writes.** The model picks from [101 typed tools](backend/TOOLS.md) and nothing else.
 - **Every call gets carded.** Schemas and business rules check it before anything is saved.
 - **No invented “done!”.** Confirmations come from what actually ran.
 - **One write path** for buttons and voice, with undo.
@@ -99,9 +114,9 @@ The full story is on the [Privacy page](https://try-zeno.vercel.app/legal/privac
 
 ## Next up: your personal chief of staff
 
-Delivered reminders · a voice-guided day review · installable app
+Reminders that reach you with Zeno closed · installable app
 
-*Not available yet: reminders are saved, but not sent.*
+*Not available yet: nothing is delivered once the tab is closed.*
 
 ## Run it locally
 
@@ -119,5 +134,8 @@ cd frontend && npm install && npm run dev
 
 No API key needed: the default demo mode (`SARVAM_MOCK=1`) uses a simple parser and a sample voice
 line. For real AI, set `SARVAM_API_KEY` and `SARVAM_MOCK=0`.
+
+The demo account is made and filled the first time someone opens it. To refill it by hand, run
+`uv run python -m app.seed` in `backend`.
 
 [Changelog](CHANGELOG.md)

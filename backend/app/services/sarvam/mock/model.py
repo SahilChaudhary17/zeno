@@ -13,6 +13,8 @@ TRANSCRIPT = "I drank two glasses of water and remind me to buy milk tomorrow"
 
 _NUMBERS = {w: i + 1 for i, w in enumerate("one two three four five six seven eight".split())}
 _NUMBERS |= {"a": 1, "an": 1}
+_WEEK = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+_WEEKDAY = r"\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?s?\b"
 _NUM = r"(\d+|" + "|".join(_NUMBERS) + r")"
 _EXPENSE_WORDS = {
     "food": r"coffee|lunch|dinner|breakfast|snack|food|groceries|tea|pizza",
@@ -38,13 +40,16 @@ def triage(text: str) -> dict[str, float]:
         return scores
     if re.search(
         r"\b(move|moved|push|add|remind|schedule|block|buy|need to|"
-        r"delete|remove|cancel|late|plan)\b",
+        r"delete|remove|cancel|late|plan|stop tracking|rename|archive|a week|timer|pomodoro|"
+        r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b",
         t,
     ):
         scores["plan"] = 0.92
     if re.search(
         r"\b(drank|water|read|walked|steps|spent|paid|bucks|dollars|rupees|feel\w*|"
-        r"done|finished|did|called|watered|slept|saved|ate)\b|[$€£₹]",
+        r"done|finished|did|called|watered|slept|saved|ate|untick|didn'?t|felt|mood|reopen|"
+        r"completed?|reached|achieved|back from|"
+        r"(?:today|day|yesterday) was)\b|[$€£₹]",
         t,
     ):
         scores["log"] = 0.92
@@ -94,10 +99,145 @@ def _call(tool: str, **args: Any) -> dict[str, Any]:
     return {"tool": tool, "args": args}
 
 
+def _next(today: date, weekday: str) -> date:
+    """A weekday name means the next such day after today: a week on for today's own name."""
+    return today + timedelta(days=(_WEEK.index(weekday[:3]) - today.weekday() - 1) % 7 + 1)
+
+
+def _move_task(c: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
+    """ "move friday's gym task to monday": the open task, by its day when one is named."""
+    m = re.match(rf"(?:move|push) (?:the |my )?(.+?) to ({_WEEKDAY}|today|tomorrow)$", c)
+    if not m:
+        return None
+    today = date.fromisoformat(snap["today"])
+    days = {"today": today, "tomorrow": today + timedelta(days=1)}
+    to = days.get(m[2]) or _next(today, m[2])
+    open_tasks = [t for t in snap["tasks"] if not t["done"]]
+    if named := re.search(_WEEKDAY, m[1]):
+        on = _next(today, named[0]).isoformat()
+        open_tasks = [t for t in open_tasks if t["date"] == on]
+    if task := _find(open_tasks, re.sub(_WEEKDAY + r"(?:'s)?", "", m[1])):
+        return _call("task.update", task_ref=task["ref"], date=to.isoformat())
+    return f"I can't find “{m[1]}” in your tasks. Which one?"
+
+
+_DONE = r"(?:successfully )?(?:completed|complete|done|reached|achieved|finished|over)"
+
+
+def _goals_and_trips(c: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
+    """ "mark my 10k goal as completed", "reopen the 10k goal", "back from the Goa trip"."""
+    goals, trips = snap.get("goals", []), snap.get("trips", [])
+    if m := re.match(r"(?:delete|remove|drop) (?:the |my )?(.+?) goal$", c):
+        goal = _find(goals, m[1])
+        return _call("goal.delete", goal_ref=goal["ref"]) if goal else f"Which goal is {m[1]}?"
+    if m := re.match(r"(?:reopen|undo|unmark) (?:the |my )?(.+?) goal$", c):
+        goal = _find([g for g in goals if g["completed_on"]], m[1])
+        return _call("goal.reopen", goal_ref=goal["ref"]) if goal else f"Which goal is {m[1]}?"
+    if m := re.match(
+        rf"(?:mark |set )?(?:the |my )?(.+?) goal (?:as |is )?{_DONE}$|"
+        rf"(?:reached|achieved|completed|finished) (?:the |my )?(.+?) goal$",
+        c,
+    ):
+        name = m[1] or m[2]
+        goal = _find([g for g in goals if not g["completed_on"]], name)
+        return _call("goal.complete", goal_ref=goal["ref"]) if goal else f"Which goal is {name}?"
+    if m := re.match(
+        rf"(?:mark |set )?(?:the |my )?(.+?) trip (?:as |is )?{_DONE}$|"
+        r"(?:am |we're |we are |i'm )?back from (?:the |my )?(.+?)(?: trip)?$",
+        c,
+    ):
+        name = m[1] or m[2]
+        trip = _find([t for t in trips if not t["completed_on"]], name)
+        return _call("trip.complete", event_ref=trip["ref"]) if trip else f"Which trip is {name}?"
+    if m := re.match(r"(?:reopen|unmark) (?:the |my )?(.+?) trip$", c):
+        trip = _find([t for t in trips if t["completed_on"]], m[1])
+        return _call("trip.reopen", event_ref=trip["ref"]) if trip else f"Which trip is {m[1]}?"
+    return None
+
+
+_TIMER = r"(?:the |my )?(?:focus |pomodoro )?timer"
+
+
+def _timer(c: str) -> dict[str, Any] | None:
+    """ "start a 30 minute focus timer", "pause the timer", "add 5 minutes to the timer"."""
+    minutes = r"(\d+)[ -]?min(?:ute)?s?"
+    if m := re.match(
+        rf"(?:start|set|begin) (?:a |an )?(?:{minutes} )?(?:focus |pomodoro )?(?:timer|pomodoro)"
+        rf"(?: for {minutes})?$",
+        c,
+    ):
+        length = m[1] or m[2]
+        return _call("focus.start", minutes=int(length)) if length else _call("focus.start")
+    if re.match(rf"pause {_TIMER}$", c):
+        return _call("focus.pause")
+    if re.match(rf"(?:resume|continue|unpause) {_TIMER}$", c):
+        return _call("focus.resume")
+    if re.match(rf"(?:cancel|discard) {_TIMER}$", c):
+        return _call("focus.stop", save=False)
+    if re.match(rf"(?:stop|end|finish) {_TIMER}$", c):
+        return _call("focus.stop")
+    if m := re.match(rf"(add|take off|remove) {minutes} (?:to|from) {_TIMER}$", c):
+        sign = 1 if m[1] == "add" else -1
+        return _call("focus.update", add_minutes=sign * int(m[2]))
+    if m := re.match(rf"(?:make|set|change) {_TIMER} (?:to )?{minutes}$", c):
+        return _call("focus.update", minutes=int(m[1]))
+    return None
+
+
 def _planner(c: str, snap: dict[str, Any], iso: str) -> dict[str, Any] | str | None:
     """Phrasings for the planner pages."""
+    if timer := _timer(c):
+        return timer
     if re.match(r"plan my day", c):
         return _call("day.plan", date=iso)
+    if found := _goals_and_trips(c, snap):
+        return found
+    if found := _move_task(c, snap):
+        return found
+    if m := re.match(
+        r"(?:reopen|(?:didn'?t|did not|haven'?t) (?:actually )?finish(?:ed)?|not done with) "
+        r"(?:the |my )?(.+?)(?: task)?(?: after all)?$",
+        c,
+    ):
+        task = _find([t for t in snap["tasks"] if t["done"]], m[1])
+        return _call("task.uncomplete", task_ref=task["ref"]) if task else f"Which task is {m[1]}?"
+    if m := re.match(
+        r"(?:stop tracking (?:the |my )?(.+?)(?: habit)?|(?:drop|archive|remove) (?:the |my )?(.+?)"
+        r" habit)$",
+        c,
+    ):
+        name = m[1] or m[2]
+        habit = _find(snap["habits"], name)
+        return (
+            _call("habit.archive", habit_ref=habit["ref"]) if habit else f"Which habit is {name}?"
+        )
+    if m := re.match(
+        r"(?:untick (?:the |my )?(.+?)|"
+        r"(?:didn'?t|did not) (?:do |go for |go to )?(?:the |my )?(.+?))"
+        r"(?: habit)?(?: after all)?$",
+        c,
+    ):
+        name = m[1] or m[2]
+        habit = _find(snap["habits"], name)
+        if not habit:
+            return f"Which habit is {name}?"
+        return _call("habit.unlog", habit_ref=habit["ref"], date=snap["today"])
+    if m := re.match(
+        rf"(?:make |set |do )?(?:the |my )?(.+?)(?: habit)? on ((?:{_WEEKDAY}).*)$", c
+    ):
+        days = [d[:3] for d in re.findall(_WEEKDAY, m[2])]
+        if (habit := _find(snap["habits"], m[1])) and days:
+            return _call(
+                "habit.update", habit_ref=habit["ref"], weekdays=sorted(set(days), key=_WEEK.index)
+            )
+    if m := re.match(r"rename (?:the |my )?(.+?)(?: habit)? to (.+)", c):
+        habit = _find(snap["habits"], m[1])
+        if not habit:
+            return f"Which habit is {m[1]}?"
+        return _call("habit.update", habit_ref=habit["ref"], name=m[2].strip().capitalize()[:40])
+    if m := re.match(r"(?:make |set )?(?:the |my )?(.+?)(?: habit)? (\d) (?:days|times) a week", c):
+        if habit := _find(snap["habits"], m[1]):
+            return _call("habit.update", habit_ref=habit["ref"], target_per_week=int(m[2]))
     if m := re.match(r"add (.+?) to (?:the |my )?(groceries|grocery list|chores)", c):
         name = "chores" if m[2] == "chores" else "groceries"
         return _call("list.add", list=name, text=m[1].capitalize())
@@ -131,7 +271,8 @@ def _parse(clause: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
     c = clause.lower()
     today = date.fromisoformat(snap["today"])
     day = today + timedelta(days=1) if "tomorrow" in c else today
-    c = re.sub(r"^(?:(?:hey zeno|and|also|then|so|today|tomorrow|i)\b[ ,]*)+", "", c).strip()
+    c = re.sub(r"^(?:(?:hey zeno|and|also|then|so|actually|today|tomorrow|i)\b[ ,]*)+", "", c)
+    c = c.strip()
     iso = day.isoformat()
     if found := _planner(c, snap, iso):
         return found
@@ -178,9 +319,16 @@ def _parse(clause: str, snap: dict[str, Any]) -> dict[str, Any] | str | None:
             category=category,
             date=today.isoformat(),
         )
-    if m := re.search(r"feel(?:ing)?\s+(good|okay|ok|low|rough)", c):
-        value = "okay" if m[1] == "ok" else m[1]
-        return _call("mood.set", value=value, date=today.isoformat())
+    yesterday = (today - timedelta(days=1)).isoformat()
+    when = yesterday if "yesterday" in c else today.isoformat()
+    if re.search(r"\b(?:clear|remove|delete|undo) (?:my |the )?mood\b", c):
+        return _call("mood.clear", date=when)
+    mood = r"(good|great|okay|ok|fine|low|down|rough|awful)"
+    said = rf"feel(?:ing)?\s+{mood}|felt\s+{mood}|(?:^|\bday |\byesterday )was\s+{mood}"
+    if m := re.search(said, c):
+        word = next(g for g in m.groups() if g)
+        value = {"great": "good", "ok": "okay", "fine": "okay", "down": "low", "awful": "rough"}
+        return _call("mood.set", value=value.get(word, word), date=when)
     if m := re.match(r"(?:note|make a note)\s*(?:that|:)?\s+(.+)", c):
         return _call("note.add", text=m[1].capitalize())
     if m := re.search(r"(?:grateful|thankful) for\s+(.+)", c):

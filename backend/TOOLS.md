@@ -15,18 +15,26 @@ so the model never sees database ids.
 | `block.shift` | `date`, `minutes` 5–180, `from_time` | moves every block starting at/after `from_time`; none → `nothing_to_shift`; no crossing midnight (`past_midnight`) | 1 | restore previous | "Shifted {count} block(s) by {minutes} min" |
 | `block.delete` | `block_ref` | none | **2** | restore snapshot | "Removed {title}" |
 | `task.create` | `title` ≤120, optional `date` (default today), `top_three` bool, optional `minutes` 5–480, optional `category` (`work`/`money`/`health`/`life`/`home`) | ≤ 3 top-three per date (`top_three_full`) | 1 | delete | "Added task {title}" |
-| `task.update` | `task_ref`, optional `title`, `date`, `top_three`, `minutes`, `category` (≥ 1) | ≤ 3 top-three per date (`top_three_full`) | 1 | restore previous | "Updated task {title}" |
+| `task.update` | `task_ref`, optional `title`, `date`, `top_three`, `minutes` (`0` removes it), `category` (`none` removes it) (≥ 1) | something must differ (`no_change`); ≤ 3 top-three per date, done ones included, checked when a task is starred or moves day while starred (`top_three_full`) | 1 | restore previous; refused if its day's top three filled since | "Updated task {title}" |
 | `task.complete` | `task_ref` | not already done (`already_done`) | 1 | mark undone | "Completed {title}" |
-| `task.uncomplete` | `task_ref` | must be done (`not_done`); UI only | 1 | mark done again | "Reopened {title}" |
+| `task.uncomplete` | `task_ref` | must be done (`not_done`) | 1 | mark done again | "Reopened {title}" |
 | `task.set_top_three` | `task_refs` (1–3), `date` | tasks belong to that date | 1 | restore previous | "Set top three for {date}" |
-| `task.delete` | `task_ref` | none | **2** | restore snapshot | "Deleted task {title}" |
-| `habit.create` | `name` ≤40, `target_per_week` 1–7 | ≤ 12 active habits (`habit_limit`) | 1 | delete | "Started habit {name}" |
-| `habit.log` | `habit_ref`, `date` | once per habit per date (`already_logged`) | 1 | delete log | "Logged {name}" |
-| `habit.unlog` | `habit_ref`, `date` | must be logged (`not_logged`); UI only | 1 | re-insert log | "Unticked {name}" |
+| `task.delete` | `task_ref` | none | **2** | restore snapshot; refused if its day's top three filled since | "Deleted task {title}" |
+| `habit.create` | `name` ≤40, `target_per_week` 1–7 and/or `weekdays` (`mon`…`sun`, unique) | ≤ 12 active habits (`habit_limit`); name unique among active habits, case ignored (`duplicate_name`); `weekdays` set the target, a different `target_per_week` → `weekdays_mismatch`; all seven = any days | 1 | delete | "Started habit {name}" |
+| `habit.update` | `habit_ref`, optional `name` ≤40, `target_per_week` 1–7, `weekdays` (`[]` = any days) (≥ 1) | something must differ (`no_change`); name unique (`duplicate_name`); a new target on a habit with weekdays needs matching weekdays (`weekdays_mismatch`), except 7 which clears them; archived → `unknown_ref` | 1 | restore previous | "Updated habit {name}" |
+| `habit.archive` | `habit_ref` | archived habits leave the day, the snapshot and the limit; their logs are kept | **2** | unarchive | "Stopped tracking {name}" |
+| `habit.log` | `habit_ref`, `date` | once per habit per date (`already_logged`); not after today (`future_date`) | 1 | delete log | "Logged {name}" |
+| `habit.unlog` | `habit_ref`, `date` | must be logged (`not_logged`) | 1 | re-insert log | "Unticked {name}" |
 | `water.add` | `glasses` ≥1 | none | 1 | subtract | "Logged {glasses} glass(es) of water" |
 | `water.remove` | `glasses` ≥1 | not more than today's total (`nothing_to_remove`) | 1 | restore previous | "Removed {glasses} glass(es) of water" |
 | `steps.set` | `count` ≥0, `date` | none | 1 | restore previous | "Steps set to {count}" |
-| `focus.log` | `minutes` 5–240, `date` | daily total ≤ 960 | 1 | delete | "Logged {minutes} min focus" |
+| `focus.log` | `minutes` 5–240, `date` | daily total ≤ 960; for focus done without the timer | 1 | delete | "Logged {minutes} min focus" |
+| `focus.start` | optional `minutes` 1–240 (default 25) | one timer per user, kept on the server (`prefs` key `focus_timer`); replaces a timer already going; counts toward today | 1 | restore previous | "Focus timer started · {minutes} min" |
+| `focus.pause` | none | a running timer (`no_timer`, `no_change`) | 1 | restore previous | "Focus timer paused · {left} min left" |
+| `focus.resume` | none | a paused timer (`no_timer`, `no_change`) | 1 | restore previous | "Focus timer resumed · {left} min left" |
+| `focus.update` | `minutes` 1–240 (new whole length) or `add_minutes` ±240, one of them | keeps the time already focused; 1–240 in all (`length`); longer than what has gone by (`too_short`) | 1 | restore previous | "Focus timer set to {minutes} min · {left} min left" |
+| `focus.stop` | optional `save` (default true) | ends the timer early; with `save`, 5+ minutes focused are logged as a session (daily total ≤ 960) | 1 | restore previous, delete the session | "Focus timer stopped{note}" |
+
 | `book.set_current` | `title` ≤120, `total_pages` ≥1, optional `current_page` | `current_page ≤ total_pages` | 1 | restore previous | "Now reading {title}" |
 | `reading.log_pages` | `book_ref`, `pages` ≥1, `date` | not beyond `total_pages` (`past_end`) | 1 | subtract | "Logged {pages} pages of {title}" |
 | `expense.add` | `amount_minor` ≥1, `label` ≤60, `category` (`food`/`transport`/`shopping`/`bills`/`health`/`entertainment`/`other`), `date`, optional `currency` | currency must match | 1 | delete | "Logged {amount} · {label}" |
@@ -40,7 +48,8 @@ so the model never sees database ids.
 | `reminder.update` | `reminder_ref`, `text` ≤120?, `date`?, `time`? | new time must be in the future, ≤ now + 30 days | 1 | restore fields | "Moved your reminder: {text} at {at}" |
 | `reminder.delete` | `reminder_ref` | owned reminder | 1 | restore | "Cancelled the reminder: {text}" |
 | `note.add` | `text` ≤500 | none | 1 | delete | "Saved a note" |
-| `mood.set` | `value` (`rough`/`low`/`okay`/`good`), `date` | none | 1 | restore previous | "Mood noted" |
+| `mood.set` | `value` (`rough`/`low`/`okay`/`good`), `date` | not after today (`future_date`); a different value than the day has (`no_change`); up to 8 a turn | 1 | restore previous | "Mood noted: {value}" |
+| `mood.clear` | `date` | the day must have a mood (`not_set`); not after today (`future_date`) | **2** | restore previous | "Cleared the mood for {date}" |
 | `gratitude.add` | `text` ≤200, `date` | ≤ 3 per date (`gratitude_full`) | 1 | delete | "Added to grateful-for" |
 | `day.close` | `date` | once per date (`already_closed`); UI only | 1 | delete | "Day closed" |
 | `close_day.start` | none | writes nothing; starts the close-the-day questions; model only | 1 | none | "Closing your day" |
@@ -59,9 +68,11 @@ so the model never sees database ids.
 | `jar.delete` | `jar_ref` | Remove a savings jar. | **2** | restore snapshot | "Removed jar {name}" |
 | `event.update` | `event_ref`, optional `title`, optional `date`, optional `start`, optional `end`, optional `category` | Move or rename a calendar event. | 1 | restore previous | "Updated {title} ({when})" |
 | `day.plan` | `date` | Fit the day's open tasks into free time. | 1 | restore previous | "Planned {count} task(s), {left} left over" |
-| `goal.create` | `name`, optional `why`, optional `target_date`, optional `first_step` | Start a goal, optionally with a first step. | 1 | restore previous | "Added goal {name}" |
+| `goal.create` | `name`, optional `why`, optional `target_date`, optional `first_step` | ≤ 12 open goals; completed ones don't count (`goal_limit`) | 1 | restore previous | "Added goal {name}" |
 | `goal.update` | `goal_ref`, optional `name`, optional `why`, optional `target_date`, optional `notes`, optional `jar_ref`, optional `habit_ref` | Change a goal or link a jar or habit to it. | 1 | restore previous | "Updated goal {name}" |
-| `goal.delete` | `goal_ref` | Delete a goal. | **2** | restore snapshot | "Deleted goal {name}" |
+| `goal.complete` | `goal_ref`, optional `date` (default today) | not after today (`future_date`); the same day again → `no_change`; a completed goal given a new date moves its day; the goal is kept, at 100%, and leaves the open-goal limit | 1 | restore previous; refused if that would reopen past 12 open goals | "Completed goal {name} on {date}" |
+| `goal.reopen` | `goal_ref` | must be completed (`no_change`); ≤ 12 open goals (`goal_limit`) | 1 | restore previous | "Reopened goal {name}" |
+| `goal.delete` | `goal_ref` | only when asked to delete; a reached goal is `goal.complete` | **2** | restore snapshot; refused if that would reopen past 12 open goals | "Deleted goal {name}" |
 | `milestone.add` | `goal_ref`, `title` | Add a step to a goal. | 1 | restore previous | "Added step {title} to {goal}" |
 | `milestone.set_done` | `milestone_ref`, `done` | Mark a goal step done or not done. | 1 | restore previous | "Step {title} {state}" |
 | `milestone.move` | `milestone_ref`, `direction` | Reorder a goal step.; UI only | 1 | restore previous | "Moved step {title}" |
@@ -98,4 +109,13 @@ so the model never sees database ids.
 | `stop.update` | `stop_ref`, optional `stay_minutes`, optional `mode`, optional `direction` | Change a stop's order, stay or travel mode. | 1 | restore previous | "Updated stop {name}" |
 | `stop.delete` | `stop_ref` | Remove a stop. | **2** | restore snapshot | "Removed stop {name}" |
 | `stop.optimize` | `event_ref`, `day_no` | Reorder a trip day's stops into a shorter route. | 1 | restore previous | "Shorter route: saved {km} km" |
+| `trip.complete` | `event_ref`, optional `date` (default today) | a trip only (`not_a_trip`); not after today (`future_date`) nor before the trip's date (`bad_range`); the same day again → `no_change`; the trip leaves the countdown and is listed as completed | 1 | restore previous | "Completed trip {title} on {date}" |
+| `trip.reopen` | `event_ref` | a completed trip (`no_change`) | 1 | restore previous | "Reopened trip {title}" |
 | `trip.set_budget` | `event_ref`, `amount_minor` | Set a trip's daily budget. | 1 | restore previous | "Budget set for {title}" |
+
+## The focus timer
+
+A timer that runs to its end is finished by the server the next time anything looks at it (the
+day, the notification inbox, the companion): the whole length is logged as a focus session
+(5+ minutes, within the daily cap) and a `focus` notification is raised for the moment it ended.
+The client asks again at that moment, so this happens on time while Zeno is open.
