@@ -8,6 +8,9 @@ happened or what’s coming up, and watch it land where it belongs. Under the ho
 
 ### [▶ Try it live](https://try-zeno.vercel.app)
 
+**Demo:** [watch the 54-second video](.github/assets/zeno-demo.mp4), then jump into the
+[demo account](#skip-the-sign-up).
+
 ![Zeno home screen with the day dial, top tasks, habits, water, steps and spending](.github/assets/home.png)
 
 ## Skip the sign-up
